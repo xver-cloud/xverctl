@@ -60,7 +60,7 @@ func (a *app) runGuarded(ctx context.Context, c *api.Client, g guarded, o *guard
 		}
 		a.note("You are about to %s %s.", g.action, s)
 		if g.hasDryRun {
-			res, err := c.Do(ctx, api.Request{Method: g.method, Path: g.path, Query: url.Values{"dry_run": {"true"}}, Body: g.body})
+			res, err := c.Do(ctx, dryRunRequest(g.method, g.path, g.body))
 			if err != nil {
 				return err
 			}
@@ -89,11 +89,18 @@ func (a *app) runGuarded(ctx context.Context, c *api.Client, g guarded, o *guard
 
 // dryRun sends a request with dry_run=true and prints what the API found.
 func (a *app) dryRun(ctx context.Context, c *api.Client, method, path string, body any) error {
-	res, err := c.Do(ctx, api.Request{Method: method, Path: path, Query: url.Values{"dry_run": {"true"}}, Body: body})
+	res, err := c.Do(ctx, dryRunRequest(method, path, body))
 	if err != nil {
 		return err
 	}
 	return a.printDryRun(res.Body)
+}
+
+// dryRunRequest is a request with dry_run=true. The API wants an Idempotency-Key on every write,
+// dry runs included, but does not keep it for a dry run; a fresh one is sent so that the key of the
+// real request stays unused.
+func dryRunRequest(method, path string, body any) api.Request {
+	return api.Request{Method: method, Path: path, Query: url.Values{"dry_run": {"true"}}, Body: body, IdempotencyKey: api.NewIdempotencyKey()}
 }
 
 // startWork sends a write that is not confirmed (create, start, attach...), honouring --dry-run when

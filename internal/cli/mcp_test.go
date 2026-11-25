@@ -167,7 +167,7 @@ func TestMCPWritesDefaultToDryRun(t *testing.T) {
 		t.Fatalf("create: %v %s", isErr, text)
 	}
 	p := f.sent("POST")[0]
-	if p.Query["dry_run"][0] != "true" || p.Header.Get("Idempotency-Key") != "" {
+	if p.Query["dry_run"][0] != "true" || len(p.Header.Get("Idempotency-Key")) < 16 {
 		t.Fatalf("not a dry run: %v %v", p.Query, p.Header)
 	}
 	if _, isErr := callTool(t, cs, "server_power", map[string]any{"server": "web-01", "action": "shutdown"}); !isErr || len(f.sent("POST")) != 1 {

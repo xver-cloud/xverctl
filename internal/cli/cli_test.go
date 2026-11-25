@@ -298,8 +298,8 @@ func TestCreateSendsWhatWasAsked(t *testing.T) {
 		t.Fatalf("dry run: exit %d %s %s", r.code, r.stdout, r.stderr)
 	}
 	posts := f.sent("POST")
-	if posts[0].Header.Get("Idempotency-Key") != "" {
-		t.Fatal("a dry run must not take an idempotency key")
+	if len(posts[0].Header.Get("Idempotency-Key")) < 16 {
+		t.Fatal("the API wants an idempotency key on a dry run too")
 	}
 	var body map[string]any
 	json.Unmarshal(posts[0].Body, &body)

@@ -107,10 +107,13 @@ commands that delete data. POST and DELETE get an Idempotency-Key.`,
 					return err
 				}
 			}
-			if (method == http.MethodPost || method == http.MethodDelete) && !isDryRun {
+			if method == http.MethodPost || method == http.MethodDelete {
 				key, err := w.key()
 				if err != nil {
 					return err
+				}
+				if isDryRun && w.idempotencyKey == "" {
+					key = api.NewIdempotencyKey()
 				}
 				req.IdempotencyKey = key
 			}

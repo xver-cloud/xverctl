@@ -512,7 +512,7 @@ func (s *mcpServer) write(ctx context.Context, method, path string, body any, dr
 		r.Body = body
 	}
 	if dryRun {
-		r.Query = url.Values{"dry_run": {"true"}}
+		r = dryRunRequest(method, path, body)
 	} else {
 		if key == "" {
 			key = api.NewIdempotencyKey()
