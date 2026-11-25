@@ -1,0 +1,22 @@
+{
+    "version": "@VERSION@",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/xver-cloud/xverctl/releases/download/v@VERSION@/xverctl_@VERSION@_windows_amd64.zip",
+            "bin": [
+                "xverctl.exe"
+            ],
+            "hash": "@SHA256_WINDOWS_AMD64@"
+        },
+        "arm64": {
+            "url": "https://github.com/xver-cloud/xverctl/releases/download/v@VERSION@/xverctl_@VERSION@_windows_arm64.zip",
+            "bin": [
+                "xverctl.exe"
+            ],
+            "hash": "@SHA256_WINDOWS_ARM64@"
+        }
+    },
+    "homepage": "https://xver.cloud",
+    "license": "Apache-2.0",
+    "description": "Command-line tool of XVer Cloud"
+}

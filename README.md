@@ -1,0 +1,253 @@
+# xverctl
+
+The command-line tool of [XVer Cloud](https://xver.cloud): manage Cloud Servers, Block Storage
+volumes, backups and SSH keys with an API token, from a terminal or a script.
+
+```sh
+xverctl auth login
+xverctl project use my-project
+xverctl plan list
+xverctl server create --hostname web-01 --plan g-2vcpu-8gb --image ubuntu-24-04-lts --ssh-key laptop --dry-run
+xverctl server create --hostname web-01 --plan g-2vcpu-8gb --image ubuntu-24-04-lts --ssh-key laptop --wait
+xverctl server list -o json | jq -r '.data[].id'
+```
+
+Licensed under the [Apache License 2.0](LICENSE).
+
+## Install
+
+**macOS and Linux, Homebrew**
+
+```sh
+brew install xver-cloud/tap/xverctl
+```
+
+**macOS and Linux, script**
+
+```sh
+curl -fsSL https://github.com/xver-cloud/xverctl/releases/latest/download/install.sh | sh
+```
+
+The script checks the SHA-256 of the download against `checksums.txt` and stops when it differs.
+When [cosign](https://docs.sigstore.dev/cosign/system_config/installation/) is installed it also
+checks the signature of `checksums.txt` and stops when it does not match
+(`XVERCTL_REQUIRE_COSIGN=1` makes cosign mandatory). `XVERCTL_VERSION` picks a version,
+`XVERCTL_INSTALL_DIR` the folder.
+
+The macOS binaries are not signed by Apple. Homebrew and the script are the recommended ways in;
+a binary downloaded with a web browser may be blocked by Gatekeeper.
+
+**Windows**
+
+```powershell
+winget install XVerCloud.xverctl
+# or
+scoop bucket add xver https://github.com/xver-cloud/scoop-bucket
+scoop install xver/xverctl
+```
+
+Or download `xverctl_<version>_windows_<arch>.zip` from the
+[releases page](https://github.com/xver-cloud/xverctl/releases). The Windows binaries are not
+signed, so SmartScreen may warn the first time you run one ("Windows protected your PC" → More info
+→ Run anyway). Check the download against `checksums.txt` first:
+
+```powershell
+(Get-FileHash .\xverctl_1.0.0_windows_amd64.zip -Algorithm SHA256).Hash.ToLower()
+Select-String xverctl_1.0.0_windows_amd64.zip .\checksums.txt
+```
+
+The two hashes must be the same.
+
+**Debian, Ubuntu, Fedora, RHEL**: `.deb` and `.rpm` packages are on the releases page. There is no
+apt or yum repository yet, so updates are installed by hand.
+
+## Sign in
+
+```sh
+xverctl auth login                      # approve a code at https://my.xver.cloud/device
+echo "$TOKEN" | xverctl auth login --with-token
+xverctl auth status
+xverctl auth logout                     # revokes the token and removes it from this computer
+```
+
+Tokens are made in the console under **Account > API tokens**. A token is limited to the projects
+and the levels (read, manage, delete) chosen when it was made; what it can really do is never more
+than what you can do in the project now.
+
+- The token is kept in the system keychain (macOS Keychain, Windows Credential Manager, the Secret
+  Service on Linux). When there is none, xverctl asks before it writes the token to
+  `~/.config/xver/credentials/<profile>`, a file only you can read. `XVER_CREDENTIAL_STORE=file`
+  skips the question.
+- There is no `--token` flag, so a token never shows up in the process list or the shell history.
+- In CI, do not sign in: set `XVER_TOKEN` (a read-only token is enough for most jobs).
+- Which token is used: `XVER_TOKEN`, then the profile given with `--profile` or `XVER_PROFILE`,
+  then the current profile.
+
+## Profiles and projects
+
+`~/.config/xver/config.yaml` (mode 0600, never a token) holds profiles: an API address, where the
+token is kept, a default project and an output format.
+
+```sh
+xverctl auth login --profile staging --with-token < token.txt
+xverctl profile list
+xverctl profile use staging
+xverctl project list
+xverctl project use my-project          # default project of the current profile
+xverctl server list -p other-project    # one command in another project
+```
+
+A token made for a single project needs no project at all. Commands that create something need
+one: `--project`, `XVER_PROJECT` or `project use`.
+
+## Commands
+
+```
+xverctl
+├─ auth       login [--with-token] | logout | status
+├─ profile    list | use | delete
+├─ project    list | get | use
+├─ server     list | get | create | start | shutdown (stop) | reboot | rename | resize | resize-options
+│             | delete | protect on | password
+├─ volume     list | get | create | rename | resize | attach | detach | delete
+├─ backup     list --server X | get | create --server X | restore | delete | policy get|set --server X
+├─ ssh-key    list | get | add --name N --file ~/.ssh/id_ed25519.pub | delete
+├─ operation  list | get | wait
+├─ audit      list
+├─ token      show
+├─ plan list · image list · pricing · balance
+├─ api        <METHOD> <path> [-f k=v] [-F k=v] [--input file]
+├─ mcp        [--allow-write] [--allow-delete] [--toolsets servers,volumes,...]
+├─ skill      install [--dir DIR]
+└─ completion bash|zsh|fish|powershell · version [--check] · help [--json]
+```
+
+Servers, volumes, SSH keys and projects can be named by ID or by name. A name that more than one
+thing has is refused (exit code 2) with the list of their IDs.
+
+### Things that cost money or delete data
+
+- `--dry-run` checks everything and shows the price and what would be lost, without doing it.
+- `delete` (every kind) and `backup restore` ask you to type the name; `server shutdown`, `reboot`
+  and `resize` ask yes or no. Before asking, xverctl shows the name, ID, project, price and what
+  will be lost. `--yes` skips the question.
+- **Without a terminal and without `--yes`, these commands stop at once with exit code 6 and send
+  nothing.**
+- Deleting a server deletes every backup of it.
+- A server with termination protection cannot be deleted or restored. `xverctl server protect on`
+  turns it on; it can only be turned off by hand, on the server's page in the console.
+- Deleting needs a token with the delete level for that kind (for example `servers:delete`).
+
+### Operations and retries
+
+Creating, starting, resizing and deleting run in the background and answer with an operation.
+`--wait` follows it to the end (`--timeout`, default 30m); `xverctl operation wait <id>` does the
+same later.
+
+Every request that starts work carries an idempotency key, random unless you give
+`--idempotency-key`. If xverctl cannot tell whether a request went through, it prints the key: run
+the same command again with that key and the API finishes or returns the first result instead of
+doing it twice. Pass your own key in CI (for example `"$CI_JOB_ID-web-01"`).
+
+## AI agents
+
+`xverctl skill install` writes `SKILL.md` (default `~/.claude/skills/xverctl`, or `--dir`), which
+tells an agent to check prices with a dry run, never to add `--yes` to a delete without a clear yes
+from you, and what each exit code means. Give agents a token without the delete level unless they
+need it; a read-only token is enough in CI:
+
+```sh
+XVER_TOKEN="$XVER_READ_TOKEN" xverctl server list -o json
+```
+
+`xverctl mcp` is an MCP server over stdio with the token of the profile:
+
+```json
+{"mcpServers": {"xver": {"command": "xverctl", "args": ["mcp"]}}}
+```
+
+- It starts **read-only**: 15 tools to read the token, projects, plans, images, prices, credit,
+  servers, volumes, backups, SSH keys and operations.
+- `--allow-write` adds `server_create`, `server_power`, `server_rename`, `server_resize`,
+  `volume_create`, `volume_attach`, `volume_detach` and `backup_create`, for the kinds the token
+  may manage. Create, resize and backup tools only dry-run unless called with `dry_run=false`;
+  shutdown, reboot and resize need `confirm=true`.
+- `--allow-delete` adds `server_delete`, `volume_delete`, `backup_delete` and `backup_restore`, only
+  for the kinds the token has the delete level of. Each takes one item, its current name in
+  `expect_name` and `confirm=true`; nothing is sent when the name differs.
+- `--allow-write` never adds delete tools and `--allow-delete` never adds write tools. No flag adds a
+  tool to turn termination protection off, see a password, add an SSH key, make a token or call the
+  API freely.
+- Results are at most 50 items and 64 KiB. Asking you before a tool runs is up to the MCP client.
+
+## Output
+
+`-o table` (default), `-o json` or `-o yaml`; `XVER_OUTPUT` or the profile can change the default.
+
+- With `-o json` standard output holds exactly one JSON document, in the shape the API answers:
+  `{"data": [...], "next_cursor": ...}` for lists, the object itself, or the error (RFC 9457
+  problem) when something fails. Messages and progress go to standard error.
+- `--all` fetches every page and answers with `next_cursor: null`.
+- Money is always a decimal string in THB, time is RFC 3339 in UTC.
+- Fields may be added in later versions; none is removed or changes type in 1.x.
+- Tables have no colour when the output is not a terminal, and names are printed without control
+  characters.
+- `xverctl help --json` prints every command, flag, environment variable and exit code.
+
+## Exit codes
+
+| code | meaning |
+|---|---|
+| 0 | success, including a dry run that can be carried out |
+| 1 | general error (5xx) |
+| 2 | wrong use or invalid input (400, 422) |
+| 3 | not found (404) |
+| 4 | sign-in needed (401) |
+| 5 | not allowed: scope, project access, KYC or e-mail (403) |
+| 6 | confirmation needed: no terminal and no `--yes`, or the answer was no |
+| 7 | credit or quota (402, quota and limits) |
+| 8 | busy or in conflict (409) |
+| 9 | timed out waiting; the operation is still running |
+| 10 | too many requests (429) |
+
+## Environment
+
+| variable | meaning |
+|---|---|
+| `XVER_TOKEN` | token to use; comes before the stored one |
+| `XVER_PROFILE` | profile to use |
+| `XVER_PROJECT` | project ID or name |
+| `XVER_API_URL` | API address (default `https://api.xver.cloud/v2`); plain `http` only for localhost |
+| `XVER_OUTPUT` | `table`, `json` or `yaml` |
+| `XVER_CREDENTIAL_STORE` | `file` keeps tokens in a file only you can read instead of the keychain |
+| `NO_COLOR` | no colour |
+
+xverctl never reads configuration from the current folder.
+
+`xverctl version --check` tells you whether a newer release exists. xverctl never updates itself
+and does not check on its own.
+
+## Development
+
+```sh
+go test ./...                          # unit tests
+go test ./internal/cli -update         # rewrite testdata/help.golden.json after changing commands
+./scripts/gen-assets.sh                # completions and schema/help.json
+goreleaser release --snapshot --clean --skip=sign,sbom,notarize
+sh scripts/test-install.sh             # install.sh against the snapshot in dist/
+XVER_TEST_KEYCHAIN=1 go test -run TestRealKeychain ./internal/credstore   # writes and removes one keychain item
+```
+
+The API contract is pinned in `api/`: `openapi.json` is the document the API serves and
+`pending.json` lists the agreed operations it does not serve yet. The tests answer only requests
+that are in one of them, so a command cannot call something outside the contract. The tests here
+need no server.
+
+## Releases
+
+A tag `v*` runs `.github/workflows/release.yml`: builds for Linux, macOS and Windows on amd64 and
+arm64, `.deb` and `.rpm`, SHA-256 checksums of every file, an SBOM, a keyless cosign signature of
+`checksums.txt` and build provenance. The Homebrew formula, the Scoop manifest and the winget
+manifests are written to `dist/` (copies in `packaging/`) and published by hand; `.deb` and
+`.rpm` are attached to the release (no package repository yet). Versions follow
+semver; every 1.x works with API v2.

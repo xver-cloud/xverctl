@@ -1,0 +1,85 @@
+{
+  "description": "Operations of API v2 that xverctl supports and the API does not serve yet. Each moves to openapi.json when it is served.",
+  "operations": [
+    {
+      "method": "GET",
+      "path": "/audit-events",
+      "operation_id": "listAuditEvents"
+    },
+    {
+      "method": "POST",
+      "path": "/auth/device/token",
+      "operation_id": "pollDeviceLogin"
+    },
+    {
+      "method": "POST",
+      "path": "/auth/device",
+      "operation_id": "startDeviceLogin"
+    },
+    {
+      "method": "POST",
+      "path": "/backups/{backup_id}/restore",
+      "operation_id": "restoreBackup"
+    },
+    {
+      "method": "DELETE",
+      "path": "/backups/{backup_id}",
+      "operation_id": "deleteBackup"
+    },
+    {
+      "method": "PUT",
+      "path": "/servers/{server_id}/backup-policy",
+      "operation_id": "setBackupPolicy"
+    },
+    {
+      "method": "POST",
+      "path": "/servers/{server_id}/backups",
+      "operation_id": "createBackup"
+    },
+    {
+      "method": "POST",
+      "path": "/servers/{server_id}/password/reveal",
+      "operation_id": "revealServerPassword"
+    },
+    {
+      "method": "DELETE",
+      "path": "/servers/{server_id}",
+      "operation_id": "deleteServer"
+    },
+    {
+      "method": "DELETE",
+      "path": "/ssh-keys/{ssh_key_id}",
+      "operation_id": "deleteSshKey"
+    },
+    {
+      "method": "POST",
+      "path": "/ssh-keys",
+      "operation_id": "createSshKey"
+    },
+    {
+      "method": "POST",
+      "path": "/volumes/{volume_id}/attach",
+      "operation_id": "attachVolume"
+    },
+    {
+      "method": "POST",
+      "path": "/volumes/{volume_id}/detach",
+      "operation_id": "detachVolume"
+    },
+    {
+      "method": "DELETE",
+      "path": "/volumes/{volume_id}",
+      "operation_id": "deleteVolume"
+    },
+    {
+      "method": "PATCH",
+      "path": "/volumes/{volume_id}",
+      "operation_id": "updateVolume"
+    },
+    {
+      "method": "POST",
+      "path": "/volumes",
+      "operation_id": "createVolume"
+    }
+  ]
+}

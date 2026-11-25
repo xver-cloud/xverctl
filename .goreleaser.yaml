@@ -1,0 +1,157 @@
+# Release of xverctl. Run by .github/workflows/release.yml on a tag v*; locally:
+#   goreleaser release --snapshot --clean --skip=sign,sbom
+version: 2
+
+project_name: xverctl
+
+before:
+  hooks:
+    - go mod tidy -diff
+    - go test ./...
+    - ./scripts/gen-assets.sh
+
+builds:
+  - id: xverctl
+    main: .
+    binary: xverctl
+    env:
+      - CGO_ENABLED=0
+    goos: [linux, darwin, windows]
+    goarch: [amd64, arm64]
+    flags: [-trimpath]
+    mod_timestamp: "{{ .CommitTimestamp }}"
+    ldflags:
+      - -s -w
+      - -X github.com/xver-cloud/xverctl/internal/version.Version={{ .Version }}
+      - -X github.com/xver-cloud/xverctl/internal/version.Commit={{ .FullCommit }}
+      - -X github.com/xver-cloud/xverctl/internal/version.Date={{ .CommitDate }}
+
+archives:
+  - id: xverctl
+    ids: [xverctl]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    files:
+      - LICENSE
+      - README.md
+      - completions/*
+      - schema/*
+
+checksum:
+  name_template: checksums.txt
+  algorithm: sha256
+
+# Software bill of materials for every archive (needs syft in the release job).
+sboms:
+  - artifacts: archive
+
+# Keyless signature of checksums.txt with the workflow's identity. install.sh checks it.
+signs:
+  - id: cosign
+    cmd: cosign
+    artifacts: checksum
+    signature: "${artifact}.sig"
+    certificate: "${artifact}.pem"
+    args:
+      - sign-blob
+      - --output-signature=${signature}
+      - --output-certificate=${certificate}
+      - ${artifact}
+      - --yes
+
+# macOS signing and notarization: only when the secrets exist. Without them the release goes on unsigned.
+notarize:
+  macos:
+    - enabled: '{{ isEnvSet "MACOS_SIGN_P12" }}'
+      ids: [xverctl]
+      sign:
+        certificate: "{{ .Env.MACOS_SIGN_P12 }}"
+        password: "{{ .Env.MACOS_SIGN_PASSWORD }}"
+      notarize:
+        issuer_id: "{{ .Env.MACOS_NOTARY_ISSUER_ID }}"
+        key_id: "{{ .Env.MACOS_NOTARY_KEY_ID }}"
+        key: "{{ .Env.MACOS_NOTARY_KEY }}"
+        wait: true
+
+nfpms:
+  - id: packages
+    ids: [xverctl]
+    package_name: xverctl
+    vendor: XVer Cloud
+    homepage: https://xver.cloud
+    maintainer: XVer Cloud <support@xver.cloud>
+    description: Command-line tool of XVer Cloud.
+    license: Apache-2.0
+    formats: [deb, rpm]
+    bindir: /usr/bin
+    contents:
+      - src: ./completions/xverctl.bash
+        dst: /usr/share/bash-completion/completions/xverctl
+      - src: ./completions/xverctl.zsh
+        dst: /usr/share/zsh/vendor-completions/_xverctl
+      - src: ./completions/xverctl.fish
+        dst: /usr/share/fish/vendor_completions.d/xverctl.fish
+
+# The tap, the bucket and the winget manifests are written to dist/ and not pushed anywhere;
+# copies for review live in packaging/.
+brews:
+  - name: xverctl
+    ids: [xverctl]
+    repository:
+      owner: xver-cloud
+      name: homebrew-tap
+    directory: Formula
+    homepage: https://xver.cloud
+    description: Command-line tool of XVer Cloud
+    license: Apache-2.0
+    skip_upload: true
+    install: |
+      bin.install "xverctl"
+      bash_completion.install "completions/xverctl.bash" => "xverctl"
+      zsh_completion.install "completions/xverctl.zsh" => "_xverctl"
+      fish_completion.install "completions/xverctl.fish"
+    test: |
+      system "#{bin}/xverctl", "version"
+
+scoops:
+  - name: xverctl
+    ids: [xverctl]
+    repository:
+      owner: xver-cloud
+      name: scoop-bucket
+    homepage: https://xver.cloud
+    description: Command-line tool of XVer Cloud
+    license: Apache-2.0
+    skip_upload: true
+
+winget:
+  - name: xverctl
+    ids: [xverctl]
+    publisher: XVer Cloud
+    publisher_url: https://xver.cloud
+    package_identifier: XVerCloud.xverctl
+    short_description: Command-line tool of XVer Cloud
+    description: Manage XVer Cloud servers, volumes, backups and SSH keys from the command line.
+    homepage: https://xver.cloud
+    license: Apache-2.0
+    license_url: https://github.com/xver-cloud/xverctl/blob/main/LICENSE
+    tags: [cloud, cli, xver]
+    skip_upload: true
+    repository:
+      owner: xver-cloud
+      name: winget-pkgs
+
+release:
+  github:
+    owner: xver-cloud
+    name: xverctl
+  draft: true
+  extra_files:
+    - glob: ./install.sh
+
+changelog:
+  use: git
+  sort: asc

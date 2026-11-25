@@ -1,0 +1,407 @@
+package cli
+
+import (
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"strings"
+
+	"github.com/spf13/cobra"
+
+	"github.com/xver-cloud/xverctl/internal/api"
+	"github.com/xver-cloud/xverctl/internal/exitcode"
+	"github.com/xver-cloud/xverctl/internal/output"
+)
+
+var serverCols = output.Cols("ID=id", "HOSTNAME=hostname", "STATUS=status", "PLAN=plan", "IMAGE=image", "IPV4=ipv4", "PROTECTED=termination_protection", "CREATED=created_at")
+
+func (a *app) serverCmd() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:     "server",
+		Aliases: []string{"servers"},
+		Short:   "Manage Cloud Servers",
+	}
+	cmd.AddCommand(
+		a.serverListCmd(),
+		a.serverGetCmd(),
+		a.serverCreateCmd(),
+		a.serverPowerCmd("start", nil, "Start a server", false),
+		a.serverPowerCmd("shutdown", []string{"stop"}, "Shut a server down", true),
+		a.serverPowerCmd("reboot", nil, "Reboot a server", true),
+		a.serverRenameCmd(),
+		a.serverResizeCmd(),
+		a.serverResizeOptionsCmd(),
+		a.serverDeleteCmd(),
+		a.serverProtectCmd(),
+		a.serverPasswordCmd(),
+	)
+	return cmd
+}
+
+func (a *app) serverListCmd() *cobra.Command {
+	var o listOpts
+	cmd := &cobra.Command{
+		Use:     "list",
+		Aliases: []string{"ls"},
+		Short:   "List the servers of a project",
+		Args:    cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			c, err := a.api()
+			if err != nil {
+				return err
+			}
+			q, err := a.projectQuery(cmd.Context(), c)
+			if err != nil {
+				return err
+			}
+			return a.list(cmd.Context(), c, "/servers", q, &o, serverCols)
+		},
+	}
+	o.bind(cmd)
+	return cmd
+}
+
+func (a *app) serverGetCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "get <server>",
+		Short: "Show a server, by ID or hostname",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			c, err := a.api()
+			if err != nil {
+				return err
+			}
+			id, err := a.resolveServer(cmd.Context(), c, args[0])
+			if err != nil {
+				return err
+			}
+			return a.get(cmd.Context(), c, "/servers/"+seg(id))
+		},
+	}
+}
+
+func (a *app) serverCreateCmd() *cobra.Command {
+	var (
+		o            writeOpts
+		dryRun       bool
+		hostname     string
+		plan, image  string
+		sshKeys      []string
+		tags         []string
+		diskAddition int
+		scriptFile   string
+		backup       bool
+		protect      bool
+		noAgent      bool
+	)
+	cmd := &cobra.Command{
+		Use:   "create",
+		Short: "Create a server",
+		Long: `Create one server. It costs money from the moment it is created: check the price with --dry-run first.
+
+The operation succeeds when the server is active, which is before it reboots itself once.`,
+		Example: `  xverctl server create --hostname web-01 --plan g-2vcpu-8gb --image ubuntu-24-04-lts --ssh-key laptop --dry-run
+  xverctl server create --hostname web-01 --plan g-2vcpu-8gb --image ubuntu-24-04-lts --wait --timeout 15m --idempotency-key "$CI_JOB_ID-web-01"`,
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			ctx := cmd.Context()
+			c, err := a.api()
+			if err != nil {
+				return err
+			}
+			project, err := a.projectID(ctx, c)
+			if err != nil {
+				return err
+			}
+			if project == "" {
+				return fail(exitcode.Usage, "project_required", "choose a project with --project, XVER_PROJECT or 'xverctl project use'")
+			}
+			body := map[string]any{"project_id": project, "hostname": hostname, "plan": plan, "image": image}
+			if len(sshKeys) > 0 {
+				ids := make([]string, 0, len(sshKeys))
+				for _, k := range sshKeys {
+					id, err := a.resolveSSHKey(ctx, c, k)
+					if err != nil {
+						return err
+					}
+					ids = append(ids, id)
+				}
+				body["ssh_key_ids"] = ids
+			}
+			if len(tags) > 0 {
+				body["tags"] = tags
+			}
+			if diskAddition > 0 {
+				body["disk_addition_gb"] = diskAddition
+			}
+			if scriptFile != "" {
+				script, err := a.readFileArg(scriptFile)
+				if err != nil {
+					return err
+				}
+				body["startup_script"] = string(script)
+			}
+			if cmd.Flags().Changed("backup") {
+				body["backup_enabled"] = backup
+			}
+			if cmd.Flags().Changed("termination-protection") {
+				body["termination_protection"] = protect
+			}
+			if noAgent {
+				body["agent"] = false
+			}
+			return a.startWork(ctx, c, http.MethodPost, "/servers", body, &o, dryRun)
+		},
+	}
+	f := cmd.Flags()
+	f.StringVar(&hostname, "hostname", "", "hostname, 4-20 letters, digits, '_' or '-' (required)")
+	f.StringVar(&plan, "plan", "", "plan slug, see 'xverctl plan list' (required)")
+	f.StringVar(&image, "image", "", "image slug, see 'xverctl image list' (required)")
+	f.StringSliceVar(&sshKeys, "ssh-key", nil, "SSH key ID or name to put on the server (repeatable)")
+	f.StringSliceVar(&tags, "tag", nil, "tag (repeatable, at most 5)")
+	f.IntVar(&diskAddition, "disk-addition-gb", 0, "extra disk in GB")
+	f.StringVar(&scriptFile, "startup-script-file", "", "file with a script that runs as root on first boot ('-' reads standard input)")
+	f.BoolVar(&backup, "backup", false, "turn on automatic backups")
+	f.BoolVar(&protect, "termination-protection", false, "turn on termination protection")
+	f.BoolVar(&noAgent, "no-agent", false, "do not install the XVer agent")
+	f.BoolVar(&dryRun, "dry-run", false, "check everything and show the price, without creating anything")
+	_ = cmd.MarkFlagRequired("hostname")
+	_ = cmd.MarkFlagRequired("plan")
+	_ = cmd.MarkFlagRequired("image")
+	o.bind(cmd, true)
+	return cmd
+}
+
+func (a *app) readFileArg(path string) ([]byte, error) {
+	if path == "-" {
+		return io.ReadAll(io.LimitReader(a.In, 1<<20))
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fail(exitcode.Usage, "usage_error", "cannot read %s: %v", path, err)
+	}
+	return data, nil
+}
+
+func (a *app) serverPowerCmd(action string, aliases []string, short string, ask bool) *cobra.Command {
+	var g guardOpts
+	var w writeOpts
+	cmd := &cobra.Command{
+		Use:     action + " <server>",
+		Aliases: aliases,
+		Short:   short,
+		Args:    cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if ask {
+				if err := a.precheck(&g); err != nil {
+					return err
+				}
+			}
+			ctx := cmd.Context()
+			c, err := a.api()
+			if err != nil {
+				return err
+			}
+			id, err := a.resolveServer(ctx, c, args[0])
+			if err != nil {
+				return err
+			}
+			path := "/servers/" + seg(id) + "/" + action
+			if !ask {
+				return a.startWork(ctx, c, http.MethodPost, path, nil, &w, false)
+			}
+			return a.runGuarded(ctx, c, guarded{kind: "server", resource: "/servers/" + seg(id), method: http.MethodPost, path: path, action: action}, &g)
+		},
+	}
+	if ask {
+		g.bind(cmd, false, true)
+	} else {
+		w.bind(cmd, true)
+	}
+	return cmd
+}
+
+func (a *app) serverRenameCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "rename <server> <new-hostname>",
+		Short: "Change the hostname of a server",
+		Args:  cobra.ExactArgs(2),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			ctx := cmd.Context()
+			c, err := a.api()
+			if err != nil {
+				return err
+			}
+			id, err := a.resolveServer(ctx, c, args[0])
+			if err != nil {
+				return err
+			}
+			res, err := c.Do(ctx, api.Request{Method: http.MethodPatch, Path: "/servers/" + seg(id), Body: map[string]any{"hostname": args[1]}})
+			if err != nil {
+				return err
+			}
+			return a.printer().Raw(res.Body, nil)
+		},
+	}
+}
+
+func (a *app) serverResizeCmd() *cobra.Command {
+	var g guardOpts
+	var plan string
+	cmd := &cobra.Command{
+		Use:   "resize <server> --plan <slug>",
+		Short: "Move a server to a bigger plan (it is shut down and started again)",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if err := a.precheck(&g); err != nil {
+				return err
+			}
+			ctx := cmd.Context()
+			c, err := a.api()
+			if err != nil {
+				return err
+			}
+			id, err := a.resolveServer(ctx, c, args[0])
+			if err != nil {
+				return err
+			}
+			return a.runGuarded(ctx, c, guarded{kind: "server", resource: "/servers/" + seg(id), method: http.MethodPost,
+				path: "/servers/" + seg(id) + "/resize", body: map[string]any{"plan": plan}, hasDryRun: true, action: "resize"}, &g)
+		},
+	}
+	cmd.Flags().StringVar(&plan, "plan", "", "plan slug, see 'xverctl server resize-options' (required)")
+	_ = cmd.MarkFlagRequired("plan")
+	g.bind(cmd, true, true)
+	return cmd
+}
+
+func (a *app) serverResizeOptionsCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "resize-options <server>",
+		Short: "List the plans a server can be resized to",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			ctx := cmd.Context()
+			c, err := a.api()
+			if err != nil {
+				return err
+			}
+			id, err := a.resolveServer(ctx, c, args[0])
+			if err != nil {
+				return err
+			}
+			return a.list(ctx, c, "/servers/"+seg(id)+"/resize-options", nil, &listOpts{}, planCols)
+		},
+	}
+}
+
+func (a *app) serverDeleteCmd() *cobra.Command {
+	var g guardOpts
+	cmd := &cobra.Command{
+		Use:   "delete <server>",
+		Short: "Delete a server and every backup of it, for good",
+		Long: `Delete a server. Every backup of the server is deleted with it and cannot be restored.
+A server with termination protection cannot be deleted; only you can turn the protection off, on the
+server's page in the console. The token needs servers:delete.`,
+		Example: `  xverctl server delete web-01 --dry-run
+  xverctl server delete web-01 --yes --wait`,
+		Args: cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if err := a.precheck(&g); err != nil {
+				return err
+			}
+			ctx := cmd.Context()
+			c, err := a.api()
+			if err != nil {
+				return err
+			}
+			id, err := a.resolveServer(ctx, c, args[0])
+			if err != nil {
+				return err
+			}
+			path := "/servers/" + seg(id)
+			return a.runGuarded(ctx, c, guarded{kind: "server", resource: path, method: http.MethodDelete, path: path, typed: true, hasDryRun: true,
+				action: "DELETE, with all its backups,"}, &g)
+		},
+	}
+	g.bind(cmd, true, true)
+	return cmd
+}
+
+func (a *app) serverProtectCmd() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "protect on|off <server>",
+		Short: "Turn termination protection on (it can only be turned off in the console)",
+		Args:  cobra.ExactArgs(2),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			switch args[0] {
+			case "on":
+			case "off":
+				return fail(exitcode.Forbidden, "termination_protection_web_only",
+					"termination protection can only be turned off by hand, on the server's page in the console: %s/compute/servers", ConsoleURL)
+			default:
+				return fail(exitcode.Usage, "usage_error", "use 'xverctl server protect on <server>'")
+			}
+			ctx := cmd.Context()
+			c, err := a.api()
+			if err != nil {
+				return err
+			}
+			id, err := a.resolveServer(ctx, c, args[1])
+			if err != nil {
+				return err
+			}
+			res, err := c.Do(ctx, api.Request{Method: http.MethodPatch, Path: "/servers/" + seg(id), Body: map[string]any{"termination_protection": true}})
+			if err != nil {
+				return err
+			}
+			return a.printer().Raw(res.Body, nil)
+		},
+	}
+	return cmd
+}
+
+func (a *app) serverPasswordCmd() *cobra.Command {
+	var reveal bool
+	cmd := &cobra.Command{
+		Use:   "password <server>",
+		Short: "Show the password of a server (every look is recorded)",
+		Long: `Show the password of a server. The token needs servers:password and you need the right to see
+passwords in the project. Every look is recorded. The password is not printed to a pipe or a file
+unless --reveal is given.`,
+		Args: cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if !a.OutTTY && !reveal {
+				return fail(exitcode.Usage, "usage_error", "the output is not a terminal: add --reveal to print the password anyway")
+			}
+			ctx := cmd.Context()
+			c, err := a.api()
+			if err != nil {
+				return err
+			}
+			id, err := a.resolveServer(ctx, c, args[0])
+			if err != nil {
+				return err
+			}
+			res, err := c.Do(ctx, api.Request{Method: http.MethodPost, Path: "/servers/" + seg(id) + "/password/reveal"})
+			if err != nil {
+				return err
+			}
+			if a.format() != output.Table {
+				return a.printer().Raw(res.Body, nil)
+			}
+			var p struct {
+				Username string `json:"username"`
+				Password string `json:"password"`
+			}
+			if err := jsonUnmarshal(res.Body, &p); err != nil {
+				return err
+			}
+			fmt.Fprintf(a.Out, "USERNAME   %s\nPASSWORD   %s\n", output.Clean(p.Username), strings.TrimSpace(p.Password))
+			return nil
+		},
+	}
+	cmd.Flags().BoolVar(&reveal, "reveal", false, "print the password even when the output is not a terminal")
+	return cmd
+}

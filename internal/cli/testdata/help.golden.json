@@ -1,0 +1,1554 @@
+{
+  "schema_version": 1,
+  "version": "0.0.0-dev",
+  "global_flags": [
+    {
+      "name": "no-color",
+      "type": "bool",
+      "default": "false",
+      "usage": "print no colour (env NO_COLOR)"
+    },
+    {
+      "name": "output",
+      "shorthand": "o",
+      "type": "string",
+      "default": "",
+      "usage": "output format: table, json or yaml (env XVER_OUTPUT)"
+    },
+    {
+      "name": "profile",
+      "type": "string",
+      "default": "",
+      "usage": "profile to use (env XVER_PROFILE)"
+    },
+    {
+      "name": "project",
+      "shorthand": "p",
+      "type": "string",
+      "default": "",
+      "usage": "project ID or name (env XVER_PROJECT)"
+    }
+  ],
+  "commands": [
+    {
+      "name": "api",
+      "path": "xverctl api",
+      "use": "api \u003cMETHOD\u003e \u003cpath\u003e",
+      "short": "Call any endpoint of the API",
+      "flags": [
+        {
+          "name": "field",
+          "shorthand": "f",
+          "type": "stringArray",
+          "default": "[]",
+          "usage": "string field key=value (repeatable)"
+        },
+        {
+          "name": "idempotency-key",
+          "type": "string",
+          "default": "",
+          "usage": "key that makes retrying this request safe (random when not given)"
+        },
+        {
+          "name": "input",
+          "type": "string",
+          "default": "",
+          "usage": "JSON file to send as the body ('-' reads standard input)"
+        },
+        {
+          "name": "typed-field",
+          "shorthand": "F",
+          "type": "stringArray",
+          "default": "[]",
+          "usage": "typed field key=value: number, true, false, null or JSON (repeatable)"
+        },
+        {
+          "name": "yes",
+          "shorthand": "y",
+          "type": "bool",
+          "default": "false",
+          "usage": "do not ask for confirmation"
+        }
+      ]
+    },
+    {
+      "name": "audit",
+      "path": "xverctl audit",
+      "use": "audit",
+      "short": "See what this token did",
+      "commands": [
+        {
+          "name": "list",
+          "path": "xverctl audit list",
+          "use": "list",
+          "aliases": [
+            "ls"
+          ],
+          "short": "List the requests this token made that changed something or were refused",
+          "flags": [
+            {
+              "name": "all",
+              "type": "bool",
+              "default": "false",
+              "usage": "fetch every page"
+            },
+            {
+              "name": "cursor",
+              "type": "string",
+              "default": "",
+              "usage": "the next_cursor of the previous page"
+            },
+            {
+              "name": "limit",
+              "type": "int",
+              "default": "0",
+              "usage": "items per page (1-100, the API's default is 25)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "auth",
+      "path": "xverctl auth",
+      "use": "auth",
+      "short": "Sign in, sign out and see who you are signed in as",
+      "commands": [
+        {
+          "name": "login",
+          "path": "xverctl auth login",
+          "use": "login",
+          "short": "Sign in and keep the token in the system keychain",
+          "flags": [
+            {
+              "name": "with-token",
+              "type": "bool",
+              "default": "false",
+              "usage": "read a token from standard input"
+            }
+          ]
+        },
+        {
+          "name": "logout",
+          "path": "xverctl auth logout",
+          "use": "logout",
+          "short": "Revoke the token of the profile and remove it from this computer"
+        },
+        {
+          "name": "status",
+          "path": "xverctl auth status",
+          "use": "status",
+          "short": "Show the token in use and where it comes from"
+        }
+      ]
+    },
+    {
+      "name": "backup",
+      "path": "xverctl backup",
+      "use": "backup",
+      "aliases": [
+        "backups"
+      ],
+      "short": "Manage the backups of servers",
+      "commands": [
+        {
+          "name": "create",
+          "path": "xverctl backup create",
+          "use": "create --server \u003cserver\u003e",
+          "short": "Back a server up now (automatic backups must be on)",
+          "flags": [
+            {
+              "name": "dry-run",
+              "type": "bool",
+              "default": "false",
+              "usage": "check and show the price, without backing up"
+            },
+            {
+              "name": "idempotency-key",
+              "type": "string",
+              "default": "",
+              "usage": "key that makes retrying this request safe (random when not given)"
+            },
+            {
+              "name": "server",
+              "type": "string",
+              "default": "",
+              "usage": "server ID or hostname (required)",
+              "required": true
+            },
+            {
+              "name": "timeout",
+              "type": "duration",
+              "default": "30m0s",
+              "usage": "how long --wait waits"
+            },
+            {
+              "name": "wait",
+              "type": "bool",
+              "default": "false",
+              "usage": "wait until the operation finishes"
+            }
+          ]
+        },
+        {
+          "name": "delete",
+          "path": "xverctl backup delete",
+          "use": "delete \u003cbackup-id\u003e",
+          "short": "Delete a backup, for good",
+          "flags": [
+            {
+              "name": "dry-run",
+              "type": "bool",
+              "default": "false",
+              "usage": "check everything and show the price and what would be lost, without doing it"
+            },
+            {
+              "name": "idempotency-key",
+              "type": "string",
+              "default": "",
+              "usage": "key that makes retrying this request safe (random when not given)"
+            },
+            {
+              "name": "timeout",
+              "type": "duration",
+              "default": "30m0s",
+              "usage": "how long --wait waits"
+            },
+            {
+              "name": "wait",
+              "type": "bool",
+              "default": "false",
+              "usage": "wait until the operation finishes"
+            },
+            {
+              "name": "yes",
+              "shorthand": "y",
+              "type": "bool",
+              "default": "false",
+              "usage": "do not ask for confirmation"
+            }
+          ]
+        },
+        {
+          "name": "get",
+          "path": "xverctl backup get",
+          "use": "get \u003cbackup-id\u003e",
+          "short": "Show a backup"
+        },
+        {
+          "name": "list",
+          "path": "xverctl backup list",
+          "use": "list --server \u003cserver\u003e",
+          "aliases": [
+            "ls"
+          ],
+          "short": "List the backups of a server",
+          "flags": [
+            {
+              "name": "all",
+              "type": "bool",
+              "default": "false",
+              "usage": "fetch every page"
+            },
+            {
+              "name": "cursor",
+              "type": "string",
+              "default": "",
+              "usage": "the next_cursor of the previous page"
+            },
+            {
+              "name": "limit",
+              "type": "int",
+              "default": "0",
+              "usage": "items per page (1-100, the API's default is 25)"
+            },
+            {
+              "name": "server",
+              "type": "string",
+              "default": "",
+              "usage": "server ID or hostname (required)",
+              "required": true
+            }
+          ]
+        },
+        {
+          "name": "policy",
+          "path": "xverctl backup policy",
+          "use": "policy",
+          "short": "Show or set the automatic backups of a server",
+          "commands": [
+            {
+              "name": "get",
+              "path": "xverctl backup policy get",
+              "use": "get --server \u003cserver\u003e",
+              "short": "Show the automatic backup settings of a server",
+              "flags": [
+                {
+                  "name": "server",
+                  "type": "string",
+                  "default": "",
+                  "usage": "server ID or hostname (required)",
+                  "required": true
+                }
+              ]
+            },
+            {
+              "name": "set",
+              "path": "xverctl backup policy set",
+              "use": "set --server \u003cserver\u003e [flags]",
+              "short": "Set the automatic backup settings of a server",
+              "flags": [
+                {
+                  "name": "day-of-month",
+                  "type": "int",
+                  "default": "0",
+                  "usage": "day of the month"
+                },
+                {
+                  "name": "enabled",
+                  "type": "bool",
+                  "default": "false",
+                  "usage": "automatic backups on (--enabled=false turns them off)"
+                },
+                {
+                  "name": "every-hours",
+                  "type": "int",
+                  "default": "0",
+                  "usage": "hours between backups"
+                },
+                {
+                  "name": "frequency",
+                  "type": "string",
+                  "default": "",
+                  "usage": "daily, weekly or monthly"
+                },
+                {
+                  "name": "input",
+                  "type": "string",
+                  "default": "",
+                  "usage": "JSON file with the whole policy ('-' reads standard input)"
+                },
+                {
+                  "name": "retention-count",
+                  "type": "int",
+                  "default": "0",
+                  "usage": "how many to keep"
+                },
+                {
+                  "name": "retention-unit",
+                  "type": "string",
+                  "default": "",
+                  "usage": "day, week, month or year"
+                },
+                {
+                  "name": "server",
+                  "type": "string",
+                  "default": "",
+                  "usage": "server ID or hostname (required)",
+                  "required": true
+                },
+                {
+                  "name": "starting-at",
+                  "type": "string",
+                  "default": "",
+                  "usage": "time of day to start, HH:MM"
+                },
+                {
+                  "name": "weekday",
+                  "type": "intSlice",
+                  "default": "[]",
+                  "usage": "day of the week, 0 = Sunday (repeatable)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "restore",
+          "path": "xverctl backup restore",
+          "use": "restore \u003cbackup-id\u003e",
+          "short": "Overwrite the disk of a server with a backup",
+          "flags": [
+            {
+              "name": "dry-run",
+              "type": "bool",
+              "default": "false",
+              "usage": "check everything and show the price and what would be lost, without doing it"
+            },
+            {
+              "name": "idempotency-key",
+              "type": "string",
+              "default": "",
+              "usage": "key that makes retrying this request safe (random when not given)"
+            },
+            {
+              "name": "timeout",
+              "type": "duration",
+              "default": "30m0s",
+              "usage": "how long --wait waits"
+            },
+            {
+              "name": "wait",
+              "type": "bool",
+              "default": "false",
+              "usage": "wait until the operation finishes"
+            },
+            {
+              "name": "yes",
+              "shorthand": "y",
+              "type": "bool",
+              "default": "false",
+              "usage": "do not ask for confirmation"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "balance",
+      "path": "xverctl balance",
+      "use": "balance",
+      "short": "Show the credit of your account"
+    },
+    {
+      "name": "completion",
+      "path": "xverctl completion",
+      "use": "completion",
+      "short": "Generate the autocompletion script for the specified shell",
+      "commands": [
+        {
+          "name": "bash",
+          "path": "xverctl completion bash",
+          "use": "bash",
+          "short": "Generate the autocompletion script for bash",
+          "flags": [
+            {
+              "name": "no-descriptions",
+              "type": "bool",
+              "default": "false",
+              "usage": "disable completion descriptions"
+            }
+          ]
+        },
+        {
+          "name": "fish",
+          "path": "xverctl completion fish",
+          "use": "fish",
+          "short": "Generate the autocompletion script for fish",
+          "flags": [
+            {
+              "name": "no-descriptions",
+              "type": "bool",
+              "default": "false",
+              "usage": "disable completion descriptions"
+            }
+          ]
+        },
+        {
+          "name": "powershell",
+          "path": "xverctl completion powershell",
+          "use": "powershell",
+          "short": "Generate the autocompletion script for powershell",
+          "flags": [
+            {
+              "name": "no-descriptions",
+              "type": "bool",
+              "default": "false",
+              "usage": "disable completion descriptions"
+            }
+          ]
+        },
+        {
+          "name": "zsh",
+          "path": "xverctl completion zsh",
+          "use": "zsh",
+          "short": "Generate the autocompletion script for zsh",
+          "flags": [
+            {
+              "name": "no-descriptions",
+              "type": "bool",
+              "default": "false",
+              "usage": "disable completion descriptions"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "image",
+      "path": "xverctl image",
+      "use": "image",
+      "aliases": [
+        "images"
+      ],
+      "short": "Operating systems",
+      "commands": [
+        {
+          "name": "list",
+          "path": "xverctl image list",
+          "use": "list",
+          "aliases": [
+            "ls"
+          ],
+          "short": "List the operating systems a server can be created with",
+          "flags": [
+            {
+              "name": "all",
+              "type": "bool",
+              "default": "false",
+              "usage": "fetch every page"
+            },
+            {
+              "name": "cursor",
+              "type": "string",
+              "default": "",
+              "usage": "the next_cursor of the previous page"
+            },
+            {
+              "name": "limit",
+              "type": "int",
+              "default": "0",
+              "usage": "items per page (1-100, the API's default is 25)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "mcp",
+      "path": "xverctl mcp",
+      "use": "mcp",
+      "short": "Run an MCP server on standard input and output for AI agents",
+      "flags": [
+        {
+          "name": "allow-delete",
+          "type": "bool",
+          "default": "false",
+          "usage": "add the tools that delete or overwrite data (one item at a time)"
+        },
+        {
+          "name": "allow-write",
+          "type": "bool",
+          "default": "false",
+          "usage": "add the tools that create and change things"
+        },
+        {
+          "name": "toolsets",
+          "type": "stringSlice",
+          "default": "[]",
+          "usage": "only these toolsets: token,projects,catalog,billing,servers,volumes,backups,ssh_keys,operations"
+        }
+      ]
+    },
+    {
+      "name": "operation",
+      "path": "xverctl operation",
+      "use": "operation",
+      "aliases": [
+        "operations",
+        "op"
+      ],
+      "short": "Follow the operations this token started",
+      "commands": [
+        {
+          "name": "get",
+          "path": "xverctl operation get",
+          "use": "get \u003coperation-id\u003e",
+          "short": "Show an operation"
+        },
+        {
+          "name": "list",
+          "path": "xverctl operation list",
+          "use": "list",
+          "aliases": [
+            "ls"
+          ],
+          "short": "List the operations this token started",
+          "flags": [
+            {
+              "name": "all",
+              "type": "bool",
+              "default": "false",
+              "usage": "fetch every page"
+            },
+            {
+              "name": "cursor",
+              "type": "string",
+              "default": "",
+              "usage": "the next_cursor of the previous page"
+            },
+            {
+              "name": "limit",
+              "type": "int",
+              "default": "0",
+              "usage": "items per page (1-100, the API's default is 25)"
+            },
+            {
+              "name": "status",
+              "type": "string",
+              "default": "",
+              "usage": "only pending, running, succeeded or failed"
+            }
+          ]
+        },
+        {
+          "name": "wait",
+          "path": "xverctl operation wait",
+          "use": "wait \u003coperation-id\u003e",
+          "short": "Wait until an operation finishes",
+          "flags": [
+            {
+              "name": "timeout",
+              "type": "duration",
+              "default": "30m0s",
+              "usage": "how long to wait"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "plan",
+      "path": "xverctl plan",
+      "use": "plan",
+      "aliases": [
+        "plans"
+      ],
+      "short": "Cloud Server plans and prices",
+      "commands": [
+        {
+          "name": "list",
+          "path": "xverctl plan list",
+          "use": "list",
+          "aliases": [
+            "ls"
+          ],
+          "short": "List the plans a server can be created with",
+          "flags": [
+            {
+              "name": "all",
+              "type": "bool",
+              "default": "false",
+              "usage": "fetch every page"
+            },
+            {
+              "name": "category",
+              "type": "string",
+              "default": "",
+              "usage": "only shared, general or dedicated"
+            },
+            {
+              "name": "cursor",
+              "type": "string",
+              "default": "",
+              "usage": "the next_cursor of the previous page"
+            },
+            {
+              "name": "limit",
+              "type": "int",
+              "default": "0",
+              "usage": "items per page (1-100, the API's default is 25)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pricing",
+      "path": "xverctl pricing",
+      "use": "pricing",
+      "short": "Show the prices of extra disk, Block Storage, backups and bandwidth"
+    },
+    {
+      "name": "profile",
+      "path": "xverctl profile",
+      "use": "profile",
+      "aliases": [
+        "profiles"
+      ],
+      "short": "Switch between profiles (API address, token, project)",
+      "commands": [
+        {
+          "name": "delete",
+          "path": "xverctl profile delete",
+          "use": "delete \u003cname\u003e",
+          "short": "Forget a profile and remove its token from this computer (the token is not revoked)"
+        },
+        {
+          "name": "list",
+          "path": "xverctl profile list",
+          "use": "list",
+          "aliases": [
+            "ls"
+          ],
+          "short": "List the profiles"
+        },
+        {
+          "name": "use",
+          "path": "xverctl profile use",
+          "use": "use \u003cname\u003e",
+          "short": "Make a profile the current one"
+        }
+      ]
+    },
+    {
+      "name": "project",
+      "path": "xverctl project",
+      "use": "project",
+      "aliases": [
+        "projects"
+      ],
+      "short": "List projects and choose the one to work in",
+      "commands": [
+        {
+          "name": "get",
+          "path": "xverctl project get",
+          "use": "get \u003cproject\u003e",
+          "short": "Show a project, by ID or name"
+        },
+        {
+          "name": "list",
+          "path": "xverctl project list",
+          "use": "list",
+          "aliases": [
+            "ls"
+          ],
+          "short": "List the projects this token can use",
+          "flags": [
+            {
+              "name": "all",
+              "type": "bool",
+              "default": "false",
+              "usage": "fetch every page"
+            },
+            {
+              "name": "cursor",
+              "type": "string",
+              "default": "",
+              "usage": "the next_cursor of the previous page"
+            },
+            {
+              "name": "limit",
+              "type": "int",
+              "default": "0",
+              "usage": "items per page (1-100, the API's default is 25)"
+            }
+          ]
+        },
+        {
+          "name": "use",
+          "path": "xverctl project use",
+          "use": "use \u003cproject\u003e",
+          "short": "Make a project the default of this profile"
+        }
+      ]
+    },
+    {
+      "name": "server",
+      "path": "xverctl server",
+      "use": "server",
+      "aliases": [
+        "servers"
+      ],
+      "short": "Manage Cloud Servers",
+      "commands": [
+        {
+          "name": "create",
+          "path": "xverctl server create",
+          "use": "create",
+          "short": "Create a server",
+          "flags": [
+            {
+              "name": "backup",
+              "type": "bool",
+              "default": "false",
+              "usage": "turn on automatic backups"
+            },
+            {
+              "name": "disk-addition-gb",
+              "type": "int",
+              "default": "0",
+              "usage": "extra disk in GB"
+            },
+            {
+              "name": "dry-run",
+              "type": "bool",
+              "default": "false",
+              "usage": "check everything and show the price, without creating anything"
+            },
+            {
+              "name": "hostname",
+              "type": "string",
+              "default": "",
+              "usage": "hostname, 4-20 letters, digits, '_' or '-' (required)",
+              "required": true
+            },
+            {
+              "name": "idempotency-key",
+              "type": "string",
+              "default": "",
+              "usage": "key that makes retrying this request safe (random when not given)"
+            },
+            {
+              "name": "image",
+              "type": "string",
+              "default": "",
+              "usage": "image slug, see 'xverctl image list' (required)",
+              "required": true
+            },
+            {
+              "name": "no-agent",
+              "type": "bool",
+              "default": "false",
+              "usage": "do not install the XVer agent"
+            },
+            {
+              "name": "plan",
+              "type": "string",
+              "default": "",
+              "usage": "plan slug, see 'xverctl plan list' (required)",
+              "required": true
+            },
+            {
+              "name": "ssh-key",
+              "type": "stringSlice",
+              "default": "[]",
+              "usage": "SSH key ID or name to put on the server (repeatable)"
+            },
+            {
+              "name": "startup-script-file",
+              "type": "string",
+              "default": "",
+              "usage": "file with a script that runs as root on first boot ('-' reads standard input)"
+            },
+            {
+              "name": "tag",
+              "type": "stringSlice",
+              "default": "[]",
+              "usage": "tag (repeatable, at most 5)"
+            },
+            {
+              "name": "termination-protection",
+              "type": "bool",
+              "default": "false",
+              "usage": "turn on termination protection"
+            },
+            {
+              "name": "timeout",
+              "type": "duration",
+              "default": "30m0s",
+              "usage": "how long --wait waits"
+            },
+            {
+              "name": "wait",
+              "type": "bool",
+              "default": "false",
+              "usage": "wait until the operation finishes"
+            }
+          ]
+        },
+        {
+          "name": "delete",
+          "path": "xverctl server delete",
+          "use": "delete \u003cserver\u003e",
+          "short": "Delete a server and every backup of it, for good",
+          "flags": [
+            {
+              "name": "dry-run",
+              "type": "bool",
+              "default": "false",
+              "usage": "check everything and show the price and what would be lost, without doing it"
+            },
+            {
+              "name": "idempotency-key",
+              "type": "string",
+              "default": "",
+              "usage": "key that makes retrying this request safe (random when not given)"
+            },
+            {
+              "name": "timeout",
+              "type": "duration",
+              "default": "30m0s",
+              "usage": "how long --wait waits"
+            },
+            {
+              "name": "wait",
+              "type": "bool",
+              "default": "false",
+              "usage": "wait until the operation finishes"
+            },
+            {
+              "name": "yes",
+              "shorthand": "y",
+              "type": "bool",
+              "default": "false",
+              "usage": "do not ask for confirmation"
+            }
+          ]
+        },
+        {
+          "name": "get",
+          "path": "xverctl server get",
+          "use": "get \u003cserver\u003e",
+          "short": "Show a server, by ID or hostname"
+        },
+        {
+          "name": "list",
+          "path": "xverctl server list",
+          "use": "list",
+          "aliases": [
+            "ls"
+          ],
+          "short": "List the servers of a project",
+          "flags": [
+            {
+              "name": "all",
+              "type": "bool",
+              "default": "false",
+              "usage": "fetch every page"
+            },
+            {
+              "name": "cursor",
+              "type": "string",
+              "default": "",
+              "usage": "the next_cursor of the previous page"
+            },
+            {
+              "name": "limit",
+              "type": "int",
+              "default": "0",
+              "usage": "items per page (1-100, the API's default is 25)"
+            }
+          ]
+        },
+        {
+          "name": "password",
+          "path": "xverctl server password",
+          "use": "password \u003cserver\u003e",
+          "short": "Show the password of a server (every look is recorded)",
+          "flags": [
+            {
+              "name": "reveal",
+              "type": "bool",
+              "default": "false",
+              "usage": "print the password even when the output is not a terminal"
+            }
+          ]
+        },
+        {
+          "name": "protect",
+          "path": "xverctl server protect",
+          "use": "protect on|off \u003cserver\u003e",
+          "short": "Turn termination protection on (it can only be turned off in the console)"
+        },
+        {
+          "name": "reboot",
+          "path": "xverctl server reboot",
+          "use": "reboot \u003cserver\u003e",
+          "short": "Reboot a server",
+          "flags": [
+            {
+              "name": "idempotency-key",
+              "type": "string",
+              "default": "",
+              "usage": "key that makes retrying this request safe (random when not given)"
+            },
+            {
+              "name": "timeout",
+              "type": "duration",
+              "default": "30m0s",
+              "usage": "how long --wait waits"
+            },
+            {
+              "name": "wait",
+              "type": "bool",
+              "default": "false",
+              "usage": "wait until the operation finishes"
+            },
+            {
+              "name": "yes",
+              "shorthand": "y",
+              "type": "bool",
+              "default": "false",
+              "usage": "do not ask for confirmation"
+            }
+          ]
+        },
+        {
+          "name": "rename",
+          "path": "xverctl server rename",
+          "use": "rename \u003cserver\u003e \u003cnew-hostname\u003e",
+          "short": "Change the hostname of a server"
+        },
+        {
+          "name": "resize",
+          "path": "xverctl server resize",
+          "use": "resize \u003cserver\u003e --plan \u003cslug\u003e",
+          "short": "Move a server to a bigger plan (it is shut down and started again)",
+          "flags": [
+            {
+              "name": "dry-run",
+              "type": "bool",
+              "default": "false",
+              "usage": "check everything and show the price and what would be lost, without doing it"
+            },
+            {
+              "name": "idempotency-key",
+              "type": "string",
+              "default": "",
+              "usage": "key that makes retrying this request safe (random when not given)"
+            },
+            {
+              "name": "plan",
+              "type": "string",
+              "default": "",
+              "usage": "plan slug, see 'xverctl server resize-options' (required)",
+              "required": true
+            },
+            {
+              "name": "timeout",
+              "type": "duration",
+              "default": "30m0s",
+              "usage": "how long --wait waits"
+            },
+            {
+              "name": "wait",
+              "type": "bool",
+              "default": "false",
+              "usage": "wait until the operation finishes"
+            },
+            {
+              "name": "yes",
+              "shorthand": "y",
+              "type": "bool",
+              "default": "false",
+              "usage": "do not ask for confirmation"
+            }
+          ]
+        },
+        {
+          "name": "resize-options",
+          "path": "xverctl server resize-options",
+          "use": "resize-options \u003cserver\u003e",
+          "short": "List the plans a server can be resized to"
+        },
+        {
+          "name": "shutdown",
+          "path": "xverctl server shutdown",
+          "use": "shutdown \u003cserver\u003e",
+          "aliases": [
+            "stop"
+          ],
+          "short": "Shut a server down",
+          "flags": [
+            {
+              "name": "idempotency-key",
+              "type": "string",
+              "default": "",
+              "usage": "key that makes retrying this request safe (random when not given)"
+            },
+            {
+              "name": "timeout",
+              "type": "duration",
+              "default": "30m0s",
+              "usage": "how long --wait waits"
+            },
+            {
+              "name": "wait",
+              "type": "bool",
+              "default": "false",
+              "usage": "wait until the operation finishes"
+            },
+            {
+              "name": "yes",
+              "shorthand": "y",
+              "type": "bool",
+              "default": "false",
+              "usage": "do not ask for confirmation"
+            }
+          ]
+        },
+        {
+          "name": "start",
+          "path": "xverctl server start",
+          "use": "start \u003cserver\u003e",
+          "short": "Start a server",
+          "flags": [
+            {
+              "name": "idempotency-key",
+              "type": "string",
+              "default": "",
+              "usage": "key that makes retrying this request safe (random when not given)"
+            },
+            {
+              "name": "timeout",
+              "type": "duration",
+              "default": "30m0s",
+              "usage": "how long --wait waits"
+            },
+            {
+              "name": "wait",
+              "type": "bool",
+              "default": "false",
+              "usage": "wait until the operation finishes"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "skill",
+      "path": "xverctl skill",
+      "use": "skill",
+      "short": "Install the skill that teaches AI agents to use xverctl safely",
+      "commands": [
+        {
+          "name": "install",
+          "path": "xverctl skill install",
+          "use": "install",
+          "short": "Write SKILL.md for AI agents",
+          "flags": [
+            {
+              "name": "dir",
+              "type": "string",
+              "default": "",
+              "usage": "folder to write SKILL.md in (default ~/.claude/skills/xverctl)"
+            },
+            {
+              "name": "force",
+              "type": "bool",
+              "default": "false",
+              "usage": "replace a SKILL.md that is not the xverctl skill"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ssh-key",
+      "path": "xverctl ssh-key",
+      "use": "ssh-key",
+      "aliases": [
+        "ssh-keys"
+      ],
+      "short": "Manage the SSH keys of your account (they belong to you, not to a project)",
+      "commands": [
+        {
+          "name": "add",
+          "path": "xverctl ssh-key add",
+          "use": "add --name \u003cname\u003e --file \u003cpublic-key-file\u003e",
+          "short": "Add an SSH public key",
+          "flags": [
+            {
+              "name": "file",
+              "type": "string",
+              "default": "",
+              "usage": "public key file, such as ~/.ssh/id_ed25519.pub ('-' reads standard input) (required)",
+              "required": true
+            },
+            {
+              "name": "idempotency-key",
+              "type": "string",
+              "default": "",
+              "usage": "key that makes retrying this request safe (random when not given)"
+            },
+            {
+              "name": "name",
+              "type": "string",
+              "default": "",
+              "usage": "name, 4-20 letters, digits, '_' or '-' (required)",
+              "required": true
+            }
+          ]
+        },
+        {
+          "name": "delete",
+          "path": "xverctl ssh-key delete",
+          "use": "delete \u003cssh-key\u003e",
+          "short": "Remove an SSH key from your account (servers that have it keep it)",
+          "flags": [
+            {
+              "name": "yes",
+              "shorthand": "y",
+              "type": "bool",
+              "default": "false",
+              "usage": "do not ask for confirmation"
+            }
+          ]
+        },
+        {
+          "name": "get",
+          "path": "xverctl ssh-key get",
+          "use": "get \u003cssh-key\u003e",
+          "short": "Show an SSH key, by ID or name"
+        },
+        {
+          "name": "list",
+          "path": "xverctl ssh-key list",
+          "use": "list",
+          "aliases": [
+            "ls"
+          ],
+          "short": "List your SSH keys",
+          "flags": [
+            {
+              "name": "all",
+              "type": "bool",
+              "default": "false",
+              "usage": "fetch every page"
+            },
+            {
+              "name": "cursor",
+              "type": "string",
+              "default": "",
+              "usage": "the next_cursor of the previous page"
+            },
+            {
+              "name": "limit",
+              "type": "int",
+              "default": "0",
+              "usage": "items per page (1-100, the API's default is 25)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "token",
+      "path": "xverctl token",
+      "use": "token",
+      "short": "Show the token in use",
+      "commands": [
+        {
+          "name": "show",
+          "path": "xverctl token show",
+          "use": "show",
+          "short": "Show the token in use (never its value)"
+        }
+      ]
+    },
+    {
+      "name": "version",
+      "path": "xverctl version",
+      "use": "version",
+      "short": "Show the version of xverctl",
+      "flags": [
+        {
+          "name": "check",
+          "type": "bool",
+          "default": "false",
+          "usage": "check whether a newer release exists (does not update)"
+        }
+      ]
+    },
+    {
+      "name": "volume",
+      "path": "xverctl volume",
+      "use": "volume",
+      "aliases": [
+        "volumes"
+      ],
+      "short": "Manage Block Storage volumes",
+      "commands": [
+        {
+          "name": "attach",
+          "path": "xverctl volume attach",
+          "use": "attach \u003cvolume\u003e --server \u003cserver\u003e",
+          "short": "Attach a volume to a server",
+          "flags": [
+            {
+              "name": "idempotency-key",
+              "type": "string",
+              "default": "",
+              "usage": "key that makes retrying this request safe (random when not given)"
+            },
+            {
+              "name": "server",
+              "type": "string",
+              "default": "",
+              "usage": "server ID or hostname (required)",
+              "required": true
+            },
+            {
+              "name": "timeout",
+              "type": "duration",
+              "default": "30m0s",
+              "usage": "how long --wait waits"
+            },
+            {
+              "name": "wait",
+              "type": "bool",
+              "default": "false",
+              "usage": "wait until the operation finishes"
+            }
+          ]
+        },
+        {
+          "name": "create",
+          "path": "xverctl volume create",
+          "use": "create --name \u003cname\u003e --size \u003cGiB\u003e",
+          "short": "Create a volume",
+          "flags": [
+            {
+              "name": "dry-run",
+              "type": "bool",
+              "default": "false",
+              "usage": "check everything and show the price, without creating anything"
+            },
+            {
+              "name": "idempotency-key",
+              "type": "string",
+              "default": "",
+              "usage": "key that makes retrying this request safe (random when not given)"
+            },
+            {
+              "name": "name",
+              "type": "string",
+              "default": "",
+              "usage": "name: lower-case letters, digits and '-' (required)",
+              "required": true
+            },
+            {
+              "name": "size",
+              "type": "int",
+              "default": "0",
+              "usage": "size in GiB (required)",
+              "required": true
+            },
+            {
+              "name": "timeout",
+              "type": "duration",
+              "default": "30m0s",
+              "usage": "how long --wait waits"
+            },
+            {
+              "name": "wait",
+              "type": "bool",
+              "default": "false",
+              "usage": "wait until the operation finishes"
+            }
+          ]
+        },
+        {
+          "name": "delete",
+          "path": "xverctl volume delete",
+          "use": "delete \u003cvolume\u003e",
+          "short": "Delete a volume and its data, for good",
+          "flags": [
+            {
+              "name": "dry-run",
+              "type": "bool",
+              "default": "false",
+              "usage": "check everything and show the price and what would be lost, without doing it"
+            },
+            {
+              "name": "idempotency-key",
+              "type": "string",
+              "default": "",
+              "usage": "key that makes retrying this request safe (random when not given)"
+            },
+            {
+              "name": "timeout",
+              "type": "duration",
+              "default": "30m0s",
+              "usage": "how long --wait waits"
+            },
+            {
+              "name": "wait",
+              "type": "bool",
+              "default": "false",
+              "usage": "wait until the operation finishes"
+            },
+            {
+              "name": "yes",
+              "shorthand": "y",
+              "type": "bool",
+              "default": "false",
+              "usage": "do not ask for confirmation"
+            }
+          ]
+        },
+        {
+          "name": "detach",
+          "path": "xverctl volume detach",
+          "use": "detach \u003cvolume\u003e",
+          "short": "Detach a volume from its server",
+          "flags": [
+            {
+              "name": "idempotency-key",
+              "type": "string",
+              "default": "",
+              "usage": "key that makes retrying this request safe (random when not given)"
+            },
+            {
+              "name": "timeout",
+              "type": "duration",
+              "default": "30m0s",
+              "usage": "how long --wait waits"
+            },
+            {
+              "name": "wait",
+              "type": "bool",
+              "default": "false",
+              "usage": "wait until the operation finishes"
+            }
+          ]
+        },
+        {
+          "name": "get",
+          "path": "xverctl volume get",
+          "use": "get \u003cvolume\u003e",
+          "short": "Show a volume, by ID or name"
+        },
+        {
+          "name": "list",
+          "path": "xverctl volume list",
+          "use": "list",
+          "aliases": [
+            "ls"
+          ],
+          "short": "List the volumes of a project",
+          "flags": [
+            {
+              "name": "all",
+              "type": "bool",
+              "default": "false",
+              "usage": "fetch every page"
+            },
+            {
+              "name": "cursor",
+              "type": "string",
+              "default": "",
+              "usage": "the next_cursor of the previous page"
+            },
+            {
+              "name": "limit",
+              "type": "int",
+              "default": "0",
+              "usage": "items per page (1-100, the API's default is 25)"
+            }
+          ]
+        },
+        {
+          "name": "rename",
+          "path": "xverctl volume rename",
+          "use": "rename \u003cvolume\u003e \u003cnew-name\u003e",
+          "short": "Rename a volume"
+        },
+        {
+          "name": "resize",
+          "path": "xverctl volume resize",
+          "use": "resize \u003cvolume\u003e --size \u003cGiB\u003e",
+          "short": "Make a volume bigger (it cannot be made smaller)",
+          "flags": [
+            {
+              "name": "dry-run",
+              "type": "bool",
+              "default": "false",
+              "usage": "show the new price without resizing"
+            },
+            {
+              "name": "size",
+              "type": "int",
+              "default": "0",
+              "usage": "new size in GiB (required)",
+              "required": true
+            },
+            {
+              "name": "timeout",
+              "type": "duration",
+              "default": "0s",
+              "usage": "how long --wait waits (default 30m)"
+            },
+            {
+              "name": "wait",
+              "type": "bool",
+              "default": "false",
+              "usage": "wait until the operation finishes"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "exit_codes": [
+    {
+      "code": 0,
+      "meaning": "success, including a dry run that can be carried out"
+    },
+    {
+      "code": 1,
+      "meaning": "general error (5xx, internal_error)"
+    },
+    {
+      "code": 2,
+      "meaning": "wrong use or invalid input (400, 422)"
+    },
+    {
+      "code": 3,
+      "meaning": "not found (404)"
+    },
+    {
+      "code": 4,
+      "meaning": "sign-in needed (401)"
+    },
+    {
+      "code": 5,
+      "meaning": "not allowed: scope, project access, KYC or e-mail (403)"
+    },
+    {
+      "code": 6,
+      "meaning": "confirmation needed: no terminal and no --yes, or the answer was no"
+    },
+    {
+      "code": 7,
+      "meaning": "credit or quota (402, quota_exceeded, limits)"
+    },
+    {
+      "code": 8,
+      "meaning": "busy or in conflict (409)"
+    },
+    {
+      "code": 9,
+      "meaning": "timed out waiting; the operation is still running"
+    },
+    {
+      "code": 10,
+      "meaning": "too many requests (429)"
+    }
+  ],
+  "environment": [
+    {
+      "name": "XVER_TOKEN",
+      "meaning": "token to use; comes before the stored one"
+    },
+    {
+      "name": "XVER_PROFILE",
+      "meaning": "profile to use"
+    },
+    {
+      "name": "XVER_PROJECT",
+      "meaning": "project ID or name"
+    },
+    {
+      "name": "XVER_API_URL",
+      "meaning": "API address; http is allowed for localhost only"
+    },
+    {
+      "name": "XVER_OUTPUT",
+      "meaning": "output format: table, json or yaml"
+    },
+    {
+      "name": "XVER_CREDENTIAL_STORE",
+      "meaning": "file: keep tokens in a file only you can read instead of the keychain"
+    },
+    {
+      "name": "NO_COLOR",
+      "meaning": "print no colour"
+    },
+    {
+      "name": "CI",
+      "meaning": "when set, auth login refuses to store a token; use XVER_TOKEN"
+    }
+  ]
+}
