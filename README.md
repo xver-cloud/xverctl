@@ -119,7 +119,8 @@ xverctl
 ├─ api        <METHOD> <path> [-f k=v] [-F k=v] [--input file]
 ├─ mcp        [--allow-write] [--allow-delete] [--toolsets servers,volumes,...]
 ├─ skill      install [--dir DIR]
-└─ completion bash|zsh|fish|powershell · version [--check] · help [--json]
+├─ agents     [--json] [--full]   (same as help agents)
+└─ completion bash|zsh|fish|powershell · version [--check] · help [--json] · help agents
 ```
 
 Servers, volumes, SSH keys and projects can be named by ID or by name. A name that more than one
@@ -150,6 +151,14 @@ the same command again with that key and the API finishes or returns the first r
 doing it twice. Pass your own key in CI (for example `"$CI_JOB_ID-web-01"`).
 
 ## AI agents
+
+`xverctl help agents` is a short guide written for AI agents (Claude Code, Codex, Cursor and others):
+signing in without prompts, `-o json`, exit codes, dry runs, retries, what needs a person and how to
+set up the MCP server. It is inside the binary and needs no network; `--json` prints it as JSON and
+`--full` prints every command, flag, JSON shape and example (the same text as the xverctl section of
+https://xver.cloud/llms-full.txt). Every `--help` ends with a pointer to it. When xverctl runs
+under an AI agent or with its output going to a program, an error gets one extra line pointing
+there; nothing else changes and xverctl sends nothing anywhere.
 
 `xverctl skill install` writes `SKILL.md` (default `~/.claude/skills/xverctl`, or `--dir`), which
 tells an agent to check prices with a dry run, never to add `--yes` to a delete without a clear yes
@@ -231,7 +240,8 @@ and does not check on its own.
 
 ```sh
 go test ./...                          # unit tests
-go test ./internal/cli -update         # rewrite testdata/help.golden.json after changing commands
+go test ./internal/cli -update         # rewrite the help goldens and docs/llms-xverctl.md after changing commands
+./scripts/sync-docs.sh ../xver.cloud   # copy docs/llms-xverctl.md to the docs site
 ./scripts/gen-assets.sh                # completions and schema/help.json
 goreleaser release --snapshot --clean --skip=sign,sbom,notarize
 sh scripts/test-install.sh             # install.sh against the snapshot in dist/

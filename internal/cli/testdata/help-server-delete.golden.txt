@@ -1,0 +1,27 @@
+Delete a server. Every backup of the server is deleted with it and cannot be restored.
+A server with termination protection cannot be deleted; only you can turn the protection off, on the
+server's page in the console. The token needs servers:delete.
+
+Usage:
+  xverctl server delete <server> [flags]
+
+Examples:
+  xverctl server delete web-01 --dry-run
+  xverctl server delete web-01 --yes --wait
+
+Flags:
+      --dry-run                  check everything and show the price and what would be lost, without doing it
+  -h, --help                     help for delete
+      --idempotency-key string   key that makes retrying this request safe (random when not given)
+      --timeout duration         how long --wait waits (default 30m0s)
+      --wait                     wait until the operation finishes
+  -y, --yes                      do not ask for confirmation
+
+Global Flags:
+      --no-color         print no colour (env NO_COLOR)
+  -o, --output string    output format: table, json or yaml (env XVER_OUTPUT)
+      --profile string   profile to use (env XVER_PROFILE)
+  -p, --project string   project ID or name (env XVER_PROJECT)
+
+For AI agents, without a network: 'xverctl help agents' (add --full for everything), 'xverctl help --json'.
+Online: https://xver.cloud/llms.txt and https://xver.cloud/llms-full.txt

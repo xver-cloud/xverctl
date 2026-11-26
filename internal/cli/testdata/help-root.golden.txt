@@ -1,0 +1,42 @@
+xverctl manages XVer Cloud servers, volumes, backups and SSH keys with an API token.
+
+Sign in with 'xverctl auth login', or set XVER_TOKEN. Every command can print JSON (-o json)
+for scripts; the exit code tells what happened (see 'xverctl help exit-codes').
+
+Usage:
+  xverctl [command]
+
+Available Commands:
+  agents      Guide for AI agents: sign-in, JSON output, exit codes, dry runs, MCP setup
+  api         Call any endpoint of the API
+  audit       See what this token did
+  auth        Sign in, sign out and see who you are signed in as
+  backup      Manage the backups of servers
+  balance     Show the credit of your account
+  completion  Generate the autocompletion script for the specified shell
+  help        Help about any command; --json prints every command, flag and exit code
+  image       Operating systems
+  mcp         Run an MCP server on standard input and output for AI agents
+  operation   Follow the operations this token started
+  plan        Cloud Server plans and prices
+  pricing     Show the prices of extra disk, Block Storage, backups and bandwidth
+  profile     Switch between profiles (API address, token, project)
+  project     List projects and choose the one to work in
+  server      Manage Cloud Servers
+  skill       Install the skill that teaches AI agents to use xverctl safely
+  ssh-key     Manage the SSH keys of your account (they belong to you, not to a project)
+  token       Show the token in use
+  version     Show the version of xverctl
+  volume      Manage Block Storage volumes
+
+Flags:
+  -h, --help             help for xverctl
+      --no-color         print no colour (env NO_COLOR)
+  -o, --output string    output format: table, json or yaml (env XVER_OUTPUT)
+      --profile string   profile to use (env XVER_PROFILE)
+  -p, --project string   project ID or name (env XVER_PROJECT)
+
+Use "xverctl [command] --help" for more information about a command.
+
+For AI agents, without a network: 'xverctl help agents' (add --full for everything), 'xverctl help --json'.
+Online: https://xver.cloud/llms.txt and https://xver.cloud/llms-full.txt

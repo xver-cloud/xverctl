@@ -11,6 +11,10 @@ Use `xverctl` for XVer Cloud: Cloud Servers, Block Storage volumes, backups, SSH
 plans, images, prices, credit, operations and the history of a token. Add `-o json` to every command
 and read the JSON; never parse tables.
 
+More, inside xverctl and without a network: `xverctl help agents` (short guide),
+`xverctl help agents --full` (every command, flag, JSON shape and example), `xverctl help --json`.
+Online: https://xver.cloud/llms.txt and https://xver.cloud/llms-full.txt.
+
 ## 2. Install and check
 
 ```sh

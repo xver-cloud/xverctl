@@ -1,0 +1,228 @@
+package cli
+
+import (
+	"fmt"
+	"sort"
+	"strings"
+
+	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
+)
+
+// AgentsFull is docs/llms-xverctl.md, set by the main package: the whole guide for AI agents, inside
+// the binary so that 'xverctl help agents --full' needs no network. The docs site publishes the same
+// file in llms.txt (the part before ReferenceMarker) and llms-full.txt (all of it).
+var AgentsFull []byte
+
+// ReferenceMarker separates the summary of llms-xverctl.md from the command reference.
+const ReferenceMarker = "<!-- xverctl reference -->"
+
+// buildAgentsFull writes llms-xverctl.md from the command tree and the agent guide. It holds no
+// version, so it changes only when a command, a flag or the guide changes.
+func buildAgentsFull(root *cobra.Command) string {
+	g := newAgentGuide()
+	var b strings.Builder
+	p := func(format string, args ...any) { fmt.Fprintf(&b, format+"\n", args...) }
+	list := func(items []string) {
+		for _, s := range items {
+			p("- %s", s)
+		}
+	}
+
+	p("## xverctl (command-line tool)")
+	p("")
+	p("> The command-line tool of XVer Cloud: Cloud Servers, Block Storage volumes, backups and SSH keys with an API token, from a terminal, a script or an AI agent. Everything here is also inside the tool and works without a network: `xverctl help agents` (short), `xverctl help agents --full` (this text), `xverctl help --json` (every command and flag as JSON).")
+	p("")
+	p("### Install")
+	p("")
+	p("- macOS and Linux: `brew install xver-cloud/tap/xverctl`, or `curl -fsSL https://github.com/xver-cloud/xverctl/releases/latest/download/install.sh | sh`")
+	p("- Windows: `winget install XVerCloud.xverctl`")
+	p("- Packages and checksums: https://github.com/xver-cloud/xverctl/releases")
+	p("- Check: `xverctl version` and `%s`", g.Auth.Check)
+	p("")
+	p("### Sign in without prompts")
+	p("")
+	p("- Environment: `%s`, set by the person.", g.Auth.Env)
+	p("- Standard input: `%s` keeps it in the system keychain.", g.Auth.Stdin)
+	list(g.Auth.Rules)
+	p("")
+	p("### Rules for AI agents")
+	p("")
+	p("- Add `%s` to every command, or set `%s`.", g.Output.Flag, g.Output.Env)
+	list(g.Output.Rules)
+	list(g.Retries)
+	p("")
+	p("Before a change that costs money or deletes data:")
+	p("")
+	for i, s := range g.Changes.Steps {
+		p("%d. %s", i+1, s)
+	}
+	p("")
+	p("Commands that ask first: %s.", codeList(g.Changes.ConfirmCommands))
+	p("")
+	p("Needs a person:")
+	p("")
+	list(g.NeedsAPerson)
+	p("")
+	p("### MCP server")
+	p("")
+	p("`%s %s` serves tools over standard input and output. It is read-only unless you add flags. Token: %s.", g.MCP.Command, strings.Join(g.MCP.Args, " "), g.MCP.Token)
+	p("")
+	for _, f := range g.MCP.Flags {
+		p("- `%s` %s.", f.Flag, f.Effect)
+	}
+	p("- Add `--allow-write` or `--allow-delete` only when the person asks for it.")
+	p("")
+	for _, c := range g.MCP.Clients {
+		head := c.Name
+		if c.File != "" {
+			head += " (`" + c.File + "`)"
+		}
+		lang := "json"
+		switch {
+		case strings.HasPrefix(c.Config, "claude "):
+			lang = "sh"
+		case strings.HasPrefix(c.Config, "["):
+			lang = "toml"
+		}
+		p("%s:", head)
+		p("")
+		p("```%s", lang)
+		p("%s", c.Config)
+		p("```")
+		p("")
+	}
+	p("### Skill")
+	p("")
+	p("- `%s` writes `%s/SKILL.md`; `%s` puts it in a repository.", g.Skill.Install, g.Skill.DefaultDir, g.Skill.InRepo)
+	p("")
+	p("### Examples")
+	p("")
+	p("```sh")
+	for _, ex := range agentExamples {
+		p("%s", ex)
+	}
+	p("```")
+	p("")
+	p("%s", ReferenceMarker)
+	p("")
+	p("### Commands")
+	p("")
+	p("Servers, volumes, SSH keys and projects can be named by ID or by name; a name that more than one thing has is refused with exit code 2 and the list of IDs.")
+	p("")
+	for _, c := range root.Commands() {
+		writeCommand(&b, c)
+	}
+	p("### Global flags")
+	p("")
+	writeFlags(&b, root.PersistentFlags())
+	p("")
+	p("### Environment")
+	p("")
+	for _, e := range environment {
+		p("- `%s`: %s", e.Name, e.Meaning)
+	}
+	p("")
+	p("### JSON output")
+	p("")
+	for _, s := range jsonShapes {
+		p("- %s", s)
+	}
+	p("")
+	p("### Exit codes")
+	p("")
+	p("| code | meaning | next step |")
+	p("|---|---|---|")
+	for _, e := range g.ExitCodes {
+		p("| %d | %s | %s |", e.Code, e.Meaning, e.Next)
+	}
+	return b.String()
+}
+
+func codeList(items []string) string {
+	out := make([]string, len(items))
+	for i, s := range items {
+		out[i] = "`" + s + "`"
+	}
+	return strings.Join(out, ", ")
+}
+
+func writeCommand(b *strings.Builder, c *cobra.Command) {
+	if c.Hidden || c.Name() == "help" || c.Name() == "completion" {
+		return
+	}
+	if c.Runnable() {
+		line := fmt.Sprintf("- `%s`", strings.TrimSpace(c.CommandPath()+" "+strings.TrimSpace(strings.TrimPrefix(c.Use, c.Name()))))
+		if len(c.Aliases) > 0 {
+			line += " (also `" + strings.Join(c.Aliases, "`, `") + "`)"
+		}
+		fmt.Fprintf(b, "%s: %s\n", line, c.Short)
+		var flags []string
+		c.LocalNonPersistentFlags().VisitAll(func(f *pflag.Flag) {
+			if f.Hidden || f.Name == "help" {
+				return
+			}
+			flags = append(flags, flagText(f))
+		})
+		sort.Strings(flags)
+		for _, f := range flags {
+			fmt.Fprintf(b, "  - %s\n", f)
+		}
+	}
+	for _, sub := range c.Commands() {
+		writeCommand(b, sub)
+	}
+}
+
+func writeFlags(b *strings.Builder, fs *pflag.FlagSet) {
+	fs.VisitAll(func(f *pflag.Flag) {
+		if f.Hidden || f.Name == "help" {
+			return
+		}
+		fmt.Fprintf(b, "- %s\n", flagText(f))
+	})
+}
+
+func flagText(f *pflag.Flag) string {
+	name := "--" + f.Name
+	if f.Shorthand != "" {
+		name = "-" + f.Shorthand + ", " + name
+	}
+	if t := f.Value.Type(); t != "bool" {
+		name += " " + t
+	}
+	s := "`" + name + "`: " + f.Usage
+	if _, ok := f.Annotations[cobra.BashCompOneRequiredFlag]; ok && !strings.Contains(f.Usage, "(required)") {
+		s += " (required)"
+	}
+	if d := f.DefValue; d != "" && d != "false" && d != "[]" && d != "0" && d != "0s" {
+		s += " (default " + d + ")"
+	}
+	return s
+}
+
+var agentExamples = []string{
+	"xverctl auth status -o json",
+	"xverctl project list -o json",
+	"xverctl plan list -o json",
+	"xverctl image list -o json",
+	"xverctl server list -o json --all",
+	"# create: price first, then the real thing with a key you keep",
+	"xverctl server create --hostname web-01 --plan g-2vcpu-8gb --image ubuntu-24-04-lts --ssh-key laptop --dry-run -o json",
+	"xverctl server create --hostname web-01 --plan g-2vcpu-8gb --image ubuntu-24-04-lts --ssh-key laptop --wait --idempotency-key deploy-web-01 -o json",
+	"# delete: dry run, tell the person what is lost, --yes only after a clear yes",
+	"xverctl server delete web-01 --dry-run -o json",
+	"xverctl server delete web-01 --yes -o json",
+	"xverctl operation wait <operation-id> -o json",
+}
+
+var jsonShapes = []string{
+	"With `-o json`, standard output holds exactly one JSON document; messages go to standard error.",
+	"Lists: `{\"data\": [...], \"next_cursor\": \"...\" | null}`; `--all` fetches every page and ends with `null`.",
+	"One item: the object itself, for example a server with `id`, `hostname`, `status`, `plan`, `image`, `ipv4`, `price`.",
+	"Started work: `{\"operation\": {...}}`, or `{\"server\": {...}, \"operation\": {...}}` for a new server. An operation has `id`, `kind`, `status` (`pending`, `running`, `succeeded`, `failed`), `project_id`, `resource` (`type`, `id`, `name`), `error`, `created_at`, `finished_at`. `--wait` prints the operation when it ends.",
+	"Dry run: `{\"dry_run\": true, \"can_execute\": ..., \"destructive\": ..., \"warnings\": [...], \"blockers\": [{\"code\", \"detail\"}], \"price\": {\"currency\": \"THB\", \"hourly\", \"monthly_max\"} | null}`.",
+	"Error: `{\"type\", \"title\", \"status\", \"code\", \"detail\", \"request_id\"}`, sometimes with `errors` (per field), `required_scope`, `retry_after`, `action_url`. Errors found before a request have `status: 0`.",
+	"Money is a decimal string in THB; never parse it into a float. Times are RFC 3339 in UTC.",
+	"Fields may be added; none is removed or changes type in 1.x.",
+}

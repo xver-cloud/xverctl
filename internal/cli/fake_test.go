@@ -218,7 +218,14 @@ func (f *fakeAPI) run(t *testing.T, o runOpts, args ...string) runResult {
 	e := Env{
 		In: strings.NewReader(o.stdin), Out: &out, Err: &errb, InTTY: o.tty, OutTTY: o.outTTY,
 		Getenv: func(k string) string { return env[k] },
-		Sleep:  func(context.Context, time.Duration) error { return nil },
+		Environ: func() []string {
+			var kv []string
+			for k, v := range env {
+				kv = append(kv, k+"="+v)
+			}
+			return kv
+		},
+		Sleep: func(context.Context, time.Duration) error { return nil },
 		ReadSecret: func() (string, error) {
 			return strings.TrimSpace(o.stdin), nil
 		},

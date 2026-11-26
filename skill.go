@@ -9,4 +9,12 @@ import (
 //go:embed SKILL.md
 var skill []byte
 
-func init() { cli.Skill = skill }
+// The whole guide for AI agents; 'go test ./internal/cli -update' rewrites it from the commands.
+//
+//go:embed docs/llms-xverctl.md
+var agentsFull []byte
+
+func init() {
+	cli.Skill = skill
+	cli.AgentsFull = agentsFull
+}

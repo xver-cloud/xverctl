@@ -31,6 +31,26 @@
   ],
   "commands": [
     {
+      "name": "agents",
+      "path": "xverctl agents",
+      "use": "agents",
+      "short": "Guide for AI agents: sign-in, JSON output, exit codes, dry runs, MCP setup",
+      "flags": [
+        {
+          "name": "full",
+          "type": "bool",
+          "default": "false",
+          "usage": "print the whole guide: every command, flag, JSON shape and example"
+        },
+        {
+          "name": "json",
+          "type": "bool",
+          "default": "false",
+          "usage": "print the guide as JSON"
+        }
+      ]
+    },
+    {
       "name": "api",
       "path": "xverctl api",
       "use": "api \u003cMETHOD\u003e \u003cpath\u003e",

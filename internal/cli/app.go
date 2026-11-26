@@ -39,6 +39,8 @@ type Env struct {
 	// OutTTY says whether the standard output is a terminal.
 	OutTTY bool
 	Getenv func(string) string
+	// Environ lists the variables as KEY=value; only used to tell whether an AI agent runs xverctl.
+	Environ func() []string
 	// Transport replaces the HTTP transport (tests).
 	Transport http.RoundTripper
 	// Store replaces the credential stores (tests).
@@ -83,9 +85,10 @@ func fail(code int, problemCode, format string, args ...any) error {
 func Main(args []string, stdin *os.File, stdout, stderr *os.File) int {
 	env := Env{
 		In: stdin, Out: stdout, Err: stderr,
-		InTTY:  term.IsTerminal(int(stdin.Fd())),
-		OutTTY: term.IsTerminal(int(stdout.Fd())),
-		Getenv: os.Getenv,
+		InTTY:   term.IsTerminal(int(stdin.Fd())),
+		OutTTY:  term.IsTerminal(int(stdout.Fd())),
+		Getenv:  os.Getenv,
+		Environ: os.Environ,
 		ReadSecret: func() (string, error) {
 			b, err := term.ReadPassword(int(stdin.Fd()))
 			fmt.Fprintln(stderr)
@@ -118,9 +121,18 @@ func Run(ctx context.Context, env Env, args []string) int {
 	return a.report(err)
 }
 
-// report prints an error and returns its exit code. With -o json the problem goes to stdout as the
-// one JSON document; the message always goes to stderr.
+// report prints an error and returns its exit code. Under an AI agent it adds one hint line on stderr.
 func (a *app) report(err error) int {
+	code := a.printError(err)
+	if !errors.Is(err, context.Canceled) && a.underAgent() {
+		fmt.Fprintln(a.Err, agentHint)
+	}
+	return code
+}
+
+// printError prints an error and returns its exit code. With -o json the problem goes to stdout as the
+// one JSON document; the message always goes to stderr.
+func (a *app) printError(err error) int {
 	jsonOut := a.format() == output.JSON || a.format() == output.YAML
 	var pe *api.ProblemError
 	var ee *exitError
@@ -290,9 +302,11 @@ for scripts; the exit code tells what happened (see 'xverctl help exit-codes').`
 		a.apiCmd(),
 		a.mcpCmd(),
 		a.skillCmd(),
+		a.agentsCmd(),
 		a.versionCmd(),
 	)
 	root.SetHelpCommand(a.helpCmd(root))
+	root.SetHelpTemplate(root.HelpTemplate() + helpFooter)
 	return root
 }
 

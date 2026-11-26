@@ -84,7 +84,7 @@ func nodeOf(c *cobra.Command) helpNode {
 }
 
 func (a *app) helpCmd(root *cobra.Command) *cobra.Command {
-	var asJSON bool
+	var asJSON, full bool
 	cmd := &cobra.Command{
 		Use:   "help [command]",
 		Short: "Help about any command; --json prints every command, flag and exit code",
@@ -92,8 +92,16 @@ func (a *app) helpCmd(root *cobra.Command) *cobra.Command {
 
 'xverctl help --json' prints the whole command tree, the flags, the environment variables and the
 exit codes as one JSON document, for scripts and AI agents.
+'xverctl help agents' is a short guide for AI agents, inside xverctl so it needs no network;
+'--json' prints it as JSON and '--full' adds every command, flag, JSON shape and example.
 'xverctl help exit-codes' lists the exit codes.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if len(args) == 1 && args[0] == "agents" {
+				return a.printAgentGuide(asJSON, full)
+			}
+			if full {
+				return fail(exitcode.Usage, "usage_error", "--full goes with 'xverctl help agents'")
+			}
 			if asJSON {
 				doc := helpDoc{SchemaVersion: HelpSchemaVersion, Version: version.Version, GlobalFlags: flagsOf(root.PersistentFlags()), ExitCodes: exitcode.Table, Environment: environment}
 				for _, c := range root.Commands() {
@@ -120,5 +128,6 @@ exit codes as one JSON document, for scripts and AI agents.
 		},
 	}
 	cmd.Flags().BoolVar(&asJSON, "json", false, "print every command, flag and exit code as JSON")
+	cmd.Flags().BoolVar(&full, "full", false, "with 'agents': print the whole guide for AI agents")
 	return cmd
 }
