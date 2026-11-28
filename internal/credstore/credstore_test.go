@@ -3,6 +3,7 @@ package credstore
 import (
 	"errors"
 	"os"
+	"runtime"
 	"testing"
 )
 
@@ -15,12 +16,12 @@ func TestFileStore(t *testing.T) {
 		t.Fatal(err)
 	}
 	info, err := os.Stat(s.Path("default"))
-	if err != nil || info.Mode().Perm() != 0o600 {
+	if err != nil || (runtime.GOOS != "windows" && info.Mode().Perm() != 0o600) {
 		t.Fatalf("mode %v %v", info, err)
 	}
-	dir, _ := os.Stat(s.Dir)
-	if dir.Mode().Perm() != 0o700 {
-		t.Fatalf("dir mode %v", dir.Mode())
+	dir, err := os.Stat(s.Dir)
+	if err != nil || (runtime.GOOS != "windows" && dir.Mode().Perm() != 0o700) {
+		t.Fatalf("dir mode %v %v", dir, err)
 	}
 	if tok, err := s.Get("default"); err != nil || tok != "xver_pat_x" {
 		t.Fatalf("get %q %v", tok, err)

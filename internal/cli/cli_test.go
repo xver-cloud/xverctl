@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -390,8 +391,11 @@ func TestLoginWithToken(t *testing.T) {
 		if strings.Contains(string(cfg), "xver_pat_") || !strings.Contains(string(cfg), "credential_ref: keychain") || !strings.Contains(string(cfg), projID) {
 			t.Fatalf("config:\n%s", cfg)
 		}
-		info, _ := os.Stat(filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "xver", "config.yaml"))
-		if info.Mode().Perm() != 0o600 {
+		info, err := os.Stat(filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "xver", "config.yaml"))
+		if err != nil {
+			t.Fatalf("stat config: %v", err)
+		}
+		if runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
 			t.Fatalf("config mode %v", info.Mode())
 		}
 		// The stored token is used.
@@ -429,7 +433,7 @@ func TestLoginWithToken(t *testing.T) {
 			t.Fatalf("exit %d %s", r.code, r.stderr)
 		}
 		info, err := os.Stat(filepath.Join(dir, "xver", "credentials", "default"))
-		if err != nil || info.Mode().Perm() != 0o600 {
+		if err != nil || (runtime.GOOS != "windows" && info.Mode().Perm() != 0o600) {
 			t.Fatalf("token file %v %v", info, err)
 		}
 	})
