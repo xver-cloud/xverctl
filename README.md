@@ -1,5 +1,10 @@
 # xverctl
 
+[![Release](https://img.shields.io/github/v/release/xver-cloud/xverctl)](https://github.com/xver-cloud/xverctl/releases)
+[![CI](https://github.com/xver-cloud/xverctl/actions/workflows/ci.yml/badge.svg)](https://github.com/xver-cloud/xverctl/actions/workflows/ci.yml)
+[![Go Version](https://img.shields.io/github/go-mod/go-version/xver-cloud/xverctl)](go.mod)
+[![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+
 The command-line tool of [XVer Cloud](https://xver.cloud): manage Cloud Servers, Block Storage
 volumes, backups and SSH keys with an API token, from a terminal or a script.
 
@@ -12,17 +17,24 @@ xverctl server create --hostname web-01 --plan g-2vcpu-8gb --image ubuntu-24-04-
 xverctl server list -o json | jq -r '.data[].id'
 ```
 
-Licensed under the [Apache License 2.0](LICENSE).
+## Contents
+
+- [Install](#install)
+- [Shell completion](#shell-completion)
+- [Sign in](#sign-in)
+- [Profiles and projects](#profiles-and-projects)
+- [Commands](#commands)
+- [AI agents](#ai-agents)
+- [Output](#output)
+- [Exit codes](#exit-codes)
+- [Environment](#environment)
+- [Development](#development)
+- [Releases](#releases)
+- [Support and security](#support-and-security)
 
 ## Install
 
-**macOS and Linux, Homebrew**
-
-```sh
-brew install xver-cloud/tap/xverctl
-```
-
-**macOS and Linux, script**
+**macOS and Linux, script (recommended)**
 
 ```sh
 curl -fsSL https://github.com/xver-cloud/xverctl/releases/latest/download/install.sh | sh
@@ -34,8 +46,14 @@ checks the signature of `checksums.txt` and stops when it does not match
 (`XVERCTL_REQUIRE_COSIGN=1` makes cosign mandatory). `XVERCTL_VERSION` picks a version,
 `XVERCTL_INSTALL_DIR` the folder.
 
-The macOS binaries are not signed by Apple. Homebrew and the script are the recommended ways in;
-a binary downloaded with a web browser may be blocked by Gatekeeper.
+The macOS binaries are not signed by Apple. The install script and Homebrew are the recommended ways
+in; a binary downloaded with a web browser may be blocked by Gatekeeper.
+
+**macOS and Linux, Homebrew**
+
+```sh
+brew install xver-cloud/tap/xverctl
+```
 
 **Windows**
 
@@ -60,6 +78,43 @@ The two hashes must be the same.
 
 **Debian, Ubuntu, Fedora, RHEL**: `.deb` and `.rpm` packages are on the releases page. There is no
 apt or yum repository yet, so updates are installed by hand.
+
+**Go (`go install` / build from source)**
+
+Requires Go 1.26 or newer:
+
+```sh
+go install github.com/xver-cloud/xverctl@latest
+```
+
+## Shell completion
+
+Packages installed via Homebrew, `.deb`, and `.rpm` include shell completions automatically. If you
+installed with `install.sh` or `go install`, enable completion for your shell:
+
+**Bash** (add to `~/.bashrc`):
+
+```sh
+source <(xverctl completion bash)
+```
+
+**Zsh** (add to `~/.zshrc`, after `compinit`):
+
+```sh
+source <(xverctl completion zsh)
+```
+
+**Fish**:
+
+```fish
+xverctl completion fish > ~/.config/fish/completions/xverctl.fish
+```
+
+**PowerShell** (add to `$PROFILE`):
+
+```powershell
+xverctl completion powershell | Out-String | Invoke-Expression
+```
 
 ## Sign in
 
@@ -261,3 +316,12 @@ arm64, `.deb` and `.rpm`, SHA-256 checksums of every file, an SBOM, a keyless co
 manifests are written to `dist/` (copies in `packaging/`) and published by hand; `.deb` and
 `.rpm` are attached to the release (no package repository yet). Versions follow
 semver; every 1.x works with API v2.
+
+## Support and security
+
+- **Bugs and feature requests:** open an issue on
+  [GitHub Issues](https://github.com/xver-cloud/xverctl/issues).
+- **Account or cloud support:** contact [support@xver.cloud](mailto:support@xver.cloud).
+- **Security vulnerabilities:** do not open a public issue; report them privately to
+  [support@xver.cloud](mailto:support@xver.cloud) or via GitHub Security Advisories.
+- **License:** [Apache License 2.0](LICENSE).
