@@ -197,7 +197,10 @@ func (a *app) bucketGetCmd() *cobra.Command {
 }
 
 func (a *app) bucketCreateCmd() *cobra.Command {
-	var public bool
+	var (
+		public bool
+		o      writeOpts
+	)
 	cmd := &cobra.Command{
 		Use:   "create <bucket>",
 		Short: "Create a bucket (private unless --public)",
@@ -212,7 +215,11 @@ ending with a letter or a digit, no dots, not starting with xver- or xn--.`,
 			if err != nil {
 				return err
 			}
-			res, err := c.Do(ctx, api.Request{Method: http.MethodPost, Path: "/storage/buckets", Body: map[string]any{"name": args[0]}})
+			key, err := o.key()
+			if err != nil {
+				return err
+			}
+			res, err := c.Do(ctx, api.Request{Method: http.MethodPost, Path: "/storage/buckets", Body: map[string]any{"name": args[0]}, IdempotencyKey: key})
 			if err != nil {
 				return err
 			}
@@ -225,6 +232,7 @@ ending with a letter or a digit, no dots, not starting with xver- or xn--.`,
 		},
 	}
 	cmd.Flags().BoolVar(&public, "public", false, "let anyone read its objects (not list them) at its public URL")
+	o.bind(cmd, false)
 	return cmd
 }
 
@@ -480,6 +488,7 @@ var profileNameRe = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,64}$`)
 
 func (a *app) storageKeyCreateCmd() *cobra.Command {
 	var (
+		o                                 writeOpts
 		name, permission, format, profile string
 		buckets                           []string
 		allBuckets                        bool
@@ -515,7 +524,11 @@ public a bucket.`,
 			if err != nil {
 				return err
 			}
-			res, err := c.Do(cmd.Context(), api.Request{Method: http.MethodPost, Path: "/storage/keys", Body: body})
+			key, err := o.key()
+			if err != nil {
+				return err
+			}
+			res, err := c.Do(cmd.Context(), api.Request{Method: http.MethodPost, Path: "/storage/keys", Body: body, IdempotencyKey: key})
 			if err != nil {
 				return err
 			}
@@ -552,6 +565,7 @@ public a bucket.`,
 	f.BoolVar(&allBuckets, "all-buckets", false, "every bucket of the account, also those made later")
 	f.StringVar(&format, "format", "", "print a ready configuration instead: aws, rclone or env")
 	f.StringVar(&profile, "profile-name", "xver", "name of the aws profile or rclone remote in --format")
+	o.bind(cmd, false)
 	_ = cmd.MarkFlagRequired("name")
 	cmd.MarkFlagsMutuallyExclusive("bucket", "all-buckets")
 	_ = cmd.RegisterFlagCompletionFunc("format", cobra.FixedCompletions(configFormats, cobra.ShellCompDirectiveNoFileComp))

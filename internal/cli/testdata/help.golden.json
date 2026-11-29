@@ -774,10 +774,36 @@
       "short": "Reserve public IPv4 addresses and move them between servers",
       "commands": [
         {
+          "name": "activity",
+          "path": "xverctl reserved-ip activity",
+          "use": "activity \u003caddress\u003e",
+          "short": "List what was done to a Reserved IP and what it was charged, newest first",
+          "flags": [
+            {
+              "name": "all",
+              "type": "bool",
+              "default": "false",
+              "usage": "fetch every page"
+            },
+            {
+              "name": "cursor",
+              "type": "string",
+              "default": "",
+              "usage": "the next_cursor of the previous page"
+            },
+            {
+              "name": "limit",
+              "type": "int",
+              "default": "0",
+              "usage": "items per page (1-100, the API's default is 25)"
+            }
+          ]
+        },
+        {
           "name": "attach",
           "path": "xverctl reserved-ip attach",
           "use": "attach \u003caddress\u003e --server \u003cserver\u003e",
-          "short": "Attach an unassigned Reserved IP to a running server, live",
+          "short": "Attach an unassigned Reserved IP to a server, live",
           "flags": [
             {
               "name": "server",
@@ -1515,6 +1541,12 @@
               "short": "Create a bucket (private unless --public)",
               "flags": [
                 {
+                  "name": "idempotency-key",
+                  "type": "string",
+                  "default": "",
+                  "usage": "key that makes retrying this request safe (random when not given)"
+                },
+                {
                   "name": "public",
                   "type": "bool",
                   "default": "false",
@@ -1676,6 +1708,12 @@
                   "type": "string",
                   "default": "",
                   "usage": "print a ready configuration instead: aws, rclone or env"
+                },
+                {
+                  "name": "idempotency-key",
+                  "type": "string",
+                  "default": "",
+                  "usage": "key that makes retrying this request safe (random when not given)"
                 },
                 {
                   "name": "name",

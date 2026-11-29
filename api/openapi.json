@@ -273,6 +273,7 @@
               "reserved_ip_attached",
               "reserved_ip_not_attached",
               "reserved_ip_primary",
+              "reserved_ip_busy",
               "storage_not_enabled",
               "bucket_name_taken",
               "bucket_not_empty",
@@ -943,6 +944,7 @@
               "reserved_ip_attached",
               "reserved_ip_not_attached",
               "reserved_ip_primary",
+              "reserved_ip_busy",
               "storage_not_enabled",
               "bucket_name_taken",
               "bucket_not_empty",
@@ -1223,6 +1225,7 @@
               "reserved_ip_attached",
               "reserved_ip_not_attached",
               "reserved_ip_primary",
+              "reserved_ip_busy",
               "storage_not_enabled",
               "bucket_name_taken",
               "bucket_not_empty",
@@ -1261,6 +1264,15 @@
               "$ref": "#/components/schemas/FieldError"
             },
             "type": "array"
+          },
+          "limit": {
+            "description": "reserved_ip_limit: how many Reserved IPs the account may hold; server_cannot_attach (full): how many a server may carry.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "reason": {
+            "description": "server_cannot_attach: not_found, other_project, installing, ended or full.",
+            "type": "string"
           },
           "request_id": {
             "format": "uuid",
@@ -1449,6 +1461,11 @@
             "description": "Only an unassigned Reserved IP is billed; an attached one is free.",
             "type": "boolean"
           },
+          "charged_this_month": {
+            "description": "What this address was charged this calendar month (Asia/Bangkok), at most the monthly price.",
+            "pattern": "^-?[0-9]+(\\.[0-9]{1,6})?$",
+            "type": "string"
+          },
           "created_at": {
             "format": "date-time",
             "type": "string"
@@ -1498,6 +1515,7 @@
           "billed",
           "attachment",
           "price",
+          "charged_this_month",
           "access",
           "unpaid_since",
           "release_at",
@@ -1505,15 +1523,61 @@
         ],
         "type": "object"
       },
+      "ReservedIPActivity": {
+        "additionalProperties": true,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "description": {
+            "description": "In Thai, as the console shows it.",
+            "type": "string"
+          },
+          "type": {
+            "description": "Such as reserved_ip.attach, reserved_ip.charge or reserved_ip.unpaid_notice.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "description",
+          "created_at"
+        ],
+        "type": "object"
+      },
+      "ReservedIPActivityList": {
+        "additionalProperties": true,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/ReservedIPActivity"
+            },
+            "type": "array"
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "data",
+          "next_cursor"
+        ],
+        "type": "object"
+      },
       "ReservedIPAttachment": {
         "additionalProperties": true,
         "properties": {
           "guest": {
-            "description": "manual: the address could not be set inside the server; run manual_setup there.",
+            "description": "manual: the address could not be set inside the server; run manual_setup there. pending: the server is off; the address is set up inside it when it starts.",
             "enum": [
               "none",
               "configured",
-              "manual"
+              "manual",
+              "pending"
             ],
             "type": "string"
           },
@@ -1522,6 +1586,19 @@
             "description": "Only with guest manual."
           },
           "message": {
+            "description": "A sentence for people about reason; empty with no reason.",
+            "type": "string"
+          },
+          "reason": {
+            "description": "Why guest or status is what it is; empty when all is well or still under way. retrying: the last try failed and it is tried again.",
+            "enum": [
+              "",
+              "server_off",
+              "auto_setup_unavailable",
+              "os_not_supported",
+              "auto_setup_failed",
+              "retrying"
+            ],
             "type": "string"
           },
           "role": {
@@ -1561,7 +1638,8 @@
           "server_name",
           "role",
           "status",
-          "guest"
+          "guest",
+          "reason"
         ],
         "type": "object"
       },
@@ -3154,9 +3232,69 @@
         "x-required-scope": "reserved_ips:read"
       }
     },
+    "/reserved-ips/{address}/activity": {
+      "get": {
+        "description": "Newest first: reserve, attach, move, detach, keep, release, charges and notices, by anyone in its project. description is written in Thai, as the console shows it.",
+        "operationId": "listReservedIPActivity",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "address",
+            "required": true,
+            "schema": {
+              "format": "ipv4",
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 25,
+              "format": "int64",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "next_cursor of the page before. Do not build or parse it.",
+            "explode": false,
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "description": "next_cursor of the page before. Do not build or parse it.",
+              "maxLength": 512,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReservedIPActivityList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "List what was done to a Reserved IP and what it was charged",
+        "tags": [
+          "reserved-ips"
+        ],
+        "x-required-scope": "reserved_ips:read"
+      }
+    },
     "/reserved-ips/{address}/attach": {
       "post": {
-        "description": "Also needs servers:manage on the server, which must be in the same project. Poll the Reserved IP until it is attached.",
+        "description": "Also needs servers:manage on the server, which must be in the same project. Poll the Reserved IP until it is attached. A server that is off takes it at once and sets it up inside when it starts (guest pending, reason server_off). The same attach again answers its state; while another attach or detach of the address runs it is reserved_ip_busy.",
         "operationId": "attachReservedIP",
         "parameters": [
           {
@@ -3194,7 +3332,7 @@
             "$ref": "#/components/responses/Problem"
           }
         },
-        "summary": "Attach an unassigned Reserved IP to a running server, live",
+        "summary": "Attach an unassigned Reserved IP to a server, live",
         "tags": [
           "reserved-ips"
         ],
@@ -3203,7 +3341,7 @@
     },
     "/reserved-ips/{address}/detach": {
       "post": {
-        "description": "It is billed again once unassigned. A detach during a move stops the move.",
+        "description": "It is billed again once unassigned. A detach during a move stops the move; a second detach answers its state.",
         "operationId": "detachReservedIP",
         "parameters": [
           {
@@ -4157,6 +4295,19 @@
       "post": {
         "description": "Private until made public.",
         "operationId": "createBucket",
+        "parameters": [
+          {
+            "description": "Optional. A retry with the same key within 10 minutes answers what the first request made (a key with its secret); the same key with another request is idempotency_mismatch.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "description": "Optional. A retry with the same key within 10 minutes answers what the first request made (a key with its secret); the same key with another request is idempotency_mismatch.",
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -4503,6 +4654,19 @@
       "post": {
         "description": "The secret is in this answer only. A key cannot create, delete or make public a bucket.",
         "operationId": "createStorageKey",
+        "parameters": [
+          {
+            "description": "Optional. A retry with the same key within 10 minutes answers what the first request made (a key with its secret); the same key with another request is idempotency_mismatch.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "description": "Optional. A retry with the same key within 10 minutes answers what the first request made (a key with its secret); the same key with another request is idempotency_mismatch.",
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {

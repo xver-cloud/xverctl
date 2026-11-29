@@ -168,7 +168,7 @@ xverctl
 ├─ volume     list | get | create | rename | resize | attach | detach | delete
 ├─ backup     list --server X | get | create --server X | restore | delete | policy get|set --server X
 ├─ ssh-key    list | get | add --name N --file ~/.ssh/id_ed25519.pub | delete
-├─ reserved-ip list | get | features | create | delete | attach | move | detach   (beta)
+├─ reserved-ip list | get | features | create | delete | attach | move | detach | activity   (beta)
 ├─ storage    show | enable | usage | cap                                         (beta)
 │             bucket list | get | create [--public] | public | private | delete [--force] | cors get|set|clear
 │             key list | get | create [--format aws|rclone|env] | delete | config --format aws|rclone|env
@@ -253,7 +253,7 @@ XVER_TOKEN="$XVER_READ_TOKEN" xverctl server list -o json
 {"mcpServers": {"xver": {"command": "xverctl", "args": ["mcp"]}}}
 ```
 
-- It starts **read-only**: 20 tools to read the token, projects, plans, images, prices, credit,
+- It starts **read-only**: 21 tools to read the token, projects, plans, images, prices, credit,
   servers, volumes, backups, SSH keys, operations, Reserved IPs and Object Storage.
 - `--allow-write` adds `server_create`, `server_power`, `server_rename`, `server_resize`,
   `volume_create`, `volume_attach`, `volume_detach`, `backup_create`, `reserved_ip_attach`,

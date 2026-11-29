@@ -93,7 +93,7 @@ func FromCode(code string) int {
 	case "install_in_progress", "resource_busy", "rename_cooldown", "termination_protected", "server_not_ready",
 		"server_has_no_password", "volume_attached", "project_mismatch", "project_changed", "backup_not_enabled",
 		"backup_not_restorable", "backup_in_progress", "resize_not_allowed", "ssh_key_duplicate", "idempotency_in_progress",
-		"reserved_ip_attached", "reserved_ip_not_attached", "reserved_ip_primary", "storage_not_enabled", "bucket_name_taken", "bucket_not_empty":
+		"reserved_ip_attached", "reserved_ip_not_attached", "reserved_ip_primary", "reserved_ip_busy", "storage_not_enabled", "bucket_name_taken", "bucket_not_empty":
 		return Conflict
 	case "rate_limited":
 		return RateLimited

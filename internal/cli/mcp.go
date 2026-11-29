@@ -341,6 +341,14 @@ func (s *mcpServer) register(server *mcp.Server) {
 			}
 			return s.call(ctx, http.MethodGet, "/reserved-ips/"+seg(ip), nil, nil)
 		})
+	add(s, server, "reserved_ips", "reserved_ip_activity", "List what was done to a Reserved IP and what it was charged, newest first (descriptions are in Thai).", readOnly,
+		func(ctx context.Context, in reservedIPInput) (*mcp.CallToolResult, error) {
+			ip, err := address(in.Address)
+			if err != nil {
+				return nil, err
+			}
+			return s.call(ctx, http.MethodGet, "/reserved-ips/"+seg(ip)+"/activity", nil, nil)
+		})
 	add(s, server, "storage", "storage_get", "Show the Object Storage of the account: whether it is enabled, its S3 endpoint, region, limits and what it holds.", readOnly, get("/storage"))
 	add(s, server, "storage", "bucket_list", "List the Object Storage buckets of the account.", readOnly, get("/storage/buckets"))
 	add(s, server, "storage", "storage_key_list", "List the Object Storage access keys of the account (never their secrets).", readOnly, get("/storage/keys"))

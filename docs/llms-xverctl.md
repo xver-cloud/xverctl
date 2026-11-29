@@ -193,7 +193,11 @@ Servers, volumes, SSH keys and projects can be named by ID or by name; a name th
   - `--cursor string`: the next_cursor of the previous page
   - `--limit int`: items per page (1-100, the API's default is 25)
 - `xverctl project use <project>`: Make a project the default of this profile
-- `xverctl reserved-ip attach <address> --server <server>`: Attach an unassigned Reserved IP to a running server, live
+- `xverctl reserved-ip activity <address>`: List what was done to a Reserved IP and what it was charged, newest first
+  - `--all`: fetch every page
+  - `--cursor string`: the next_cursor of the previous page
+  - `--limit int`: items per page (1-100, the API's default is 25)
+- `xverctl reserved-ip attach <address> --server <server>`: Attach an unassigned Reserved IP to a server, live
   - `--server string`: server ID or hostname (required)
   - `--timeout duration`: how long --wait waits (default 5m0s)
   - `--wait`: wait until it is done
@@ -295,6 +299,7 @@ Servers, volumes, SSH keys and projects can be named by ID or by name; a name th
   - `--method stringSlice`: allowed method: GET, PUT, POST, DELETE or HEAD (repeatable)
   - `--origin stringSlice`: allowed origin: https://example.com, https://*.example.com or * (repeatable)
 - `xverctl storage bucket create <bucket>`: Create a bucket (private unless --public)
+  - `--idempotency-key string`: key that makes retrying this request safe (random when not given)
   - `--public`: let anyone read its objects (not list them) at its public URL
 - `xverctl storage bucket delete <bucket>`: Delete a bucket (it must be empty, unless --force deletes every object in it too)
   - `--force`: delete every object in the bucket too, for good
@@ -318,6 +323,7 @@ Servers, volumes, SSH keys and projects can be named by ID or by name; a name th
   - `--all-buckets`: every bucket of the account, also those made later
   - `--bucket stringSlice`: bucket the key may use (repeatable)
   - `--format string`: print a ready configuration instead: aws, rclone or env
+  - `--idempotency-key string`: key that makes retrying this request safe (random when not given)
   - `--name string`: name of the key, up to 64 characters (required)
   - `--permission string`: read_write or read_only (default read_write)
   - `--profile-name string`: name of the aws profile or rclone remote in --format (default xver)
@@ -394,7 +400,7 @@ Servers, volumes, SSH keys and projects can be named by ID or by name; a name th
 - Started work: `{"operation": {...}}`, or `{"server": {...}, "operation": {...}}` for a new server. An operation has `id`, `kind`, `status` (`pending`, `running`, `succeeded`, `failed`), `project_id`, `resource` (`type`, `id`, `name`), `error`, `created_at`, `finished_at`. `--wait` prints the operation when it ends.
 - Dry run: `{"dry_run": true, "can_execute": ..., "destructive": ..., "warnings": [...], "blockers": [{"code", "detail"}], "price": {"currency": "THB", "hourly", "monthly_max"} | null}`.
 - Error: `{"type", "title", "status", "code", "detail", "request_id"}`, sometimes with `errors` (per field), `required_scope`, `retry_after`, `action_url`. Errors found before a request have `status: 0`.
-- Reserved IP: `address`, `status` (`unassigned`, `attaching`, `attached`, `detaching`), `billed`, `attachment` (`server_id`, `server_name`, `role`, `status`, `guest`, `manual_setup`) | null, `price`. Attach, move and detach answer at once; `--wait` polls until done.
+- Reserved IP: `address`, `status` (`unassigned`, `attaching`, `attached`, `detaching`), `billed`, `charged_this_month`, `attachment` (`server_id`, `server_name`, `role`, `status`, `guest` (`none`, `configured`, `manual`, `pending`), `reason`, `message`, `manual_setup`) | null, `price`. Attach, move and detach answer at once (the same request again answers the state; another one under way is `reserved_ip_busy`, exit 8); `--wait` polls until done.
 - Object Storage: `storage show` has `enabled`, `endpoint`, `region`, `limits` and `tenant` (`status`, `used_bytes`, `quota`); a bucket has `name`, `public`, `public_url`; a key has `access_key_id`, `permission`, `buckets`, and `secret_access_key` only in the answer of `storage key create`.
 - Money is a decimal string in THB; never parse it into a float. Times are RFC 3339 in UTC.
 - Fields may be added; none is removed or changes type in 1.x.

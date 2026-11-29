@@ -15,7 +15,10 @@ import (
 	"github.com/xver-cloud/xverctl/internal/output"
 )
 
-var reservedIPCols = output.Cols("ADDRESS=address", "STATUS=status", "SERVER=attachment.server_name", "ROLE=attachment.role", "BILLED=billed", "LOCATION=location", "CREATED=created_at")
+var (
+	reservedIPCols  = output.Cols("ADDRESS=address", "STATUS=status", "SERVER=attachment.server_name", "ROLE=attachment.role", "GUEST=attachment.guest", "REASON=attachment.reason", "BILLED=billed", "CHARGED_THIS_MONTH=charged_this_month", "CREATED=created_at")
+	ripActivityCols = output.Cols("TIME=created_at", "TYPE=type", "DESCRIPTION=description")
+)
 
 func (a *app) reservedIPCmd() *cobra.Command {
 	cmd := &cobra.Command{
@@ -31,7 +34,29 @@ The token needs reserved_ips:read to see them, reserved_ips:manage to reserve, a
 (with servers:manage on the servers), and reserved_ips:delete to release one.`,
 	}
 	cmd.AddCommand(a.reservedIPListCmd(), a.reservedIPGetCmd(), a.reservedIPFeaturesCmd(), a.reservedIPCreateCmd(),
-		a.reservedIPDeleteCmd(), a.reservedIPAttachCmd("attach"), a.reservedIPAttachCmd("move"), a.reservedIPDetachCmd())
+		a.reservedIPDeleteCmd(), a.reservedIPAttachCmd("attach"), a.reservedIPAttachCmd("move"), a.reservedIPDetachCmd(), a.reservedIPActivityCmd())
+	return cmd
+}
+
+func (a *app) reservedIPActivityCmd() *cobra.Command {
+	var o listOpts
+	cmd := &cobra.Command{
+		Use:   "activity <address>",
+		Short: "List what was done to a Reserved IP and what it was charged, newest first",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			ip, err := address(args[0])
+			if err != nil {
+				return err
+			}
+			c, err := a.api()
+			if err != nil {
+				return err
+			}
+			return a.list(cmd.Context(), c, "/reserved-ips/"+seg(ip)+"/activity", nil, &o, ripActivityCols)
+		},
+	}
+	o.bind(cmd)
 	return cmd
 }
 
@@ -231,6 +256,7 @@ type reservedIP struct {
 	Attachment *struct {
 		ServerID *string `json:"server_id"`
 		Guest    string  `json:"guest"`
+		Reason   string  `json:"reason"`
 		Message  string  `json:"message"`
 	} `json:"attachment"`
 }
@@ -244,10 +270,12 @@ func (a *app) reservedIPAttachCmd(verb string) *cobra.Command {
 		o      writeOpts
 		server string
 	)
-	short := "Attach an unassigned Reserved IP to a running server, live"
-	long := `Attach an unassigned Reserved IP to a running server of the same project, without a reboot. It is set up inside
-the server when the server's system allows it; otherwise 'xverctl reserved-ip get' shows the commands to
-run there. The token also needs servers:manage.`
+	short := "Attach an unassigned Reserved IP to a server, live"
+	long := `Attach an unassigned Reserved IP to a server of the same project, without a reboot. It is set up inside the
+server when the server's system allows it; otherwise 'xverctl reserved-ip get' shows the commands to run
+there (attachment.reason says why). A server that is off takes it at once and sets it up when it starts
+(guest pending). The same attach again changes nothing; while another attach or detach of the address
+runs it is reserved_ip_busy (exit code 8). The token also needs servers:manage.`
 	if verb == "move" {
 		short = "Move an attached Reserved IP to another server, live"
 		long = `Move a Reserved IP from the server it is on to another running server of the same project, without a reboot.
@@ -347,13 +375,20 @@ func (a *app) waitReservedIP(ctx context.Context, c *api.Client, ip string, done
 		if err := json.Unmarshal(res.Body, &r); err != nil {
 			return fmt.Errorf("the API answered with something that is not a Reserved IP: %w", err)
 		}
-		if r.Status != last {
-			a.note("Reserved IP %s: %s", ip, r.Status)
-			last = r.Status
+		state := r.Status
+		if r.Attachment != nil && r.Attachment.Reason != "" {
+			state += " (" + r.Attachment.Reason + ")"
+		}
+		if state != last {
+			a.note("Reserved IP %s: %s", ip, state)
+			last = state
 		}
 		if done(&r) {
-			if r.Attachment != nil && r.Attachment.Guest == "manual" {
+			switch {
+			case r.Attachment != nil && r.Attachment.Guest == "manual":
 				a.note("It could not be set up inside the server: run the commands in manual_setup there.")
+			case r.Attachment != nil && r.Attachment.Guest == "pending":
+				a.note("The server is off: the address is set up inside it when it starts.")
 			}
 			return a.printer().Raw(res.Body, nil)
 		}

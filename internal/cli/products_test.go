@@ -56,6 +56,14 @@ func TestReservedIPAttachWaits(t *testing.T) {
 	if r := f.run(t, runOpts{}, "reserved-ip", "move", rip, "--server", srvID); r.code != exitcode.Conflict {
 		t.Fatalf("move unassigned: exit %d %s", r.code, r.stderr)
 	}
+	f.json("POST /v2/reserved-ips/"+rip+"/detach", 409, `{"type":"t","title":"x","status":409,"code":"reserved_ip_busy","request_id":"r"}`)
+	if r := f.run(t, runOpts{}, "reserved-ip", "detach", rip); r.code != exitcode.Conflict {
+		t.Fatalf("busy: exit %d", r.code)
+	}
+	f.json("GET /v2/reserved-ips/"+rip+"/activity", 200, `{"data":[{"type":"reserved_ip.attach","description":"ผูก Reserved IP 203.0.113.7 กับเซิร์ฟเวอร์ web-01","created_at":"2026-11-29T00:00:00Z"}],"next_cursor":null}`)
+	if r := f.run(t, runOpts{}, "reserved-ip", "activity", rip, "-o", "json"); r.code != 0 || !strings.Contains(r.stdout, "reserved_ip.attach") {
+		t.Fatalf("activity: exit %d %s", r.code, r.stdout)
+	}
 	f.json("GET /v2/reserved-ips", 404, `{"type":"t","title":"x","status":404,"code":"reserved_ip_not_enabled","request_id":"r"}`)
 	if r := f.run(t, runOpts{}, "reserved-ip", "list", "-p", projID); r.code != exitcode.NotFound {
 		t.Fatalf("not in the beta: exit %d", r.code)
@@ -131,6 +139,9 @@ func TestStorageKeyConfig(t *testing.T) {
 	}
 	if body := string(f.sent("POST")[0].Body); !strings.Contains(body, `"buckets":["qa"]`) || !strings.Contains(body, `"permission":"read_write"`) {
 		t.Fatalf("sent %s", body)
+	}
+	if k := f.sent("POST")[0].Header.Get("Idempotency-Key"); len(k) < 16 {
+		t.Fatalf("key create without an Idempotency-Key: %q", k)
 	}
 	if r := f.run(t, runOpts{}, "storage", "key", "create", "--name", "x"); r.code != exitcode.Usage {
 		t.Fatalf("no bucket: exit %d", r.code)

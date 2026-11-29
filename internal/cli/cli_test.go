@@ -582,7 +582,7 @@ func TestContractCoversTheCommands(t *testing.T) {
 		"DELETE /v2/volumes/x", "POST /v2/volumes/x/attach", "POST /v2/volumes/x/detach", "GET /v2/ssh-keys", "POST /v2/ssh-keys",
 		"GET /v2/ssh-keys/x", "DELETE /v2/ssh-keys/x", "GET /v2/operations", "GET /v2/operations/x", "GET /v2/audit-events",
 		"GET /v2/reserved-ips/features", "GET /v2/reserved-ips", "POST /v2/reserved-ips", "GET /v2/reserved-ips/x", "DELETE /v2/reserved-ips/x",
-		"POST /v2/reserved-ips/x/attach", "POST /v2/reserved-ips/x/move", "POST /v2/reserved-ips/x/detach",
+		"POST /v2/reserved-ips/x/attach", "POST /v2/reserved-ips/x/move", "POST /v2/reserved-ips/x/detach", "GET /v2/reserved-ips/x/activity",
 		"GET /v2/storage", "POST /v2/storage/enable", "PUT /v2/storage/cap", "GET /v2/storage/usage", "GET /v2/storage/buckets",
 		"POST /v2/storage/buckets", "GET /v2/storage/buckets/x", "PATCH /v2/storage/buckets/x", "DELETE /v2/storage/buckets/x",
 		"GET /v2/storage/buckets/x/cors", "PUT /v2/storage/buckets/x/cors", "GET /v2/storage/keys", "POST /v2/storage/keys",
