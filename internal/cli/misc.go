@@ -19,7 +19,7 @@ var jsonUnmarshal = json.Unmarshal
 
 var (
 	sshKeyCols    = output.Cols("ID=id", "NAME=name", "TYPE=type", "FINGERPRINT=fingerprint", "CREATED=created_at")
-	projectCols   = output.Cols("ID=id", "NAME=name", "DEFAULT=is_default", "ROLE=role", "SERVERS=access.servers", "VOLUMES=access.volumes", "BACKUPS=access.backups")
+	projectCols   = output.Cols("ID=id", "NAME=name", "DEFAULT=is_default", "ROLE=role", "SERVERS=access.servers", "VOLUMES=access.volumes", "BACKUPS=access.backups", "RESERVED_IPS=access.reserved_ips")
 	operationCols = output.Cols("ID=id", "KIND=kind", "STATUS=status", "RESOURCE=resource.type", "NAME=resource.name", "ERROR=error.code", "CREATED=created_at", "FINISHED=finished_at")
 	auditCols     = output.Cols("AT=at", "ACTION=action", "OUTCOME=outcome", "CODE=code", "ORIGIN=origin", "RESOURCE=resource_type", "RESOURCE_ID=resource_id", "IP=ip")
 	planCols      = output.Cols("SLUG=slug", "CATEGORY=category", "VCPU=vcpu", "MEMORY_MB=memory_mb", "DISK_GB=disk_gb", "BANDWIDTH_TB=bandwidth_tb", "AVAILABLE=available", "HOURLY=price.hourly", "MONTHLY_MAX=price.monthly_max")

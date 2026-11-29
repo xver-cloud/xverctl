@@ -80,7 +80,7 @@ Cursor and other MCP clients (`.cursor/mcp.json`):
 - When: The person wants a public IPv4 address that stays the same when a server is replaced, moves to another server without a reboot (fail-over, blue-green), or outlives the server it is on.
 - Beta: An account outside the beta gets reserved_ip_not_enabled (exit code 3) from every Reserved IP command. 'xverctl reserved-ip features -o json' says whether it is open (enabled), the price, the locations and the limit.
 - Price: 60 THB a month, billed by the hour, while the address is unassigned or attached to a server as an extra address; free while it is a server's primary (main) IPv4. In the JSON, billed says whether it is billed now and charged_this_month what it cost this month.
-- Token scopes: reserved_ips:read to list and look; reserved_ips:manage to reserve, attach, move and detach, and for server create --reserved-ip and server delete --keep-ip; attach and move also need servers:manage on the servers; reserved_ips:delete to release an address.
+- Token scopes: reserved_ips:read to list and look; reserved_ips:manage to reserve, attach, move and detach, and for server create --reserved-ip and server delete --keep-ip; attach and move also need servers:manage on the servers; reserved_ips:delete to release an address; in a project shared with the person, their own Reserved IP access there counts too, apart from their server access: 'xverctl project list' shows it (RESERVED_IPS); project_access_denied (exit code 5) means they lack it.
 
 Reserve an address and attach it to a server:
 

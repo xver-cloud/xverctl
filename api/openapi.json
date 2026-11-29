@@ -1389,6 +1389,15 @@
             ],
             "type": "string"
           },
+          "reserved_ips": {
+            "enum": [
+              "none",
+              "read",
+              "manage",
+              "delete"
+            ],
+            "type": "string"
+          },
           "servers": {
             "enum": [
               "none",
@@ -1415,6 +1424,7 @@
           "servers",
           "backups",
           "volumes",
+          "reserved_ips",
           "servers_password"
         ],
         "type": "object"

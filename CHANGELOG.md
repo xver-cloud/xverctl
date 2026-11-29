@@ -19,6 +19,10 @@ Every 1.x works with API v2. Dates are UTC.
 
 ### Changed
 
+- `xverctl project list` has a RESERVED_IPS column: in a project shared with you, Reserved IPs
+  have a member level of their own, apart from server access. The help of `reserved-ip`, `help
+  agents` and `SKILL.md` say so (`project_access_denied`, exit code 5, when it is missing). The
+  pinned API document has `access.reserved_ips` in projects.
 - S3 credentials come from API tokens. `xverctl storage key config --format aws|rclone|env` takes
   no access key ID any more: it writes the S3 key of the profile's token, or of a token read with
   `--token-stdin`. The Access Key ID comes from `GET /v2/token`; the secret is derived on this

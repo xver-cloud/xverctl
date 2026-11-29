@@ -39,7 +39,9 @@ state. While another one runs on the address it is reserved_ip_busy (exit code 8
 
 Reserved IPs are in beta: an account that is not in it gets reserved_ip_not_enabled (exit code 3).
 The token needs reserved_ips:read to see them, reserved_ips:manage to reserve, attach, move and detach
-(with servers:manage on the servers), and reserved_ips:delete to release one.`,
+(with servers:manage on the servers), and reserved_ips:delete to release one. In a project someone shared
+with you, your own Reserved IP access there (apart from your server access) limits it too:
+'xverctl project list' shows it.`,
 		Example: `  xverctl reserved-ip features -o json
   xverctl reserved-ip create --idempotency-key web-reserved-ip-0001 -o json
   xverctl reserved-ip attach 203.0.113.7 --server web-01 --wait

@@ -15,6 +15,7 @@ var agentProducts = []agentProduct{
 			"reserved_ips:read to list and look",
 			"reserved_ips:manage to reserve, attach, move and detach, and for server create --reserved-ip and server delete --keep-ip; attach and move also need servers:manage on the servers",
 			"reserved_ips:delete to release an address",
+			"in a project shared with the person, their own Reserved IP access there counts too, apart from their server access: 'xverctl project list' shows it (RESERVED_IPS); project_access_denied (exit code 5) means they lack it",
 		},
 		Workflows: []agentWorkflow{
 			{"Reserve an address and attach it to a server", []string{

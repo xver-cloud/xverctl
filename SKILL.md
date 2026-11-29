@@ -102,7 +102,9 @@ server live, without a reboot. Named by its address; attaches only to servers of
   support ticket in the console.
 - Token scopes: `reserved_ips:read`, `reserved_ips:manage` (reserve, attach, move, detach,
   `server create --reserved-ip`, `server delete --keep-ip`; attach and move also need
-  `servers:manage`), `reserved_ips:delete` (release).
+  `servers:manage`), `reserved_ips:delete` (release). In a project shared with the person, their own
+  Reserved IP access there counts too, apart from their server access (`xverctl project list`,
+  column RESERVED_IPS); without it: `project_access_denied` (exit 5).
 
 ```sh
 xverctl reserved-ip create --idempotency-key <task>-reserved-ip -o json   # after the person agrees to the price
