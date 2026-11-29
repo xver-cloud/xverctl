@@ -2,7 +2,7 @@
 
 Every 1.x works with API v2. Dates are UTC.
 
-## Unreleased
+## 1.1.2 (2026-11-29)
 
 ### Added
 
@@ -15,7 +15,6 @@ Every 1.x works with API v2. Dates are UTC.
 - MCP toolset `containers`: `container_list`, `container_get`, `container_logs`; with
   `--allow-write` `container_deploy`, `container_update`, `container_set_env`, `container_redeploy`;
   with `--allow-delete` `container_delete` (expect_name and confirm).
-
 - `xverctl token create --name N [--storage read|write] [--bucket B]... [--scope S]...
   [--expires-in-days 7|30|90|365]` makes a narrower token from the token in use (`POST /v2/tokens`).
   A token with a storage permission is also an S3 key, like a Cloudflare R2 API token: the answer
@@ -50,11 +49,6 @@ Every 1.x works with API v2. Dates are UTC.
 - The API contract (`api/openapi.json`) has `createToken`, `listTokens`, `revokeToken`, the storage
   and `s3` fields of a token, and `createStorageKey` as gone (410) and the legacy key operations
   as deprecated.
-
-## 1.1.2 (2026-11-29)
-
-### Changed
-
 - Object Storage has no free allowance: it costs 0.5 THB per GB-month from the first byte, billed by
   the hour on what is stored. The help of `storage`, the MCP tool `storage_get`, `xverctl help
   agents` (text, `--json` and `--full`), `SKILL.md` and the README no longer mention a free 10 GB.

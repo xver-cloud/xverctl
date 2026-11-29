@@ -305,6 +305,8 @@
               "reserved_ip_limit",
               "server_cannot_attach",
               "storage_limit",
+              "token_limit_reached",
+              "storage_keys_moved",
               "plan_unavailable",
               "image_unavailable",
               "image_requirement_not_met",
@@ -1326,75 +1328,6 @@
         ],
         "type": "object"
       },
-      "CreateTokenRequest": {
-        "additionalProperties": false,
-        "properties": {
-          "expires_in_days": {
-            "description": "Never later than the calling token (clamped).",
-            "enum": [
-              7,
-              30,
-              90,
-              365
-            ],
-            "type": "integer"
-          },
-          "name": {
-            "maxLength": 64,
-            "minLength": 1,
-            "type": "string"
-          },
-          "scopes": {
-            "description": "Within the scopes of the calling token.",
-            "items": {
-              "enum": [
-                "servers:read",
-                "servers:manage",
-                "servers:delete",
-                "servers:password",
-                "volumes:read",
-                "volumes:manage",
-                "volumes:delete",
-                "backups:read",
-                "backups:manage",
-                "backups:delete",
-                "ssh_keys:read",
-                "ssh_keys:manage",
-                "projects:read",
-                "billing:read",
-                "reserved_ips:read",
-                "reserved_ips:manage",
-                "reserved_ips:delete",
-                "storage:read",
-                "storage:manage",
-                "storage:delete",
-                "containers:read",
-                "containers:manage",
-                "containers:delete"
-              ],
-              "type": "string"
-            },
-            "minItems": 1,
-            "type": "array"
-          },
-          "storage_buckets": {
-            "description": "null: every bucket the calling token may use. Only with a storage scope.",
-            "items": {
-              "type": "string"
-            },
-            "maxItems": 100,
-            "type": [
-              "array",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "name",
-          "scopes"
-        ],
-        "type": "object"
-      },
       "DeleteServerAccepted": {
         "additionalProperties": true,
         "properties": {
@@ -1649,6 +1582,77 @@
         ],
         "type": "object"
       },
+      "MintRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "expires_in_days": {
+            "default": 90,
+            "description": "Never later than the calling token runs out: it is cut to that.",
+            "enum": [
+              7,
+              30,
+              90,
+              365
+            ],
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          },
+          "scopes": {
+            "description": "At most what the calling token has, type by type.",
+            "items": {
+              "enum": [
+                "servers:read",
+                "servers:manage",
+                "servers:delete",
+                "servers:password",
+                "volumes:read",
+                "volumes:manage",
+                "volumes:delete",
+                "backups:read",
+                "backups:manage",
+                "backups:delete",
+                "ssh_keys:read",
+                "ssh_keys:manage",
+                "projects:read",
+                "billing:read",
+                "reserved_ips:read",
+                "reserved_ips:manage",
+                "reserved_ips:delete",
+                "storage:read",
+                "storage:manage",
+                "storage:delete",
+                "containers:read",
+                "containers:manage",
+                "containers:delete"
+              ],
+              "type": "string"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "storage_buckets": {
+            "description": "Limit the storage scope to these buckets of the account; omitted or null: all buckets (only when the calling token reaches all).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100,
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "scopes"
+        ],
+        "type": "object"
+      },
       "NewStorageKey": {
         "additionalProperties": true,
         "properties": {
@@ -1703,53 +1707,115 @@
         "type": "object"
       },
       "NewToken": {
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/Token"
+        "additionalProperties": true,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
           },
-          {
-            "properties": {
-              "s3": {
-                "description": "With a storage scope: the S3 key with its secret, shown this once.",
-                "oneOf": [
-                  {
-                    "$ref": "#/components/schemas/NewTokenS3Key"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "token": {
-                "description": "Shown this once.",
-                "type": "string"
-              }
-            },
-            "required": [
-              "token"
-            ],
-            "type": "object"
-          }
-        ]
-      },
-      "NewTokenS3Key": {
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/TokenS3Key"
+          "display_prefix": {
+            "type": "string"
           },
-          {
-            "properties": {
-              "secret_access_key": {
-                "description": "Shown this once: the first 40 lower-case hex characters of HMAC-SHA256(key = token, message = \"xver-s3-secret-v1\").",
-                "type": "string"
-              }
-            },
-            "required": [
-              "secret_access_key"
+          "expires_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "personal",
+              "cli"
             ],
-            "type": "object"
+            "type": "string"
+          },
+          "last_used_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "maxLength": 64,
+            "type": "string"
+          },
+          "project_ids": {
+            "description": "The projects the token was made for. Access to each depends on being a member of it now.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "s3": {
+            "$ref": "#/components/schemas/TokenS3",
+            "description": "The S3 key of this token; null for a token made before tokens carried one. The secret is shown only when the token is made."
+          },
+          "scopes": {
+            "items": {
+              "enum": [
+                "servers:read",
+                "servers:manage",
+                "servers:delete",
+                "servers:password",
+                "volumes:read",
+                "volumes:manage",
+                "volumes:delete",
+                "backups:read",
+                "backups:manage",
+                "backups:delete",
+                "ssh_keys:read",
+                "ssh_keys:manage",
+                "projects:read",
+                "billing:read",
+                "reserved_ips:read",
+                "reserved_ips:manage",
+                "reserved_ips:delete",
+                "storage:read",
+                "storage:manage",
+                "storage:delete",
+                "containers:read",
+                "containers:manage",
+                "containers:delete"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "storage_all_buckets": {
+            "description": "Whether the storage scope reaches every bucket of the account, including ones made later.",
+            "type": "boolean"
+          },
+          "storage_buckets": {
+            "description": "The buckets the storage scope reaches when storage_all_buckets is false.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "token": {
+            "description": "The token. It is shown only here.",
+            "type": "string"
           }
-        ]
+        },
+        "required": [
+          "token",
+          "id",
+          "name",
+          "kind",
+          "display_prefix",
+          "scopes",
+          "project_ids",
+          "expires_at",
+          "created_at",
+          "storage_all_buckets",
+          "storage_buckets"
+        ],
+        "type": "object"
       },
       "Operation": {
         "additionalProperties": true,
@@ -1926,6 +1992,8 @@
               "reserved_ip_limit",
               "server_cannot_attach",
               "storage_limit",
+              "token_limit_reached",
+              "storage_keys_moved",
               "plan_unavailable",
               "image_unavailable",
               "image_requirement_not_met",
@@ -2213,6 +2281,8 @@
               "reserved_ip_limit",
               "server_cannot_attach",
               "storage_limit",
+              "token_limit_reached",
+              "storage_keys_moved",
               "plan_unavailable",
               "image_unavailable",
               "image_requirement_not_met",
@@ -3381,15 +3451,8 @@
             "type": "array"
           },
           "s3": {
-            "description": "The S3 key of the token, or null for a token made before 2026-11-30. Never the secret.",
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/TokenS3Key"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "$ref": "#/components/schemas/TokenS3",
+            "description": "The S3 key of this token; null for a token made before tokens carried one. The secret is shown only when the token is made."
           },
           "scopes": {
             "items": {
@@ -3423,15 +3486,14 @@
             "type": "array"
           },
           "storage_all_buckets": {
-            "description": "true: every bucket of the account, also those made later. false: only storage_buckets.",
+            "description": "Whether the storage scope reaches every bucket of the account, including ones made later.",
             "type": "boolean"
           },
           "storage_buckets": {
-            "description": "The buckets the token may use when storage_all_buckets is false (a deleted bucket drops out).",
+            "description": "The buckets the storage scope reaches when storage_all_buckets is false.",
             "items": {
               "type": "string"
             },
-            "maxItems": 100,
             "type": "array"
           }
         },
@@ -3443,7 +3505,9 @@
           "scopes",
           "project_ids",
           "expires_at",
-          "created_at"
+          "created_at",
+          "storage_all_buckets",
+          "storage_buckets"
         ],
         "type": "object"
       },
@@ -3457,6 +3521,7 @@
             "type": "array"
           },
           "next_cursor": {
+            "description": "Always null: every token is in the one page.",
             "type": [
               "string",
               "null"
@@ -3469,10 +3534,11 @@
         ],
         "type": "object"
       },
-      "TokenS3Key": {
+      "TokenS3": {
         "additionalProperties": true,
         "properties": {
           "access": {
+            "description": "none without a storage scope; read_only with storage:read; read_write with storage:manage or storage:delete.",
             "enum": [
               "none",
               "read_only",
@@ -3481,14 +3547,19 @@
             "type": "string"
           },
           "access_key_id": {
-            "description": "XVT + 17 base32 characters of SHA-256(\"xver-s3-access-key-id-v1:\" + token id).",
+            "examples": [
+              "XVT5WYIDXBLA5ZOFBXMR"
+            ],
             "type": "string"
           },
           "active": {
-            "description": "The S3 key works right now (false: no storage permission, Object Storage not enabled yet, revoked or expired).",
+            "description": "The key works now: the token works, has a storage scope and Object Storage is enabled.",
             "type": "boolean"
           },
           "endpoint": {
+            "examples": [
+              "https://bkk1.xverstorage.com"
+            ],
             "type": "string"
           },
           "last_used_at": {
@@ -3499,6 +3570,13 @@
             ]
           },
           "region": {
+            "examples": [
+              "bkk1"
+            ],
+            "type": "string"
+          },
+          "secret_access_key": {
+            "description": "Only in the answer that makes a token with a storage scope.",
             "type": "string"
           }
         },
@@ -3507,8 +3585,7 @@
           "access",
           "active",
           "endpoint",
-          "region",
-          "last_used_at"
+          "region"
         ],
         "type": "object"
       },
@@ -6474,6 +6551,7 @@
     "/storage/keys": {
       "get": {
         "deprecated": true,
+        "description": "Deprecated: S3 keys are API tokens with a storage scope now (POST /v2/tokens); this lists the keys made before 2026-11-30, which work until deleted.",
         "operationId": "listStorageKeys",
         "parameters": [
           {
@@ -6515,7 +6593,7 @@
             "$ref": "#/components/responses/Problem"
           }
         },
-        "summary": "List the access keys (never their secrets) (legacy, made before 2026-11-30)",
+        "summary": "List the access keys made before 2026-11-30 (never their secrets)",
         "tags": [
           "storage"
         ],
@@ -6523,17 +6601,47 @@
       },
       "post": {
         "deprecated": true,
-        "description": "Answers 410 storage_keys_moved: make a token with a storage scope (POST /tokens, xverctl token create --storage write).",
+        "description": "Answers storage_keys_moved (410). An S3 key is an API token with a storage scope: POST /v2/tokens, or xverctl token create --storage write.",
         "operationId": "createStorageKey",
+        "parameters": [
+          {
+            "description": "Optional. A retry with the same key within 10 minutes answers what the first request made (a key with its secret); the same key with another request is idempotency_mismatch.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "description": "Optional. A retry with the same key within 10 minutes answers what the first request made (a key with its secret); the same key with another request is idempotency_mismatch.",
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateStorageKeyRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
-          "410": {
-            "$ref": "#/components/responses/Problem"
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewStorageKey"
+                }
+              }
+            },
+            "description": "Created"
           },
           "default": {
             "$ref": "#/components/responses/Problem"
           }
         },
-        "summary": "Gone: S3 keys come with API tokens",
+        "summary": "Gone: make an API token with a storage scope",
         "tags": [
           "storage"
         ],
@@ -6564,7 +6672,7 @@
             "$ref": "#/components/responses/Problem"
           }
         },
-        "summary": "Delete an access key (legacy, made before 2026-11-30)",
+        "summary": "Delete an access key made before 2026-11-30",
         "tags": [
           "storage"
         ],
@@ -6573,6 +6681,7 @@
       },
       "get": {
         "deprecated": true,
+        "description": "Deprecated: S3 keys are API tokens with a storage scope now (POST /v2/tokens); this lists the keys made before 2026-11-30, which work until deleted.",
         "operationId": "getStorageKey",
         "parameters": [
           {
@@ -6600,7 +6709,7 @@
             "$ref": "#/components/responses/Problem"
           }
         },
-        "summary": "Get an access key (never its secret) (legacy, made before 2026-11-30)",
+        "summary": "Get an access key made before 2026-11-30 (never its secret)",
         "tags": [
           "storage"
         ],
@@ -6692,31 +6801,6 @@
     "/tokens": {
       "get": {
         "operationId": "listTokens",
-        "parameters": [
-          {
-            "explode": false,
-            "in": "query",
-            "name": "limit",
-            "schema": {
-              "default": 25,
-              "format": "int64",
-              "maximum": 100,
-              "minimum": 1,
-              "type": "integer"
-            }
-          },
-          {
-            "description": "next_cursor of the page before. Do not build or parse it.",
-            "explode": false,
-            "in": "query",
-            "name": "cursor",
-            "schema": {
-              "description": "next_cursor of the page before. Do not build or parse it.",
-              "maxLength": 512,
-              "type": "string"
-            }
-          }
-        ],
         "responses": {
           "200": {
             "content": {
@@ -6738,13 +6822,13 @@
         ]
       },
       "post": {
-        "description": "Scopes, buckets, projects and expiry within those of the calling token. Revoking a token revokes the tokens it made. With a storage scope the answer has the S3 key and its secret, shown once.",
+        "description": "The new token has at most the scopes, buckets, projects and time of this one, and is revoked with it. With a storage scope it is also an S3 key: s3 has its Access Key ID and s3.secret_access_key, shown only here. This is how S3 keys are made (the old storage keys endpoints are gone).",
         "operationId": "createToken",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CreateTokenRequest"
+                "$ref": "#/components/schemas/MintRequest"
               }
             }
           },
@@ -6765,20 +6849,20 @@
             "$ref": "#/components/responses/Problem"
           }
         },
-        "summary": "Make a narrower token from this token",
+        "summary": "Make a narrower token",
         "tags": [
           "token"
         ]
       }
     },
-    "/tokens/{token_id}": {
+    "/tokens/{id}": {
       "delete": {
-        "description": "The token, its S3 key and the tokens it made stop working at once.",
+        "description": "Its S3 key stops working at once too.",
         "operationId": "revokeToken",
         "parameters": [
           {
             "in": "path",
-            "name": "token_id",
+            "name": "id",
             "required": true,
             "schema": {
               "format": "uuid",
