@@ -24,7 +24,7 @@ var agentProducts = []agentProduct{
 				"Read attachment.guest: configured means done; manual means tell the person to run attachment.manual_setup.linux (or .windows) inside the server; pending means the server is off and the address is set up when it starts.",
 			}},
 			{"Move an address to another server (fail-over)", []string{
-				"xverctl reserved-ip move <address> --server <other server> --wait -o json. It is live, needs no reboot and is never billed on the way.",
+				"xverctl reserved-ip move <address> --server <other server> --wait -o json. It is live, needs no reboot, and the address stays billed as an extra address of the other server.",
 				"A server's primary IPv4 (attachment.role primary) cannot be moved or detached (reserved_ip_primary, exit code 8) until that server is deleted.",
 			}},
 			{"Keep the address of a server that is deleted", []string{

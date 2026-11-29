@@ -143,7 +143,7 @@
         {
           "goal": "Move an address to another server (fail-over)",
           "steps": [
-            "xverctl reserved-ip move \u003caddress\u003e --server \u003cother server\u003e --wait -o json. It is live, needs no reboot and is never billed on the way.",
+            "xverctl reserved-ip move \u003caddress\u003e --server \u003cother server\u003e --wait -o json. It is live, needs no reboot, and the address stays billed as an extra address of the other server.",
             "A server's primary IPv4 (attachment.role primary) cannot be moved or detached (reserved_ip_primary, exit code 8) until that server is deleted."
           ]
         },

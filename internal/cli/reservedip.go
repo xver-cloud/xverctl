@@ -298,7 +298,7 @@ runs it is reserved_ip_busy (exit code 8). The token also needs servers:manage.`
 	if verb == "move" {
 		short = "Move an attached Reserved IP to another server, live"
 		long = `Move a Reserved IP from the server it is on to another running server of the same project, without a reboot.
-It is never billed on the way. A server's primary IPv4 cannot be moved while that server lives
+It becomes an extra address of that server and stays billed. A server's primary IPv4 cannot be moved while that server lives
 (reserved_ip_primary, exit code 8). The token also needs servers:manage on both servers.`
 	}
 	cmd := &cobra.Command{

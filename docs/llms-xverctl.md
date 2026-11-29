@@ -91,7 +91,7 @@ Reserve an address and attach it to a server:
 
 Move an address to another server (fail-over):
 
-1. xverctl reserved-ip move <address> --server <other server> --wait -o json. It is live, needs no reboot and is never billed on the way.
+1. xverctl reserved-ip move <address> --server <other server> --wait -o json. It is live, needs no reboot, and the address stays billed as an extra address of the other server.
 2. A server's primary IPv4 (attachment.role primary) cannot be moved or detached (reserved_ip_primary, exit code 8) until that server is deleted.
 
 Keep the address of a server that is deleted:
