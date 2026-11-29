@@ -1459,7 +1459,7 @@
         "object-storage",
         "s3"
       ],
-      "short": "Object Storage (S3): buckets, access keys and usage",
+      "short": "Object Storage (S3): buckets, S3 configuration and usage",
       "commands": [
         {
           "name": "bucket",
@@ -1650,13 +1650,13 @@
             "keys",
             "access-key"
           ],
-          "short": "Manage the access keys of S3 clients",
+          "short": "Write the S3 configuration of a token; list and delete legacy access keys",
           "commands": [
             {
               "name": "config",
               "path": "xverctl storage key config",
-              "use": "config \u003caccess-key-id\u003e --format aws|rclone|env",
-              "short": "Print a ready aws-cli, rclone or environment configuration for an access key",
+              "use": "config --format aws|rclone|env [--token-stdin]",
+              "short": "Print a ready aws-cli, rclone or environment configuration for the S3 key of a token",
               "flags": [
                 {
                   "name": "format",
@@ -1672,67 +1672,10 @@
                   "usage": "name of the aws profile or rclone remote"
                 },
                 {
-                  "name": "secret-file",
-                  "type": "string",
-                  "default": "",
-                  "usage": "file whose first line is the secret ('-' reads standard input)"
-                },
-                {
-                  "name": "secret-stdin",
+                  "name": "token-stdin",
                   "type": "bool",
                   "default": "false",
-                  "usage": "read the secret from standard input"
-                }
-              ]
-            },
-            {
-              "name": "create",
-              "path": "xverctl storage key create",
-              "use": "create --name \u003cname\u003e (--bucket \u003cbucket\u003e... | --all-buckets)",
-              "short": "Create an access key; its secret is shown this once",
-              "flags": [
-                {
-                  "name": "all-buckets",
-                  "type": "bool",
-                  "default": "false",
-                  "usage": "every bucket of the account, also those made later"
-                },
-                {
-                  "name": "bucket",
-                  "type": "stringSlice",
-                  "default": "[]",
-                  "usage": "bucket the key may use (repeatable)"
-                },
-                {
-                  "name": "format",
-                  "type": "string",
-                  "default": "",
-                  "usage": "print a ready configuration instead: aws, rclone or env"
-                },
-                {
-                  "name": "idempotency-key",
-                  "type": "string",
-                  "default": "",
-                  "usage": "key that makes retrying this request safe (random when not given)"
-                },
-                {
-                  "name": "name",
-                  "type": "string",
-                  "default": "",
-                  "usage": "name of the key, up to 64 characters (required)",
-                  "required": true
-                },
-                {
-                  "name": "permission",
-                  "type": "string",
-                  "default": "read_write",
-                  "usage": "read_write or read_only"
-                },
-                {
-                  "name": "profile-name",
-                  "type": "string",
-                  "default": "xver",
-                  "usage": "name of the aws profile or rclone remote in --format"
+                  "usage": "read the token from standard input instead of using the profile's"
                 }
               ]
             },
@@ -1740,7 +1683,7 @@
               "name": "delete",
               "path": "xverctl storage key delete",
               "use": "delete \u003caccess-key-id\u003e",
-              "short": "Delete an access key; whatever uses it stops working at once",
+              "short": "Delete a legacy access key, made before 2026-11-30; whatever uses it stops working at once",
               "flags": [
                 {
                   "name": "idempotency-key",
@@ -1761,7 +1704,7 @@
               "name": "get",
               "path": "xverctl storage key get",
               "use": "get \u003caccess-key-id\u003e",
-              "short": "Show an access key (never its secret)"
+              "short": "Show a legacy access key, made before 2026-11-30 (never its secret)"
             },
             {
               "name": "list",
@@ -1770,7 +1713,7 @@
               "aliases": [
                 "ls"
               ],
-              "short": "List the access keys (never their secrets)",
+              "short": "List the legacy access keys, made before 2026-11-30 (never their secrets)",
               "flags": [
                 {
                   "name": "all",
@@ -1824,13 +1767,99 @@
       "name": "token",
       "path": "xverctl token",
       "use": "token",
-      "short": "Show the token in use",
+      "aliases": [
+        "tokens"
+      ],
+      "short": "Show the token in use and make narrower tokens, with S3 credentials",
       "commands": [
+        {
+          "name": "create",
+          "path": "xverctl token create",
+          "use": "create --name \u003cname\u003e [--storage read|write] [--bucket \u003cbucket\u003e]... [--scope \u003cscope\u003e]...",
+          "short": "Make a narrower token from the token in use; with --storage it is also an S3 key",
+          "flags": [
+            {
+              "name": "bucket",
+              "type": "stringSlice",
+              "default": "[]",
+              "usage": "bucket the token may use (repeatable; needs --storage; default every bucket)"
+            },
+            {
+              "name": "expires-in-days",
+              "type": "int",
+              "default": "30",
+              "usage": "days until it expires: 7, 30, 90 or 365 (never later than the token in use)"
+            },
+            {
+              "name": "name",
+              "type": "string",
+              "default": "",
+              "usage": "name of the token, up to 64 characters (required)",
+              "required": true
+            },
+            {
+              "name": "scope",
+              "type": "stringSlice",
+              "default": "[]",
+              "usage": "scope, such as servers:read (repeatable; see 'xverctl token show' for the scopes of the token in use)"
+            },
+            {
+              "name": "storage",
+              "type": "string",
+              "default": "",
+              "usage": "Object Storage permission, also of its S3 key: read or write"
+            }
+          ]
+        },
+        {
+          "name": "list",
+          "path": "xverctl token list",
+          "use": "list",
+          "aliases": [
+            "ls"
+          ],
+          "short": "List the tokens the token in use made that still work (never their values)",
+          "flags": [
+            {
+              "name": "all",
+              "type": "bool",
+              "default": "false",
+              "usage": "fetch every page"
+            },
+            {
+              "name": "cursor",
+              "type": "string",
+              "default": "",
+              "usage": "the next_cursor of the previous page"
+            },
+            {
+              "name": "limit",
+              "type": "int",
+              "default": "0",
+              "usage": "items per page (1-100, the API's default is 25)"
+            }
+          ]
+        },
+        {
+          "name": "revoke",
+          "path": "xverctl token revoke",
+          "use": "revoke \u003ctoken-id\u003e",
+          "short": "Revoke a token the token in use made; it and its S3 key stop working at once",
+          "flags": [
+            {
+              "name": "yes",
+              "shorthand": "y",
+              "type": "bool",
+              "default": "false",
+              "usage": "do not ask for confirmation"
+            }
+          ]
+        },
         {
           "name": "show",
           "path": "xverctl token show",
           "use": "show",
-          "short": "Show the token in use (never its value)"
+          "short": "Show the token in use (never its value), its storage permission and S3 key"
         }
       ]
     },

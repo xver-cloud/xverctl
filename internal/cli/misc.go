@@ -275,21 +275,6 @@ func (a *app) auditCmd() *cobra.Command {
 	return cmd
 }
 
-func (a *app) tokenCmd() *cobra.Command {
-	cmd := &cobra.Command{Use: "token", Short: "Show the token in use"}
-	cmd.AddCommand(&cobra.Command{
-		Use: "show", Short: "Show the token in use (never its value)", Args: cobra.NoArgs,
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			c, err := a.api()
-			if err != nil {
-				return err
-			}
-			return a.get(cmd.Context(), c, "/token")
-		},
-	})
-	return cmd
-}
-
 func (a *app) planCmd() *cobra.Command {
 	cmd := &cobra.Command{Use: "plan", Aliases: []string{"plans"}, Short: "Cloud Server plans and prices"}
 	var (

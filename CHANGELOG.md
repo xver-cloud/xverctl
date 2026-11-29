@@ -2,6 +2,41 @@
 
 Every 1.x works with API v2. Dates are UTC.
 
+## Unreleased
+
+### Added
+
+- `xverctl token create --name N [--storage read|write] [--bucket B]... [--scope S]...
+  [--expires-in-days 7|30|90|365]` makes a narrower token from the token in use (`POST /v2/tokens`).
+  A token with a storage permission is also an S3 key, like a Cloudflare R2 API token: the answer
+  shows the token and its S3 Access Key ID, Secret Access Key, endpoint and region, once.
+  `--storage read` gives `storage:read` (read-only S3 key), `--storage write` gives `storage:manage`
+  (read-write); `--bucket` limits it to some buckets.
+- `xverctl token list` and `xverctl token revoke <id|name>` (asks for the name, or `--yes`): the
+  tokens the token in use made. Revoking a token stops its S3 key and the tokens it made.
+- `xverctl token show` shows the storage permission of the token and its S3 key (Access Key ID,
+  active or not).
+
+### Changed
+
+- S3 credentials come from API tokens. `xverctl storage key config --format aws|rclone|env` takes
+  no access key ID any more: it writes the S3 key of the profile's token, or of a token read with
+  `--token-stdin`. The Access Key ID comes from `GET /v2/token`; the secret is derived on this
+  computer (HMAC-SHA256 of the token), so the configuration can be written again at any time. A
+  token without an S3 key fails with exit code 5 and points to `xverctl token create --storage
+  write`. The old argument is accepted only when it is the token's own key ID; `--secret-file` and
+  `--secret-stdin` are gone.
+- The `rclone` format keeps `no_check_bucket = true` (an S3 key cannot create buckets); the `aws`
+  format notes `--endpoint-url`/`--region` for aws-cli older than 2.13; `env` sets `AWS_REGION` too.
+- `xverctl storage key create` is gone: it fails with `storage_keys_moved` (exit code 2) and points
+  to `xverctl token create --storage write`. `storage key list|get|delete` stay for the legacy keys
+  made before 2026-11-30.
+- `xverctl help agents` (text, `--json`, `--full`), `SKILL.md`, the README and the MCP tool
+  `storage_key_list` describe S3 credentials from tokens; `token revoke` asks first.
+- The API contract (`api/openapi.json`) has `createToken`, `listTokens`, `revokeToken`, the storage
+  and `s3` fields of a token, and `createStorageKey` as gone (410) and the legacy key operations
+  as deprecated.
+
 ## 1.1.1 (2026-11-29)
 
 ### Changed

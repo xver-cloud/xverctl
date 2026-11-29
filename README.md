@@ -128,7 +128,8 @@ xverctl auth logout                     # revokes the token and removes it from 
 
 Tokens are made in the console under **Account > API tokens**. A token is limited to the projects
 and the levels (read, manage, delete) chosen when it was made; what it can really do is never more
-than what you can do in the project now.
+than what you can do in the project now. A token can make narrower tokens itself: `xverctl token
+create` (scopes, buckets, projects and expiry within its own; revoking it revokes them too).
 
 - The token is kept in the system keychain (macOS Keychain, Windows Credential Manager, the Secret
   Service on Linux). When there is none, xverctl asks before it writes the token to
@@ -171,10 +172,10 @@ xverctl
 ├─ reserved-ip list | get | features | create | delete | attach | move | detach | activity   (beta)
 ├─ storage    show | enable | usage | cap                                         (beta)
 │             bucket list | get | create [--public] | public | private | delete [--force] | cors get|set|clear
-│             key list | get | create [--format aws|rclone|env] | delete | config --format aws|rclone|env
+│             key config --format aws|rclone|env [--token-stdin] | list | get | delete (legacy keys)
 ├─ operation  list | get | wait
 ├─ audit      list
-├─ token      show
+├─ token      show | create --name N [--storage read|write] [--bucket B]... [--scope S]... | list | revoke
 ├─ plan list · image list · pricing · balance
 ├─ api        <METHOD> <path> [-f k=v] [-F k=v] [--input file]
 ├─ mcp        [--allow-write] [--allow-delete] [--toolsets servers,volumes,...]
@@ -185,7 +186,7 @@ xverctl
 
 Servers, volumes, SSH keys and projects can be named by ID or by name. A name that more than one
 thing has is refused (exit code 2) with the list of their IDs. A Reserved IP is named by its
-address, a bucket by its name and an access key by its access key ID.
+address, a bucket by its name, a legacy access key by its access key ID and a token by its ID or name.
 
 ### Reserved IPs and Object Storage (beta)
 
@@ -198,7 +199,8 @@ xverctl reserved-ip move 203.0.113.8 --server web-03 --wait
 
 xverctl storage enable
 xverctl storage bucket create my-backups
-(umask 077; xverctl storage key create --name backup --bucket my-backups --format rclone > xver-rclone.conf)
+(umask 077; xverctl token create --name backup --storage write --bucket my-backups -o json > backup-token.json)
+(umask 077; jq -r .token backup-token.json | xverctl storage key config --token-stdin --format rclone > xver-rclone.conf)
 rclone --config xver-rclone.conf copy ./backups xver:my-backups/
 xverctl storage bucket public my-site                 # https://my-site.bkk1.xverstorage.com/<object>
 xverctl storage bucket cors set my-site --origin https://example.com --method GET
@@ -213,10 +215,15 @@ it starts (`guest pending`).
 
 Object Storage belongs to the account, not to a project. The first 10 GB are free, then 0.5 THB per
 GB-month; there is no fee for data out or for requests. The S3 endpoint is
-`https://bkk1.xverstorage.com` (region `bkk1`, path-style). Make buckets with xverctl: an access key
-cannot create one, so an rclone remote needs `no_check_bucket = true` (the `rclone` format sets it).
-The secret of an access key is shown once, when it is made. `storage key config <id> --format
-aws|rclone|env --secret-file F` writes a configuration again later from a secret you kept.
+`https://bkk1.xverstorage.com` (region `bkk1`, path-style). S3 credentials come with API tokens, like
+Cloudflare R2: a token with `storage:read` (`--storage read`) has a read-only S3 key, one with
+`storage:manage` (`--storage write`) a read-write one, for every bucket or only those given with
+`--bucket`. Revoking or expiring the token stops its S3 key. `token create` shows the token and the
+Secret Access Key once; `storage key config --format aws|rclone|env` writes the S3 configuration of
+the token in use (or of one read with `--token-stdin`) again at any time, since the secret is derived
+from the token. Make buckets with xverctl: an S3 key cannot create one, so an rclone remote needs
+`no_check_bucket = true` (the `rclone` format sets it). Access keys made before 2026-11-30 keep
+working until deleted (`storage key list|delete`); `storage key create` is gone.
 
 Accounts outside the beta get `reserved_ip_not_enabled` or `storage_not_available` (exit code 3).
 Tokens need `reserved_ips:read|manage|delete` and `storage:read|manage|delete`.

@@ -111,7 +111,7 @@ func buildAgentsFull(root *cobra.Command) string {
 	p("")
 	p("### Commands")
 	p("")
-	p("Servers, volumes, SSH keys and projects can be named by ID or by name; a name that more than one thing has is refused with exit code 2 and the list of IDs. A Reserved IP is named by its address, a bucket by its name and an access key by its access key ID.")
+	p("Servers, volumes, SSH keys and projects can be named by ID or by name; a name that more than one thing has is refused with exit code 2 and the list of IDs. A Reserved IP is named by its address, a bucket by its name, a legacy access key by its access key ID and a token by its ID or name.")
 	p("")
 	for _, c := range root.Commands() {
 		writeCommand(&b, c)
@@ -250,12 +250,13 @@ var agentExamples = []string{
 	"xverctl server create --hostname web-02 --plan g-2vcpu-8gb --image ubuntu-24-04-lts --ssh-key laptop --reserved-ip 203.0.113.7 --wait -o json",
 	"# Reserved IP: move an extra address to another server, live",
 	"xverctl reserved-ip move 203.0.113.8 --server web-03 --wait -o json",
-	"# Object Storage: a bucket, then a key written straight to an rclone config file",
+	"# Object Storage: a bucket, a token limited to it (also its S3 key), then an rclone config from that token",
 	"xverctl storage bucket create my-backups -o json",
-	"(umask 077; xverctl storage key create --name backup --bucket my-backups --format rclone > xver-rclone.conf)",
+	"(umask 077; xverctl token create --name backup --storage write --bucket my-backups -o json > backup-token.json)",
+	"(umask 077; jq -r .token backup-token.json | xverctl storage key config --token-stdin --format rclone > xver-rclone.conf)",
 	"rclone --config xver-rclone.conf copy ./backups xver:my-backups/",
-	"# Object Storage: the same with aws-cli, from an existing key and its secret file",
-	"(umask 077; xverctl storage key config XVK1234 --format aws --secret-file ./secret > xver-aws.conf)",
+	"# Object Storage: aws-cli with the S3 key of the token in use",
+	"(umask 077; xverctl storage key config --format aws > xver-aws.conf)",
 	"AWS_CONFIG_FILE=xver-aws.conf aws --profile xver s3 cp ./backup.tar.gz s3://my-backups/",
 }
 
@@ -267,7 +268,7 @@ var jsonShapes = []string{
 	"Dry run: `{\"dry_run\": true, \"can_execute\": ..., \"destructive\": ..., \"warnings\": [...], \"blockers\": [{\"code\", \"detail\"}], \"price\": {\"currency\": \"THB\", \"hourly\", \"monthly_max\"} | null}`.",
 	"Error: `{\"type\", \"title\", \"status\", \"code\", \"detail\", \"request_id\"}`, sometimes with `errors` (per field), `required_scope`, `retry_after`, `action_url`. Errors found before a request have `status: 0`.",
 	"Reserved IP: `address`, `status` (`unassigned`, `attaching`, `attached`, `detaching`), `billed`, `charged_this_month`, `attachment` (`server_id`, `server_name`, `role` (`primary`, `reserved`), `status`, `guest` (`none`, `configured`, `manual`, `pending`), `reason`, `message`, `manual_setup`) | null, `price`. Attach, move and detach answer at once (the same request again answers the state; another one under way is `reserved_ip_busy`, exit 8); `--wait` polls until done.",
-	"Object Storage: `storage show` has `enabled`, `endpoint`, `region`, `limits` and `tenant` (`status`, `used_bytes`, `quota`); a bucket has `name`, `public`, `public_url` (https://<bucket>.bkk1.xverstorage.com), `size_bytes`, `object_count`; a key has `access_key_id`, `permission`, `buckets`, and `secret_access_key` only in the answer of `storage key create`.",
+	"Object Storage: `storage show` has `enabled`, `endpoint`, `region`, `limits` and `tenant` (`status`, `used_bytes`, `quota`); a bucket has `name`, `public`, `public_url` (https://<bucket>.bkk1.xverstorage.com), `size_bytes`, `object_count`. A token (`token show`, `token list`) has `storage_all_buckets`, `storage_buckets` and `s3` (`access_key_id`, `access` (`none`, `read_only`, `read_write`), `active`, `endpoint`, `region`, `last_used_at`) | null; `token create` answers `token` and `s3.secret_access_key` too, this once. A legacy access key has `access_key_id`, `permission`, `buckets`.",
 	"Money is a decimal string in THB; never parse it into a float. Times are RFC 3339 in UTC.",
 	"Fields may be added; none is removed or changes type in 1.x.",
 }

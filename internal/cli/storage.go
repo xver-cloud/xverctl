@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -28,24 +29,26 @@ func (a *app) storageCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:     "storage",
 		Aliases: []string{"object-storage", "s3"},
-		Short:   "Object Storage (S3): buckets, access keys and usage",
+		Short:   "Object Storage (S3): buckets, S3 configuration and usage",
 		Long: `Object Storage keeps files in buckets behind an S3 endpoint (https://bkk1.xverstorage.com, region bkk1,
 path-style). It belongs to the account, not to a project. The first 10 GB are free, then 0.5 THB per
 GB-month, billed by the hour; there is no fee for data out or for requests. Speed: 200 Mbit/s with
 identity verification level 1, 500 Mbit/s with level 2.
 
-Make buckets with xverctl; upload and download with any S3 client (aws-cli, rclone, SDKs) and an access
-key. 'xverctl storage key create --format' and 'xverctl storage key config' print a ready configuration
-(the rclone one sets no_check_bucket, because a key cannot create buckets). A public bucket is read at
-https://<bucket>.bkk1.xverstorage.com/<object>.
+Make buckets with xverctl; upload and download with any S3 client (aws-cli, rclone, SDKs). The S3
+credentials come with an API token: a token with a storage permission is also an S3 key ('xverctl token
+create --name <name> --storage write [--bucket <bucket>]'). 'xverctl storage key config' prints a ready
+configuration from a token (the rclone one sets no_check_bucket, because an S3 key cannot create
+buckets). A public bucket is read at https://<bucket>.bkk1.xverstorage.com/<object>.
 
 Object Storage is in beta: an account that is not in it gets storage_not_available (exit code 3).
-The token needs storage:read to look, storage:manage to enable it, make buckets and keys, and
-storage:delete to delete a bucket or a key.`,
+The token needs storage:read to look, storage:manage to enable it and make buckets, and storage:delete
+to delete a bucket or a legacy key.`,
 		Example: `  xverctl storage show -o json
   xverctl storage enable
   xverctl storage bucket create my-backups
-  (umask 077; xverctl storage key create --name backup --bucket my-backups --format rclone > xver-rclone.conf)
+  (umask 077; xverctl token create --name backup --storage write --bucket my-backups -o json > backup-token.json)
+  (umask 077; jq -r .token backup-token.json | xverctl storage key config --token-stdin --format rclone > xver-rclone.conf)
   rclone --config xver-rclone.conf copy ./backups xver:my-backups/
   xverctl storage bucket public my-site
   xverctl storage bucket cors set my-site --origin https://example.com --method GET`,
@@ -412,7 +415,11 @@ func (a *app) storageKeyCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:     "key",
 		Aliases: []string{"keys", "access-key"},
-		Short:   "Manage the access keys of S3 clients",
+		Short:   "Write the S3 configuration of a token; list and delete legacy access keys",
+		Long: `S3 credentials come with API tokens: a token with a storage permission is also an S3 key
+('xverctl token create --storage read|write'). 'storage key config' writes the configuration of an S3
+client from a token. list, get and delete are for the legacy access keys made before 2026-11-30, which
+keep working until they are deleted.`,
 	}
 	cmd.AddCommand(a.storageKeyListCmd(), a.storageKeyGetCmd(), a.storageKeyCreateCmd(), a.storageKeyDeleteCmd(), a.storageKeyConfigCmd())
 	return cmd
@@ -423,7 +430,7 @@ func (a *app) storageKeyListCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:     "list",
 		Aliases: []string{"ls"},
-		Short:   "List the access keys (never their secrets)",
+		Short:   "List the legacy access keys, made before 2026-11-30 (never their secrets)",
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			c, err := a.api()
@@ -440,7 +447,7 @@ func (a *app) storageKeyListCmd() *cobra.Command {
 func (a *app) storageKeyGetCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "get <access-key-id>",
-		Short: "Show an access key (never its secret)",
+		Short: "Show a legacy access key, made before 2026-11-30 (never its secret)",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			c, err := a.api()
@@ -465,6 +472,8 @@ func (k s3Config) render(format string) (string, error) {
 	case "aws":
 		return fmt.Sprintf(`# AWS CLI profile for the XVer Object Storage key %[1]s%[6]s.
 # Save it as a file, then: AWS_CONFIG_FILE=<file> aws --profile %[5]s s3 ls
+# aws-cli older than 2.13 ignores endpoint_url: add --endpoint-url %[3]s --region %[4]s to each command.
+# In ~/.aws/credentials the same key is [%[5]s] with aws_access_key_id and aws_secret_access_key.
 [profile %[5]s]
 region = %[4]s
 endpoint_url = %[3]s
@@ -490,8 +499,9 @@ no_check_bucket = true
 		return fmt.Sprintf(`# Environment of S3 clients for the XVer Object Storage key %[1]s%[5]s.
 export AWS_ACCESS_KEY_ID=%[1]s
 export AWS_SECRET_ACCESS_KEY=%[2]s
-export AWS_DEFAULT_REGION=%[4]s
 export AWS_ENDPOINT_URL=%[3]s
+export AWS_REGION=%[4]s
+export AWS_DEFAULT_REGION=%[4]s
 `, k.AccessKeyID, k.Secret, k.Endpoint, k.Region, k.Label), nil
 	}
 	return "", fail(exitcode.Usage, "usage_error", "--format must be one of %s", strings.Join(configFormats, ", "))
@@ -500,88 +510,24 @@ export AWS_ENDPOINT_URL=%[3]s
 var profileNameRe = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,64}$`)
 
 func (a *app) storageKeyCreateCmd() *cobra.Command {
-	var (
-		o                                 writeOpts
-		name, permission, format, profile string
-		buckets                           []string
-		allBuckets                        bool
-	)
 	cmd := &cobra.Command{
-		Use:   "create --name <name> (--bucket <bucket>... | --all-buckets)",
-		Short: "Create an access key; its secret is shown this once",
-		Long: `Create an access key for S3 clients. The secret is in this answer only and cannot be shown again: keep it,
-or ask for a ready configuration with --format aws, rclone or env. A key cannot create, delete or make
-public a bucket.`,
-		Example: `  xverctl storage key create --name backup --bucket my-backups --format rclone >> ~/.config/rclone/rclone.conf
-  xverctl storage key create --name ci --permission read_only --all-buckets -o json`,
-		Args: cobra.NoArgs,
+		Use:    "create",
+		Short:  "Moved: S3 keys come with API tokens (xverctl token create --storage write)",
+		Hidden: true,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			if format != "" {
-				if _, err := (s3Config{}).render(format); err != nil {
-					return err
-				}
-			}
-			if !profileNameRe.MatchString(profile) {
-				return fail(exitcode.Usage, "usage_error", "--profile-name must be 1-64 letters, digits, '_', '.' or '-'")
-			}
-			if !allBuckets && len(buckets) == 0 {
-				return fail(exitcode.Usage, "usage_error", "name the buckets with --bucket, or give --all-buckets")
-			}
-			body := map[string]any{"name": name, "permission": permission}
-			if allBuckets {
-				body["all_buckets"] = true
-			} else {
-				body["buckets"] = buckets
-			}
-			c, err := a.api()
-			if err != nil {
-				return err
-			}
-			key, err := o.key()
-			if err != nil {
-				return err
-			}
-			res, err := c.Do(cmd.Context(), api.Request{Method: http.MethodPost, Path: "/storage/keys", Body: body, IdempotencyKey: key})
-			if err != nil {
-				return err
-			}
-			if format == "" {
-				if a.format() == output.Table {
-					a.note("The secret is shown only now; it cannot be read again.")
-				}
-				return a.printer().Raw(res.Body, nil)
-			}
-			var k struct {
-				AccessKeyID string `json:"access_key_id"`
-				Secret      string `json:"secret_access_key"`
-				Name        string `json:"name"`
-				Endpoint    string `json:"endpoint"`
-				Region      string `json:"region"`
-			}
-			if err := json.Unmarshal(res.Body, &k); err != nil || k.Secret == "" {
-				return fmt.Errorf("the API answered without a secret: %s", output.Clean(string(res.Body)))
-			}
-			text, err := s3Config{AccessKeyID: k.AccessKeyID, Secret: k.Secret, Endpoint: k.Endpoint, Region: k.Region, Name: profile,
-				Label: " (" + output.Clean(k.Name) + ")"}.render(format)
-			if err != nil {
-				return err
-			}
-			a.note("The secret is in this configuration only; it cannot be read again.")
-			_, err = io.WriteString(a.Out, text)
-			return err
+			return fail(exitcode.Usage, "storage_keys_moved",
+				"S3 access keys now come with API tokens: xverctl token create --name <name> --storage write [--bucket <bucket>]..., then xverctl storage key config --token-stdin --format rclone|aws|env")
 		},
 	}
+	// The flags of the old command are still read, so that it fails with where to go, not with an unknown flag.
 	f := cmd.Flags()
-	f.StringVar(&name, "name", "", "name of the key, up to 64 characters (required)")
-	f.StringVar(&permission, "permission", "read_write", "read_write or read_only")
-	f.StringSliceVar(&buckets, "bucket", nil, "bucket the key may use (repeatable)")
-	f.BoolVar(&allBuckets, "all-buckets", false, "every bucket of the account, also those made later")
-	f.StringVar(&format, "format", "", "print a ready configuration instead: aws, rclone or env")
-	f.StringVar(&profile, "profile-name", "xver", "name of the aws profile or rclone remote in --format")
-	o.bind(cmd, false)
-	_ = cmd.MarkFlagRequired("name")
-	cmd.MarkFlagsMutuallyExclusive("bucket", "all-buckets")
-	_ = cmd.RegisterFlagCompletionFunc("format", cobra.FixedCompletions(configFormats, cobra.ShellCompDirectiveNoFileComp))
+	f.String("name", "", "")
+	f.String("permission", "", "")
+	f.StringSlice("bucket", nil, "")
+	f.Bool("all-buckets", false, "")
+	f.String("format", "", "")
+	f.String("profile-name", "", "")
+	f.String("idempotency-key", "", "")
 	return cmd
 }
 
@@ -589,7 +535,7 @@ func (a *app) storageKeyDeleteCmd() *cobra.Command {
 	var g guardOpts
 	cmd := &cobra.Command{
 		Use:   "delete <access-key-id>",
-		Short: "Delete an access key; whatever uses it stops working at once",
+		Short: "Delete a legacy access key, made before 2026-11-30; whatever uses it stops working at once",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if err := a.precheck(&g); err != nil {
@@ -615,19 +561,29 @@ func (a *app) storageKeyDeleteCmd() *cobra.Command {
 
 func (a *app) storageKeyConfigCmd() *cobra.Command {
 	var (
-		format, profile, secretFile string
-		secretStdin                 bool
+		format, profile string
+		tokenStdin      bool
+		legacySecret    string
+		legacyStdin     bool
 	)
 	cmd := &cobra.Command{
-		Use:   "config <access-key-id> --format aws|rclone|env",
-		Short: "Print a ready aws-cli, rclone or environment configuration for an access key",
-		Long: `Print the configuration of an S3 client for an access key: the endpoint, the region, path-style
-addressing and the key. The API never shows a secret again after the key was created: give it with
---secret-file or --secret-stdin to have it in the configuration, otherwise a placeholder stands there.`,
-		Example: `  xverctl storage key config XVK1234 --format aws --secret-file ./secret > xver-aws.conf
-  AWS_CONFIG_FILE=xver-aws.conf aws --profile xver s3 cp ./backup.tar.gz s3://my-backups/
-  xverctl storage key config XVK1234 --format rclone --secret-stdin < ./secret >> ~/.config/rclone/rclone.conf`,
-		Args: cobra.ExactArgs(1),
+		Use:   "config --format aws|rclone|env [--token-stdin]",
+		Short: "Print a ready aws-cli, rclone or environment configuration for the S3 key of a token",
+		Long: `Print the configuration of an S3 client for the S3 key of a token: the endpoint, the region,
+path-style addressing, the Access Key ID and the Secret Access Key. It uses the token of the profile,
+or with --token-stdin a token read from standard input (such as one 'xverctl token create' made).
+
+The Access Key ID comes from the API; the secret is derived from the token on this computer and is
+never sent or asked for. The token needs a storage permission: make one with
+'xverctl token create --name <name> --storage write [--bucket <bucket>]...'.
+
+Legacy access keys made before 2026-11-30 have their own secret, shown once when they were made;
+xverctl cannot write a configuration for them.`,
+		Example: `  (umask 077; xverctl storage key config --format rclone > xver-rclone.conf)
+  rclone --config xver-rclone.conf copy ./backups xver:my-backups/
+  jq -r .token backup-token.json | xverctl storage key config --token-stdin --format aws > xver-aws.conf
+  AWS_CONFIG_FILE=xver-aws.conf aws --profile xver s3 cp ./backup.tar.gz s3://my-backups/`,
+		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if _, err := (s3Config{}).render(format); err != nil {
 				return err
@@ -635,48 +591,64 @@ addressing and the key. The API never shows a secret again after the key was cre
 			if !profileNameRe.MatchString(profile) {
 				return fail(exitcode.Usage, "usage_error", "--profile-name must be 1-64 letters, digits, '_', '.' or '-'")
 			}
-			if secretFile != "" && secretStdin {
-				return fail(exitcode.Usage, "usage_error", "give --secret-file or --secret-stdin, not both")
+			if legacySecret != "" || legacyStdin {
+				return fail(exitcode.Usage, "usage_error", "--secret-file and --secret-stdin are gone: the configuration is written from a token now (the profile's, or --token-stdin), and its secret is derived from it")
 			}
-			ctx := cmd.Context()
-			c, err := a.api()
-			if err != nil {
-				return err
-			}
-			var k struct {
-				AccessKeyID string `json:"access_key_id"`
-				Name        string `json:"name"`
-			}
-			if err := getJSON(ctx, c, "/storage/keys/"+seg(args[0]), nil, &k); err != nil {
-				return err
-			}
-			var st struct {
-				Endpoint string `json:"endpoint"`
-				Region   string `json:"region"`
-			}
-			if err := getJSON(ctx, c, "/storage", nil, &st); err != nil {
-				return err
-			}
-			secret := "<secret shown when the key was created>"
-			switch {
-			case secretFile != "" || secretStdin:
-				path := secretFile
-				if secretStdin {
-					path = "-"
-				}
-				raw, err := a.readFileArg(path)
-				if err != nil {
+			var (
+				c     *api.Client
+				token string
+				err   error
+			)
+			if tokenStdin {
+				if token, err = a.readToken(); err != nil {
 					return err
 				}
-				secret = strings.TrimSpace(strings.SplitN(string(raw), "\n", 2)[0])
-				if secret == "" {
-					return fail(exitcode.Usage, "usage_error", "the secret is empty")
+				if c, err = a.newClient(token); err != nil {
+					return err
 				}
-			default:
-				a.note("No secret given: put the secret of %s where the placeholder is, or give --secret-file.", k.AccessKeyID)
+			} else {
+				if c, err = a.api(); err != nil {
+					return err
+				}
+				if token, _, err = a.tokenSource(); err != nil {
+					return err
+				}
 			}
-			text, err := s3Config{AccessKeyID: k.AccessKeyID, Secret: secret, Endpoint: st.Endpoint, Region: st.Region, Name: profile,
-				Label: " (" + output.Clean(k.Name) + ")"}.render(format)
+			ctx := cmd.Context()
+			var t tokenDetail
+			if err := getJSON(ctx, c, "/token", nil, &t); err != nil {
+				return err
+			}
+			if t.S3 == nil || t.S3.Access == "none" || t.S3.AccessKeyID == "" {
+				why := "has no storage permission"
+				if t.S3 == nil && slices.ContainsFunc(t.Scopes, func(s string) bool { return strings.HasPrefix(s, "storage:") }) {
+					why = "was made before tokens had S3 keys (2026-11-30)"
+				}
+				return fail(exitcode.Forbidden, "no_s3_key", "token %q %s, so it has no S3 key: make one with 'xverctl token create --name <name> --storage write [--bucket <bucket>]...'", output.Clean(t.Name), why)
+			}
+			if len(args) == 1 {
+				if args[0] != t.S3.AccessKeyID {
+					return fail(exitcode.Usage, "usage_error", "%s is not the S3 key of token %q (%s). 'storage key config' takes no access key ID any more: it writes the S3 key of the token in use, or of a token given with --token-stdin. The secret of a legacy key (made before 2026-11-30) cannot be shown again; make a token instead: xverctl token create --name <name> --storage write",
+						output.Clean(args[0]), output.Clean(t.Name), t.S3.AccessKeyID)
+				}
+				a.note("The access key ID argument is no longer needed: 'storage key config' writes the S3 key of the token.")
+			}
+			if !t.S3.Active {
+				a.note("The S3 key %s does not work right now: Object Storage may not be enabled yet (xverctl storage show).", t.S3.AccessKeyID)
+			}
+			endpoint, region := t.S3.Endpoint, t.S3.Region
+			if endpoint == "" || region == "" {
+				var st struct {
+					Endpoint string `json:"endpoint"`
+					Region   string `json:"region"`
+				}
+				if err := getJSON(ctx, c, "/storage", nil, &st); err != nil {
+					return err
+				}
+				endpoint, region = st.Endpoint, st.Region
+			}
+			text, err := s3Config{AccessKeyID: t.S3.AccessKeyID, Secret: s3Secret(token), Endpoint: endpoint, Region: region, Name: profile,
+				Label: " (token " + output.Clean(t.Name) + ")"}.render(format)
 			if err != nil {
 				return err
 			}
@@ -687,8 +659,11 @@ addressing and the key. The API never shows a secret again after the key was cre
 	f := cmd.Flags()
 	f.StringVar(&format, "format", "", "aws, rclone or env (required)")
 	f.StringVar(&profile, "profile-name", "xver", "name of the aws profile or rclone remote")
-	f.StringVar(&secretFile, "secret-file", "", "file whose first line is the secret ('-' reads standard input)")
-	f.BoolVar(&secretStdin, "secret-stdin", false, "read the secret from standard input")
+	f.BoolVar(&tokenStdin, "token-stdin", false, "read the token from standard input instead of using the profile's")
+	f.StringVar(&legacySecret, "secret-file", "", "")
+	f.BoolVar(&legacyStdin, "secret-stdin", false, "")
+	_ = f.MarkHidden("secret-file")
+	_ = f.MarkHidden("secret-stdin")
 	_ = cmd.MarkFlagRequired("format")
 	_ = cmd.RegisterFlagCompletionFunc("format", cobra.FixedCompletions(configFormats, cobra.ShellCompDirectiveNoFileComp))
 	return cmd

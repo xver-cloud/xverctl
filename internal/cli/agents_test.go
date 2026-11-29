@@ -15,6 +15,9 @@ import (
 	"github.com/xver-cloud/xverctl/internal/exitcode"
 )
 
+// bareTokenFlag is a --token flag that would take the token itself; --token-stdin does not.
+var bareTokenFlag = regexp.MustCompile(`--token($|[^-A-Za-z])`)
+
 func checkGolden(t *testing.T, name, got string) {
 	t.Helper()
 	golden := filepath.Join("testdata", name)
@@ -144,8 +147,8 @@ func TestAgentGuideJSON(t *testing.T) {
 			t.Errorf("mcp has no flag %s", fl.Flag)
 		}
 	}
-	// The guide never tells an agent to put a token on the command line.
-	if strings.Contains(r.stdout, "--token") {
+	// The guide never tells an agent to put a token on the command line (--token-stdin reads it).
+	if bareTokenFlag.MatchString(r.stdout) {
 		t.Error("guide mentions --token")
 	}
 	checkProducts(t, g.Products)
@@ -274,7 +277,7 @@ func TestAgentsFullIsCurrent(t *testing.T) {
 			t.Errorf("exit code %d is not in the reference", e.Code)
 		}
 	}
-	if strings.Contains(got, "--token") {
+	if bareTokenFlag.MatchString(got) {
 		t.Error("the guide mentions --token")
 	}
 }

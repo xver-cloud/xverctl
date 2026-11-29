@@ -3,8 +3,6 @@ package cli
 import (
 	"encoding/json"
 	"net/http"
-	"os"
-	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -124,44 +122,6 @@ func TestServerKeepsAndTakesAReservedIP(t *testing.T) {
 }
 
 const storageJSON = `{"enabled":true,"beta":true,"eligible":true,"reason":null,"endpoint":"https://bkk1.xverstorage.com","region":"bkk1","public_url_template":"https://{bucket}.bkk1.xverstorage.com","pricing":{"gb_monthly":"0.50","free_gb":10},"limits":{"max_buckets":100,"max_keys":50,"max_upload_bytes":5368709120,"min_cap_bytes":1073741824},"tenant":null}`
-
-// key create --format prints a configuration with the secret once; key config fills the secret from a file
-// and never asks the API for it.
-func TestStorageKeyConfig(t *testing.T) {
-	f := newFakeAPI(t)
-	f.json("GET /v2/storage", 200, storageJSON)
-	f.json("POST /v2/storage/keys", 201, `{"access_key_id":"XVKTEST1","secret_access_key":"s3cr3t-value","name":"backup","permission":"read_write","all_buckets":false,"buckets":["qa"],"endpoint":"https://bkk1.xverstorage.com","region":"bkk1","created_at":"2026-11-29T00:00:00Z"}`)
-	f.json("GET /v2/storage/keys/XVKTEST1", 200, `{"access_key_id":"XVKTEST1","name":"backup","permission":"read_write","all_buckets":false,"buckets":["qa"],"created_at":"2026-11-29T00:00:00Z"}`)
-
-	r := f.run(t, runOpts{}, "storage", "key", "create", "--name", "backup", "--bucket", "qa", "--format", "rclone", "--profile-name", "xv")
-	if r.code != 0 || !strings.Contains(r.stdout, "[xv]\ntype = s3\nprovider = Other\naccess_key_id = XVKTEST1\nsecret_access_key = s3cr3t-value\nendpoint = https://bkk1.xverstorage.com\nregion = bkk1\nforce_path_style = true\nno_check_bucket = true") {
-		t.Fatalf("exit %d\n%s\n%s", r.code, r.stdout, r.stderr)
-	}
-	if body := string(f.sent("POST")[0].Body); !strings.Contains(body, `"buckets":["qa"]`) || !strings.Contains(body, `"permission":"read_write"`) {
-		t.Fatalf("sent %s", body)
-	}
-	if k := f.sent("POST")[0].Header.Get("Idempotency-Key"); len(k) < 16 {
-		t.Fatalf("key create without an Idempotency-Key: %q", k)
-	}
-	if r := f.run(t, runOpts{}, "storage", "key", "create", "--name", "x"); r.code != exitcode.Usage {
-		t.Fatalf("no bucket: exit %d", r.code)
-	}
-
-	secret := filepath.Join(t.TempDir(), "secret")
-	os.WriteFile(secret, []byte("s3cr3t-value\n"), 0o600)
-	r = f.run(t, runOpts{}, "storage", "key", "config", "XVKTEST1", "--format", "aws", "--secret-file", secret)
-	want := "[profile xver]\nregion = bkk1\nendpoint_url = https://bkk1.xverstorage.com\naws_access_key_id = XVKTEST1\naws_secret_access_key = s3cr3t-value\ns3 =\n  addressing_style = path\n"
-	if r.code != 0 || !strings.Contains(r.stdout, want) {
-		t.Fatalf("aws: exit %d\n%s\n%s", r.code, r.stdout, r.stderr)
-	}
-	r = f.run(t, runOpts{}, "storage", "key", "config", "XVKTEST1", "--format", "env")
-	if r.code != 0 || !strings.Contains(r.stdout, "export AWS_SECRET_ACCESS_KEY=<secret shown when the key was created>") || !strings.Contains(r.stderr, "No secret given") {
-		t.Fatalf("env without a secret: exit %d\n%s\n%s", r.code, r.stdout, r.stderr)
-	}
-	if r := f.run(t, runOpts{}, "storage", "key", "config", "XVKTEST1", "--format", "s3cmd"); r.code != exitcode.Usage {
-		t.Fatalf("unknown format: exit %d", r.code)
-	}
-}
 
 // Buckets: create --public makes it public, cors set sends the rule, delete --force asks for the name.
 func TestStorageBuckets(t *testing.T) {

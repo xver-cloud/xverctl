@@ -540,36 +540,69 @@
         ],
         "type": "object"
       },
-      "CreateStorageKeyRequest": {
+      "CreateTokenRequest": {
         "additionalProperties": false,
         "properties": {
-          "all_buckets": {
-            "description": "Or name the buckets.",
-            "type": "boolean"
-          },
-          "buckets": {
-            "items": {
-              "type": "string"
-            },
-            "maxItems": 100,
-            "type": "array"
+          "expires_in_days": {
+            "description": "Never later than the calling token (clamped).",
+            "enum": [
+              7,
+              30,
+              90,
+              365
+            ],
+            "type": "integer"
           },
           "name": {
             "maxLength": 64,
             "minLength": 1,
             "type": "string"
           },
-          "permission": {
-            "enum": [
-              "read_only",
-              "read_write"
-            ],
-            "type": "string"
+          "scopes": {
+            "description": "Within the scopes of the calling token.",
+            "items": {
+              "enum": [
+                "servers:read",
+                "servers:manage",
+                "servers:delete",
+                "servers:password",
+                "volumes:read",
+                "volumes:manage",
+                "volumes:delete",
+                "backups:read",
+                "backups:manage",
+                "backups:delete",
+                "ssh_keys:read",
+                "ssh_keys:manage",
+                "projects:read",
+                "billing:read",
+                "reserved_ips:read",
+                "reserved_ips:manage",
+                "reserved_ips:delete",
+                "storage:read",
+                "storage:manage",
+                "storage:delete"
+              ],
+              "type": "string"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "storage_buckets": {
+            "description": "null: every bucket the calling token may use. Only with a storage scope.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100,
+            "type": [
+              "array",
+              "null"
+            ]
           }
         },
         "required": [
           "name",
-          "permission"
+          "scopes"
         ],
         "type": "object"
       },
@@ -732,58 +765,54 @@
         ],
         "type": "object"
       },
-      "NewStorageKey": {
-        "additionalProperties": true,
-        "properties": {
-          "access_key_id": {
-            "type": "string"
+      "NewToken": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Token"
           },
-          "all_buckets": {
-            "type": "boolean"
-          },
-          "buckets": {
-            "items": {
-              "type": "string"
+          {
+            "properties": {
+              "s3": {
+                "description": "With a storage scope: the S3 key with its secret, shown this once.",
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/NewTokenS3Key"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "token": {
+                "description": "Shown this once.",
+                "type": "string"
+              }
             },
-            "type": "array"
-          },
-          "created_at": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "endpoint": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "permission": {
-            "enum": [
-              "read_only",
-              "read_write"
+            "required": [
+              "token"
             ],
-            "type": "string"
-          },
-          "region": {
-            "type": "string"
-          },
-          "secret_access_key": {
-            "description": "Shown this once; it is not kept anywhere it can be read again.",
-            "type": "string"
+            "type": "object"
           }
-        },
-        "required": [
-          "access_key_id",
-          "secret_access_key",
-          "name",
-          "permission",
-          "all_buckets",
-          "buckets",
-          "endpoint",
-          "region",
-          "created_at"
-        ],
-        "type": "object"
+        ]
+      },
+      "NewTokenS3Key": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/TokenS3Key"
+          },
+          {
+            "properties": {
+              "secret_access_key": {
+                "description": "Shown this once: the first 40 lower-case hex characters of HMAC-SHA256(key = token, message = \"xver-s3-secret-v1\").",
+                "type": "string"
+              }
+            },
+            "required": [
+              "secret_access_key"
+            ],
+            "type": "object"
+          }
+        ]
       },
       "Operation": {
         "additionalProperties": true,
@@ -2398,6 +2427,17 @@
             "minItems": 1,
             "type": "array"
           },
+          "s3": {
+            "description": "The S3 key of the token, or null for a token made before 2026-11-30. Never the secret.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TokenS3Key"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "scopes": {
             "items": {
               "enum": [
@@ -2425,6 +2465,18 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "storage_all_buckets": {
+            "description": "true: every bucket of the account, also those made later. false: only storage_buckets.",
+            "type": "boolean"
+          },
+          "storage_buckets": {
+            "description": "The buckets the token may use when storage_all_buckets is false (a deleted bucket drops out).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100,
+            "type": "array"
           }
         },
         "required": [
@@ -2436,6 +2488,71 @@
           "project_ids",
           "expires_at",
           "created_at"
+        ],
+        "type": "object"
+      },
+      "TokenList": {
+        "additionalProperties": true,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/Token"
+            },
+            "type": "array"
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "data",
+          "next_cursor"
+        ],
+        "type": "object"
+      },
+      "TokenS3Key": {
+        "additionalProperties": true,
+        "properties": {
+          "access": {
+            "enum": [
+              "none",
+              "read_only",
+              "read_write"
+            ],
+            "type": "string"
+          },
+          "access_key_id": {
+            "description": "XVT + 17 base32 characters of SHA-256(\"xver-s3-access-key-id-v1:\" + token id).",
+            "type": "string"
+          },
+          "active": {
+            "description": "The S3 key works right now (false: no storage permission, Object Storage not enabled yet, revoked or expired).",
+            "type": "boolean"
+          },
+          "endpoint": {
+            "type": "string"
+          },
+          "last_used_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "region": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "access_key_id",
+          "access",
+          "active",
+          "endpoint",
+          "region",
+          "last_used_at"
         ],
         "type": "object"
       },
@@ -4605,6 +4722,7 @@
     },
     "/storage/keys": {
       "get": {
+        "deprecated": true,
         "operationId": "listStorageKeys",
         "parameters": [
           {
@@ -4646,54 +4764,25 @@
             "$ref": "#/components/responses/Problem"
           }
         },
-        "summary": "List the access keys (never their secrets)",
+        "summary": "List the access keys (never their secrets) (legacy, made before 2026-11-30)",
         "tags": [
           "storage"
         ],
         "x-required-scope": "storage:read"
       },
       "post": {
-        "description": "The secret is in this answer only. A key cannot create, delete or make public a bucket.",
+        "deprecated": true,
+        "description": "Answers 410 storage_keys_moved: make a token with a storage scope (POST /tokens, xverctl token create --storage write).",
         "operationId": "createStorageKey",
-        "parameters": [
-          {
-            "description": "Optional. A retry with the same key within 10 minutes answers what the first request made (a key with its secret); the same key with another request is idempotency_mismatch.",
-            "in": "header",
-            "name": "Idempotency-Key",
-            "schema": {
-              "description": "Optional. A retry with the same key within 10 minutes answers what the first request made (a key with its secret); the same key with another request is idempotency_mismatch.",
-              "maxLength": 100,
-              "pattern": "^[A-Za-z0-9_-]+$",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateStorageKeyRequest"
-              }
-            }
-          },
-          "required": true
-        },
         "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/NewStorageKey"
-                }
-              }
-            },
-            "description": "Created"
+          "410": {
+            "$ref": "#/components/responses/Problem"
           },
           "default": {
             "$ref": "#/components/responses/Problem"
           }
         },
-        "summary": "Create an access key",
+        "summary": "Gone: S3 keys come with API tokens",
         "tags": [
           "storage"
         ],
@@ -4702,6 +4791,7 @@
     },
     "/storage/keys/{access_key_id}": {
       "delete": {
+        "deprecated": true,
         "description": "Whatever uses it stops working at once.",
         "operationId": "deleteStorageKey",
         "parameters": [
@@ -4723,7 +4813,7 @@
             "$ref": "#/components/responses/Problem"
           }
         },
-        "summary": "Delete an access key",
+        "summary": "Delete an access key (legacy, made before 2026-11-30)",
         "tags": [
           "storage"
         ],
@@ -4731,6 +4821,7 @@
         "x-required-scope": "storage:delete"
       },
       "get": {
+        "deprecated": true,
         "operationId": "getStorageKey",
         "parameters": [
           {
@@ -4758,7 +4849,7 @@
             "$ref": "#/components/responses/Problem"
           }
         },
-        "summary": "Get an access key (never its secret)",
+        "summary": "Get an access key (never its secret) (legacy, made before 2026-11-30)",
         "tags": [
           "storage"
         ],
@@ -4845,6 +4936,118 @@
         "tags": [
           "token"
         ]
+      }
+    },
+    "/tokens": {
+      "get": {
+        "operationId": "listTokens",
+        "parameters": [
+          {
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 25,
+              "format": "int64",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "next_cursor of the page before. Do not build or parse it.",
+            "explode": false,
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "description": "next_cursor of the page before. Do not build or parse it.",
+              "maxLength": 512,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "List the tokens this token made that still work",
+        "tags": [
+          "token"
+        ]
+      },
+      "post": {
+        "description": "Scopes, buckets, projects and expiry within those of the calling token. Revoking a token revokes the tokens it made. With a storage scope the answer has the S3 key and its secret, shown once.",
+        "operationId": "createToken",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTokenRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewToken"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Make a narrower token from this token",
+        "tags": [
+          "token"
+        ]
+      }
+    },
+    "/tokens/{token_id}": {
+      "delete": {
+        "description": "The token, its S3 key and the tokens it made stop working at once.",
+        "operationId": "revokeToken",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Revoke a token this token made",
+        "tags": [
+          "token"
+        ],
+        "x-destructive": true
       }
     },
     "/volumes": {

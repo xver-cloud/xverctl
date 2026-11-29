@@ -586,7 +586,7 @@ func TestContractCoversTheCommands(t *testing.T) {
 		"GET /v2/storage", "POST /v2/storage/enable", "PUT /v2/storage/cap", "GET /v2/storage/usage", "GET /v2/storage/buckets",
 		"POST /v2/storage/buckets", "GET /v2/storage/buckets/x", "PATCH /v2/storage/buckets/x", "DELETE /v2/storage/buckets/x",
 		"GET /v2/storage/buckets/x/cors", "PUT /v2/storage/buckets/x/cors", "GET /v2/storage/keys", "POST /v2/storage/keys",
-		"GET /v2/storage/keys/x", "DELETE /v2/storage/keys/x",
+		"GET /v2/storage/keys/x", "DELETE /v2/storage/keys/x", "GET /v2/tokens", "POST /v2/tokens", "DELETE /v2/tokens/x",
 	} {
 		m, p, _ := strings.Cut(call, " ")
 		if !inContract(t, m, p) {

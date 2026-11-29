@@ -51,27 +51,29 @@ var agentProducts = []agentProduct{
 	},
 	{
 		Name:     "Object Storage (beta)",
-		Commands: "xverctl storage show|enable|usage|cap; storage bucket list|get|create|public|private|delete|cors get|set|clear; storage key list|get|create|delete|config",
+		Commands: "xverctl storage show|enable|usage|cap; storage bucket list|get|create|public|private|delete|cors get|set|clear; storage key config|list|get|delete; token create --storage read|write [--bucket <bucket>]",
 		When:     "The person wants to keep files (backups, logs, media, a static site's assets) in S3 buckets and use them with aws-cli, rclone or an S3 SDK. It belongs to the account, not to a project: no --project.",
 		Beta:     "An account outside the beta gets storage_not_available (exit code 3). 'xverctl storage show -o json' says whether it is enabled, whether it can be enabled now (eligible) and why not (reason).",
 		Price:    "The first 10 GB of the account are free, then 0.5 THB per GB-month, billed by the hour. No fees for data out or for requests. Speed: 200 Mbit/s with identity verification level 1, 500 Mbit/s with level 2. 'xverctl storage cap <size>' limits what the account may store.",
 		Scopes: []string{
 			"storage:read to look",
-			"storage:manage to enable it, set the cap, make buckets and keys, make a bucket public or private and set CORS",
-			"storage:delete to delete a bucket or a key",
+			"storage:manage to enable it, set the cap, make buckets, make a bucket public or private and set CORS",
+			"storage:delete to delete a bucket or a legacy access key",
+			"S3 credentials come with tokens: a token with storage:read has a read-only S3 key, one with storage:manage or storage:delete a read-write S3 key",
 		},
 		Workflows: []agentWorkflow{
 			{"Start", []string{
 				"xverctl storage show -o json. If enabled is false, tell the person the price, then after a yes: xverctl storage enable -o json (it needs a verified identity and credit; kyc_required is exit code 5).",
 			}},
-			{"A bucket and a key for a backup job", []string{
+			{"A bucket and S3 credentials for a backup job", []string{
 				"xverctl storage bucket create <bucket> -o json: private, the name shared by every account (bucket_name_taken, exit code 8: pick another).",
-				"(umask 077; xverctl storage key create --name <job> --bucket <bucket> --format rclone > xver-rclone.conf): the secret goes straight to a file only the person can read. Use --format aws for an aws-cli profile, env for environment variables, --permission read_only for a key that only reads.",
+				"(umask 077; xverctl token create --name <job> --storage write --bucket <bucket> -o json > <job>-token.json): a token limited to that bucket; it is also its S3 key. The token and secret_access_key go straight to a file only the person can read. --storage read for a job that only reads.",
+				"(umask 077; jq -r .token <job>-token.json | xverctl storage key config --token-stdin --format rclone > xver-rclone.conf). Use --format aws for an aws-cli profile, env for environment variables.",
 				"rclone --config xver-rclone.conf copy ./backups xver:<bucket>/ (or AWS_CONFIG_FILE=xver-aws.conf aws --profile xver s3 cp ./file s3://<bucket>/).",
 			}},
-			{"Configure another machine with an existing key", []string{
-				"xverctl storage key config <access-key-id> --format rclone|aws|env --secret-file <file> > <config file>. Without --secret-file or --secret-stdin a placeholder stands where the secret goes.",
-				"The API never shows a secret again: if it is lost, make a new key and, after a clear yes, delete the old one.",
+			{"Configure a machine again", []string{
+				"(umask 077; xverctl storage key config --format rclone|aws|env > <config file>) writes the S3 key of the token in use; with --token-stdin, of a token read from standard input. The secret is derived from the token on this computer, so it can always be written again.",
+				"'xverctl token show' says whether the token has an S3 key (s3.access_key_id, s3.active). s3 null or access none: make a token with 'xverctl token create --storage write'.",
 			}},
 			{"Serve files to the public or to a web page", []string{
 				"xverctl storage bucket public <bucket> -o json: anyone may read its objects (not list them) at https://<bucket>.bkk1.xverstorage.com/<object>. 'xverctl storage bucket private <bucket>' closes it again.",
@@ -79,15 +81,17 @@ var agentProducts = []agentProduct{
 			}},
 			{"Delete", []string{
 				"xverctl storage bucket get <bucket> -o json shows what is in it (size_bytes, object_count). A bucket must be empty; --force deletes every object in it too, for good. Tell the person, and only after a clear yes run xverctl storage bucket delete <bucket> [--force] --yes -o json (it has no --dry-run).",
-				"xverctl storage key delete <access-key-id> --yes -o json, after a clear yes: whatever uses the key stops working at once.",
+				"S3 credentials of a token stop with the token: xverctl token revoke <token-id> --yes, after a clear yes (it revokes the tokens it made too).",
+				"Legacy access keys made before 2026-11-30 (xverctl storage key list): xverctl storage key delete <access-key-id> --yes -o json, after a clear yes: whatever uses the key stops working at once.",
 			}},
 		},
 		Notes: []string{
-			"S3 endpoint https://bkk1.xverstorage.com, region bkk1, path-style addressing; 'storage key config' and 'storage key create --format' write all of it.",
-			"Make buckets with xverctl, not with an S3 client: an access key cannot create, delete or make public a bucket. An rclone remote therefore needs no_check_bucket = true, or rclone copy stops on CreateBucket; the rclone format sets it.",
-			"An Object Storage secret_access_key is in the answer of 'storage key create' only. Never show it in the conversation or a log.",
-			"bucket create and key create send an Idempotency-Key (--idempotency-key to choose it): a retry with the same key never makes a second bucket or key.",
-			"storage_not_enabled (exit code 8): run 'xverctl storage enable' first. storage_limit (exit code 7): as many buckets or keys as the account may have. storage_write_blocked (exit code 7): the credit does not cover the usage, writes stop and reading and deleting still work; storage_suspended (exit code 7): unpaid. The person tops up in the console.",
+			"S3 endpoint https://bkk1.xverstorage.com, region bkk1, path-style addressing; 'storage key config' writes all of it.",
+			"Make buckets with xverctl, not with an S3 client: an S3 key cannot create, delete or make public a bucket. An rclone remote therefore needs no_check_bucket = true, or rclone copy stops on CreateBucket; the rclone format sets it.",
+			"The token and the S3 secret_access_key are in the answer of 'token create' only; 'storage key config' derives the secret from the token again. Never show either in the conversation or a log.",
+			"'storage key create' is gone: it fails with storage_keys_moved (exit code 2) and points to 'xverctl token create --storage write'.",
+			"bucket create sends an Idempotency-Key (--idempotency-key to choose it): a retry with the same key never makes a second bucket.",
+			"storage_not_enabled (exit code 8): run 'xverctl storage enable' first. storage_limit (exit code 7): as many buckets as the account may have. storage_write_blocked (exit code 7): the credit does not cover the usage, writes stop and reading and deleting still work; storage_suspended (exit code 7): unpaid. The person tops up in the console.",
 			"'xverctl storage usage --range 24h|7d|30d|90d' shows what was stored over time; 'storage show' has tenant.month_to_date in THB.",
 		},
 	},
