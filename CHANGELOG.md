@@ -2,7 +2,7 @@
 
 Every 1.x works with API v2. Dates are UTC.
 
-## 1.1.0 (unreleased)
+## 1.1.0 (2026-11-29)
 
 ### Added
 
@@ -22,7 +22,7 @@ Every 1.x works with API v2. Dates are UTC.
 - Exit codes for the new problem codes: the Reserved IP and storage limits exit 7, the beta gates 3,
   conflicts 8.
 
-## 1.0.0
+## 1.0.0 (2026-11-28)
 
 First release: servers, volumes, backups, SSH keys, projects, plans, images, prices, credit,
 operations, audit events, the MCP server and the agent guide.
