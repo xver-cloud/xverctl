@@ -6,7 +6,8 @@
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
 The command-line tool of [XVer Cloud](https://xver.cloud): manage Cloud Servers, Block Storage
-volumes, backups and SSH keys with an API token, from a terminal or a script.
+volumes, backups, SSH keys, Reserved IPs and Object Storage with an API token, from a terminal or a
+script.
 
 ```sh
 xverctl auth login
@@ -162,11 +163,15 @@ xverctl
 ├─ auth       login [--with-token] | logout | status
 ├─ profile    list | use | delete
 ├─ project    list | get | use
-├─ server     list | get | create | start | shutdown (stop) | reboot | rename | resize | resize-options
-│             | delete | protect on | password
+├─ server     list | get | create [--reserved-ip IP] | start | shutdown (stop) | reboot | rename | resize
+│             | resize-options | delete [--keep-ip] | protect on | password
 ├─ volume     list | get | create | rename | resize | attach | detach | delete
 ├─ backup     list --server X | get | create --server X | restore | delete | policy get|set --server X
 ├─ ssh-key    list | get | add --name N --file ~/.ssh/id_ed25519.pub | delete
+├─ reserved-ip list | get | features | create | delete | attach | move | detach   (beta)
+├─ storage    show | enable | usage | cap                                         (beta)
+│             bucket list | get | create [--public] | public | private | delete [--force] | cors get|set|clear
+│             key list | get | create [--format aws|rclone|env] | delete | config --format aws|rclone|env
 ├─ operation  list | get | wait
 ├─ audit      list
 ├─ token      show
@@ -179,7 +184,25 @@ xverctl
 ```
 
 Servers, volumes, SSH keys and projects can be named by ID or by name. A name that more than one
-thing has is refused (exit code 2) with the list of their IDs.
+thing has is refused (exit code 2) with the list of their IDs. A Reserved IP is named by its
+address, a bucket by its name and an access key by its access key ID.
+
+### Reserved IPs and Object Storage (beta)
+
+```sh
+xverctl server delete web-01 --keep-ip --yes          # keep its IPv4 as a Reserved IP
+xverctl reserved-ip attach 203.0.113.7 --server web-02 --wait
+xverctl reserved-ip move 203.0.113.7 --server web-03 --wait
+
+xverctl storage enable
+xverctl storage bucket create my-backups
+(umask 077; xverctl storage key create --name backup --bucket my-backups --format aws > xver-aws.conf)
+AWS_CONFIG_FILE=xver-aws.conf aws --profile xver s3 cp ./backup.tar.gz s3://my-backups/
+```
+
+The secret of an access key is shown once, when it is made. `storage key config <id> --format
+aws|rclone|env --secret-file F` writes a configuration again later from a secret you kept.
+Accounts outside the beta get `reserved_ip_not_enabled` or `storage_not_available` (exit code 3).
 
 ### Things that cost money or delete data
 
@@ -230,11 +253,11 @@ XVER_TOKEN="$XVER_READ_TOKEN" xverctl server list -o json
 {"mcpServers": {"xver": {"command": "xverctl", "args": ["mcp"]}}}
 ```
 
-- It starts **read-only**: 15 tools to read the token, projects, plans, images, prices, credit,
-  servers, volumes, backups, SSH keys and operations.
+- It starts **read-only**: 20 tools to read the token, projects, plans, images, prices, credit,
+  servers, volumes, backups, SSH keys, operations, Reserved IPs and Object Storage.
 - `--allow-write` adds `server_create`, `server_power`, `server_rename`, `server_resize`,
-  `volume_create`, `volume_attach`, `volume_detach` and `backup_create`, for the kinds the token
-  may manage. Create, resize and backup tools only dry-run unless called with `dry_run=false`;
+  `volume_create`, `volume_attach`, `volume_detach`, `backup_create`, `reserved_ip_attach`,
+  `reserved_ip_move`, `reserved_ip_detach` and `bucket_create`, for the kinds the token may manage. Create, resize and backup tools only dry-run unless called with `dry_run=false`;
   shutdown, reboot and resize need `confirm=true`.
 - `--allow-delete` adds `server_delete`, `volume_delete`, `backup_delete` and `backup_restore`, only
   for the kinds the token has the delete level of. Each takes one item, its current name in

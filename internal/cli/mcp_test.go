@@ -72,12 +72,14 @@ func callTool(t *testing.T, cs *mcp.ClientSession, name string, args map[string]
 }
 
 var readTools = []string{"backup_list", "backup_policy_get", "balance_get", "image_list", "operation_list", "operation_get", "plan_list", "pricing_get",
-	"project_list", "server_get", "server_list", "ssh_key_list", "token_info", "volume_get", "volume_list"}
+	"project_list", "server_get", "server_list", "ssh_key_list", "token_info", "volume_get", "volume_list",
+	"reserved_ip_list", "reserved_ip_get", "storage_get", "bucket_list", "storage_key_list"}
 
 func TestMCPToolsFollowFlagsAndScopes(t *testing.T) {
 	writes := []string{"backup_create", "server_create", "server_power", "server_rename", "server_resize", "volume_attach", "volume_create", "volume_detach"}
 	deletes := []string{"backup_delete", "backup_restore", "server_delete", "volume_delete"}
 	all := []string{"servers:delete", "volumes:delete", "backups:delete", "projects:read", "billing:read", "ssh_keys:read"}
+	productWrites := []string{"reserved_ip_attach", "reserved_ip_move", "reserved_ip_detach", "bucket_create"}
 	cases := []struct {
 		name   string
 		scopes []string
@@ -91,6 +93,8 @@ func TestMCPToolsFollowFlagsAndScopes(t *testing.T) {
 		{"--allow-delete with a manage token adds nothing", []string{"servers:manage", "volumes:manage", "backups:manage"}, mcpOptions{allowDelete: true}, readTools},
 		{"--allow-write with a read token adds nothing", []string{"servers:read", "volumes:read", "backups:read"}, mcpOptions{allowWrite: true}, readTools},
 		{"restore needs servers:delete", []string{"backups:delete", "servers:manage"}, mcpOptions{allowDelete: true}, append(append([]string{}, readTools...), "backup_delete")},
+		{"Reserved IP and bucket writes need their manage scopes", []string{"servers:manage", "reserved_ips:manage", "storage:manage"}, mcpOptions{allowWrite: true},
+			append(append(append([]string{}, readTools...), "server_create", "server_power", "server_rename", "server_resize"), productWrites...)},
 		{"toolsets", all, mcpOptions{allowWrite: true, toolsets: []string{"servers", "operations"}}, []string{"operation_get", "operation_list", "server_create", "server_get", "server_list", "server_power", "server_rename", "server_resize"}},
 	}
 	for _, c := range cases {

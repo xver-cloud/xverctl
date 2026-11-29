@@ -169,7 +169,7 @@ Servers, volumes, SSH keys and projects can be named by ID or by name; a name th
 - `xverctl mcp`: Run an MCP server on standard input and output for AI agents
   - `--allow-delete`: add the tools that delete or overwrite data (one item at a time)
   - `--allow-write`: add the tools that create and change things
-  - `--toolsets stringSlice`: only these toolsets: token,projects,catalog,billing,servers,volumes,backups,ssh_keys,operations
+  - `--toolsets stringSlice`: only these toolsets: token,projects,catalog,billing,servers,volumes,backups,ssh_keys,operations,reserved_ips,storage
 - `xverctl operation get <operation-id>`: Show an operation
 - `xverctl operation list` (also `ls`): List the operations this token started
   - `--all`: fetch every page

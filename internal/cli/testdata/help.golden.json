@@ -556,7 +556,7 @@
           "name": "toolsets",
           "type": "stringSlice",
           "default": "[]",
-          "usage": "only these toolsets: token,projects,catalog,billing,servers,volumes,backups,ssh_keys,operations"
+          "usage": "only these toolsets: token,projects,catalog,billing,servers,volumes,backups,ssh_keys,operations,reserved_ips,storage"
         }
       ]
     },

@@ -27,7 +27,7 @@ const (
 )
 
 // Toolsets of the MCP server.
-var mcpToolsets = []string{"token", "projects", "catalog", "billing", "servers", "volumes", "backups", "ssh_keys", "operations"}
+var mcpToolsets = []string{"token", "projects", "catalog", "billing", "servers", "volumes", "backups", "ssh_keys", "operations", "reserved_ips", "storage"}
 
 type mcpOptions struct {
 	allowWrite  bool
@@ -240,6 +240,20 @@ type (
 		DryRun *bool  `json:"dry_run,omitempty" jsonschema:"true (the default) only returns the price; false backs up now"`
 		writeInput
 	}
+	reservedIPInput struct {
+		Address string `json:"address" jsonschema:"the Reserved IP, by its IPv4 address"`
+	}
+	reservedIPListInput struct {
+		Project string `json:"project,omitempty" jsonschema:"project ID; may be left out when the token has one project"`
+		Server  string `json:"server,omitempty" jsonschema:"only those attached to this server (ID or hostname)"`
+	}
+	reservedIPMoveInput struct {
+		Address string `json:"address" jsonschema:"the Reserved IP, by its IPv4 address"`
+		Server  string `json:"server" jsonschema:"server ID or hostname to put it on"`
+	}
+	bucketInput struct {
+		Name string `json:"name" jsonschema:"bucket name: 3-63 lower-case letters, digits and '-'"`
+	}
 	deleteInput struct {
 		ID         string `json:"id" jsonschema:"ID of the one item"`
 		ExpectName string `json:"expect_name" jsonschema:"the current name of the item, exactly; nothing is sent when it differs"`
@@ -304,6 +318,32 @@ func (s *mcpServer) register(server *mcp.Server) {
 	add(s, server, "operations", "operation_get", "Show one operation; ask again until its status is succeeded or failed.", readOnly, func(ctx context.Context, in idInput) (*mcp.CallToolResult, error) {
 		return s.call(ctx, http.MethodGet, "/operations/"+seg(in.ID), nil, nil)
 	})
+	add(s, server, "reserved_ips", "reserved_ip_list", "List the Reserved IPs (kept public IPv4 addresses) of a project, with what each is attached to.", readOnly,
+		func(ctx context.Context, in reservedIPListInput) (*mcp.CallToolResult, error) {
+			q := query("project_id", in.Project)
+			if in.Server != "" {
+				id, err := s.a.resolveServer(ctx, s.c, in.Server)
+				if err != nil {
+					return nil, err
+				}
+				if q == nil {
+					q = url.Values{}
+				}
+				q.Set("server_id", id)
+			}
+			return s.call(ctx, http.MethodGet, "/reserved-ips", q, nil)
+		})
+	add(s, server, "reserved_ips", "reserved_ip_get", "Show one Reserved IP; ask again while its status is attaching or detaching.", readOnly,
+		func(ctx context.Context, in reservedIPInput) (*mcp.CallToolResult, error) {
+			ip, err := address(in.Address)
+			if err != nil {
+				return nil, err
+			}
+			return s.call(ctx, http.MethodGet, "/reserved-ips/"+seg(ip), nil, nil)
+		})
+	add(s, server, "storage", "storage_get", "Show the Object Storage of the account: whether it is enabled, its S3 endpoint, region, limits and what it holds.", readOnly, get("/storage"))
+	add(s, server, "storage", "bucket_list", "List the Object Storage buckets of the account.", readOnly, get("/storage/buckets"))
+	add(s, server, "storage", "storage_key_list", "List the Object Storage access keys of the account (never their secrets).", readOnly, get("/storage/keys"))
 	if s.opts.allowWrite {
 		s.registerWrites(server)
 	}
@@ -398,6 +438,40 @@ func (s *mcpServer) registerWrites(server *mcp.Server) {
 					return s.write(ctx, http.MethodPost, "/volumes/"+seg(id)+"/attach", map[string]any{"server_id": sid}, false, in.IdempotencyKey)
 				})
 		}
+	}
+	if s.may("reserved_ips", 2) && s.may("servers", 2) {
+		for _, verb := range []string{"attach", "move"} {
+			desc := "Attach an unassigned Reserved IP to a running server of its project, live. Poll reserved_ip_get until it is attached."
+			if verb == "move" {
+				desc = "Move an attached Reserved IP to another running server of its project, live; traffic to the address moves with it. Poll reserved_ip_get until it is attached there."
+			}
+			add(s, server, "reserved_ips", "reserved_ip_"+verb, desc, writeAnn,
+				func(ctx context.Context, in reservedIPMoveInput) (*mcp.CallToolResult, error) {
+					ip, err := address(in.Address)
+					if err != nil {
+						return nil, err
+					}
+					id, err := s.a.resolveServer(ctx, s.c, in.Server)
+					if err != nil {
+						return nil, err
+					}
+					return s.call(ctx, http.MethodPost, "/reserved-ips/"+seg(ip)+"/"+verb, nil, map[string]any{"server_id": id})
+				})
+		}
+		add(s, server, "reserved_ips", "reserved_ip_detach", "Detach a Reserved IP from its server, live; it is billed again once unassigned.", writeAnn,
+			func(ctx context.Context, in reservedIPInput) (*mcp.CallToolResult, error) {
+				ip, err := address(in.Address)
+				if err != nil {
+					return nil, err
+				}
+				return s.call(ctx, http.MethodPost, "/reserved-ips/"+seg(ip)+"/detach", nil, nil)
+			})
+	}
+	if s.may("storage", 2) {
+		add(s, server, "storage", "bucket_create", "Create a private Object Storage bucket. Names are shared by every account.", writeAnn,
+			func(ctx context.Context, in bucketInput) (*mcp.CallToolResult, error) {
+				return s.call(ctx, http.MethodPost, "/storage/buckets", nil, map[string]any{"name": in.Name})
+			})
 	}
 	if s.may("backups", 2) {
 		add(s, server, "backups", "backup_create", "Back a server up now. By default only a dry run with the price; pass dry_run=false to back up.", writeAnn,
