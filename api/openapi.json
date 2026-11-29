@@ -2220,20 +2220,14 @@
       "StoragePricing": {
         "additionalProperties": true,
         "properties": {
-          "free_gb": {
-            "description": "GiB of every month that are free.",
-            "format": "double",
-            "type": "number"
-          },
           "gb_monthly": {
-            "description": "Per GiB-month, billed by the hour.",
+            "description": "Per GiB-month, billed by the hour on the bytes stored, from the first byte. There is no free allowance.",
             "pattern": "^-?[0-9]+(\\.[0-9]{1,6})?$",
             "type": "string"
           }
         },
         "required": [
-          "gb_monthly",
-          "free_gb"
+          "gb_monthly"
         ],
         "type": "object"
       },

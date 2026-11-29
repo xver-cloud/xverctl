@@ -37,6 +37,16 @@ Every 1.x works with API v2. Dates are UTC.
   and `s3` fields of a token, and `createStorageKey` as gone (410) and the legacy key operations
   as deprecated.
 
+## 1.1.2 (2026-11-29)
+
+### Changed
+
+- Object Storage has no free allowance: it costs 0.5 THB per GB-month from the first byte, billed by
+  the hour on what is stored. The help of `storage`, the MCP tool `storage_get`, `xverctl help
+  agents` (text, `--json` and `--full`), `SKILL.md` and the README no longer mention a free 10 GB.
+- The API contract (`api/openapi.json`) is pinned without `pricing.free_gb` in the Object Storage
+  answer of `GET /storage`.
+
 ## 1.1.1 (2026-11-29)
 
 ### Changed

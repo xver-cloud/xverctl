@@ -54,7 +54,7 @@ var agentProducts = []agentProduct{
 		Commands: "xverctl storage show|enable|usage|cap; storage bucket list|get|create|public|private|delete|cors get|set|clear; storage key config|list|get|delete; token create --storage read|write [--bucket <bucket>]",
 		When:     "The person wants to keep files (backups, logs, media, a static site's assets) in S3 buckets and use them with aws-cli, rclone or an S3 SDK. It belongs to the account, not to a project: no --project.",
 		Beta:     "An account outside the beta gets storage_not_available (exit code 3). 'xverctl storage show -o json' says whether it is enabled, whether it can be enabled now (eligible) and why not (reason).",
-		Price:    "The first 10 GB of the account are free, then 0.5 THB per GB-month, billed by the hour. No fees for data out or for requests. Speed: 200 Mbit/s with identity verification level 1, 500 Mbit/s with level 2. 'xverctl storage cap <size>' limits what the account may store.",
+		Price:    "0.5 THB per GB-month from the first byte (no free allowance), billed by the hour on what is stored. No fees for data out or for requests. Speed: 200 Mbit/s with identity verification level 1, 500 Mbit/s with level 2. 'xverctl storage cap <size>' limits what the account may store.",
 		Scopes: []string{
 			"storage:read to look",
 			"storage:manage to enable it, set the cap, make buckets, make a bucket public or private and set CORS",

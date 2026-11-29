@@ -121,7 +121,7 @@ func TestServerKeepsAndTakesAReservedIP(t *testing.T) {
 	}
 }
 
-const storageJSON = `{"enabled":true,"beta":true,"eligible":true,"reason":null,"endpoint":"https://bkk1.xverstorage.com","region":"bkk1","public_url_template":"https://{bucket}.bkk1.xverstorage.com","pricing":{"gb_monthly":"0.50","free_gb":10},"limits":{"max_buckets":100,"max_keys":50,"max_upload_bytes":5368709120,"min_cap_bytes":1073741824},"tenant":null}`
+const storageJSON = `{"enabled":true,"beta":true,"eligible":true,"reason":null,"endpoint":"https://bkk1.xverstorage.com","region":"bkk1","public_url_template":"https://{bucket}.bkk1.xverstorage.com","pricing":{"gb_monthly":"0.50"},"limits":{"max_buckets":100,"max_keys":50,"max_upload_bytes":5368709120,"min_cap_bytes":1073741824},"tenant":null}`
 
 // Buckets: create --public makes it public, cors set sends the rule, delete --force asks for the name.
 func TestStorageBuckets(t *testing.T) {

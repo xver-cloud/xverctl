@@ -129,8 +129,8 @@ xverctl reserved-ip detach <address> --wait -o json
 S3 buckets for files, used with aws-cli, rclone or any S3 SDK. It belongs to the account, not to a
 project (no `-p`).
 
-- Price: the first 10 GB of the account are free, then 0.5 THB per GB-month, billed by the hour; no
-  fees for data out or for requests. Speed 200 Mbit/s (identity verification level 1) or 500 Mbit/s
+- Price: 0.5 THB per GB-month from the first byte (no free allowance), billed by the hour on what is
+  stored; no fees for data out or for requests. Speed 200 Mbit/s (identity verification level 1) or 500 Mbit/s
   (level 2). `xverctl storage cap <size>` limits what the account may store.
 - Not in the beta: `storage_not_available` (exit 3). Not enabled yet: `storage_not_enabled` (exit
   8): tell the person the price, then `xverctl storage enable` (needs a verified identity and credit).

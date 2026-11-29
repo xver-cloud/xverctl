@@ -31,8 +31,9 @@ func (a *app) storageCmd() *cobra.Command {
 		Aliases: []string{"object-storage", "s3"},
 		Short:   "Object Storage (S3): buckets, S3 configuration and usage",
 		Long: `Object Storage keeps files in buckets behind an S3 endpoint (https://bkk1.xverstorage.com, region bkk1,
-path-style). It belongs to the account, not to a project. The first 10 GB are free, then 0.5 THB per
-GB-month, billed by the hour; there is no fee for data out or for requests. Speed: 200 Mbit/s with
+path-style). It belongs to the account, not to a project. It costs 0.5 THB per GB-month from the first
+byte (there is no free allowance), billed by the hour on what is stored; there is no fee for data out
+or for requests. Speed: 200 Mbit/s with
 identity verification level 1, 500 Mbit/s with level 2.
 
 Make buckets with xverctl; upload and download with any S3 client (aws-cli, rclone, SDKs). The S3

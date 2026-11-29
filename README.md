@@ -213,8 +213,8 @@ answer at once and are safe to repeat; while another one runs on the same addres
 `reserved_ip_busy` (exit code 8). A server that is off takes an address at once and sets it up when
 it starts (`guest pending`).
 
-Object Storage belongs to the account, not to a project. The first 10 GB are free, then 0.5 THB per
-GB-month; there is no fee for data out or for requests. The S3 endpoint is
+Object Storage belongs to the account, not to a project. It costs 0.5 THB per GB-month from the first
+byte (there is no free allowance), billed by the hour; there is no fee for data out or for requests. The S3 endpoint is
 `https://bkk1.xverstorage.com` (region `bkk1`, path-style). S3 credentials come with API tokens, like
 Cloudflare R2: a token with `storage:read` (`--storage read`) has a read-only S3 key, one with
 `storage:manage` (`--storage write`) a read-write one, for every bucket or only those given with
