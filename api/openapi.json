@@ -500,7 +500,7 @@
             "type": "string"
           },
           "reserved_ip": {
-            "description": "An unassigned Reserved IP of the project to be the server's primary IPv4 (needs reserved_ips:manage). Not with exclude_public_ipv4.",
+            "description": "An unassigned Reserved IP of the project to be the server's primary IPv4 (needs reserved_ips:manage); it is free while it is the primary. Not with exclude_public_ipv4.",
             "format": "ipv4",
             "type": "string"
           },
@@ -581,7 +581,7 @@
           },
           "reserved_ip": {
             "$ref": "#/components/schemas/ReservedIP",
-            "description": "With keep_ip: the server's primary IPv4, now a Reserved IP of the project. It stays attached until the server is gone, then it is unassigned and billed."
+            "description": "With keep_ip: the server's primary IPv4, now a Reserved IP of the project. It stays attached (free) until the server is gone, then it is unassigned and billed; it is free again as the primary IPv4 of a new server (reserved_ip)."
           }
         },
         "required": [
@@ -1458,7 +1458,7 @@
             ]
           },
           "billed": {
-            "description": "Only an unassigned Reserved IP is billed; an attached one is free.",
+            "description": "Billed while it is an extra address: unassigned, or attached next to the server's own primary IPv4 (attachment.role reserved). Free only while it is a server's primary IPv4 (attachment.role primary).",
             "type": "boolean"
           },
           "charged_this_month": {
@@ -1475,7 +1475,7 @@
           },
           "price": {
             "$ref": "#/components/schemas/Price",
-            "description": "While unassigned."
+            "description": "While billed (see billed); nothing while it is a server's primary IPv4."
           },
           "project_id": {
             "format": "uuid",
@@ -1602,7 +1602,7 @@
             "type": "string"
           },
           "role": {
-            "description": "primary: the server's own primary IPv4, which cannot be detached or moved while the server lives.",
+            "description": "primary: the server's own primary IPv4 (free), which cannot be detached or moved while the server lives. reserved: an extra IPv4 next to the server's primary (billed).",
             "enum": [
               "reserved",
               "primary"
@@ -1659,7 +1659,8 @@
             "type": "array"
           },
           "price": {
-            "$ref": "#/components/schemas/Price"
+            "$ref": "#/components/schemas/Price",
+            "description": "While a Reserved IP is an extra address (unassigned, or attached next to a server's own primary IPv4). Free while it is a server's primary IPv4."
           },
           "quota": {
             "$ref": "#/components/schemas/ReservedIPQuota"
@@ -3072,7 +3073,7 @@
         "x-required-scope": "reserved_ips:read"
       },
       "post": {
-        "description": "Billed by the hour while unassigned. Needs a verified identity and e-mail, and an hour of credit.",
+        "description": "Billed by the hour while it is an extra address (unassigned or attached next to a server's own primary IPv4); free while it is a server's primary IPv4 (create a server with reserved_ip). Needs a verified identity and e-mail, and an hour of credit.",
         "operationId": "reserveIP",
         "parameters": [
           {
@@ -3294,7 +3295,7 @@
     },
     "/reserved-ips/{address}/attach": {
       "post": {
-        "description": "Also needs servers:manage on the server, which must be in the same project. Poll the Reserved IP until it is attached. A server that is off takes it at once and sets it up inside when it starts (guest pending, reason server_off). The same attach again answers its state; while another attach or detach of the address runs it is reserved_ip_busy.",
+        "description": "It becomes an extra IPv4 of the server, next to its own primary, and stays billed (price) while attached. Also needs servers:manage on the server, which must be in the same project. Poll the Reserved IP until it is attached. A server that is off takes it at once and sets it up inside when it starts (guest pending, reason server_off). The same attach again answers its state; while another attach or detach of the address runs it is reserved_ip_busy.",
         "operationId": "attachReservedIP",
         "parameters": [
           {
@@ -3341,7 +3342,7 @@
     },
     "/reserved-ips/{address}/detach": {
       "post": {
-        "description": "It is billed again once unassigned. A detach during a move stops the move; a second detach answers its state.",
+        "description": "It stays billed while unassigned. A detach during a move stops the move; a second detach answers its state.",
         "operationId": "detachReservedIP",
         "parameters": [
           {
@@ -3378,7 +3379,7 @@
     },
     "/reserved-ips/{address}/move": {
       "post": {
-        "description": "Detached from its server, then attached to the other one; never billed on the way. Also needs servers:manage on both servers.",
+        "description": "Detached from its server, then attached to the other one as an extra IPv4, billed as before. Also needs servers:manage on both servers.",
         "operationId": "moveReservedIP",
         "parameters": [
           {
