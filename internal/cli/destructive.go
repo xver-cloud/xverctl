@@ -32,6 +32,7 @@ type guarded struct {
 	resource string
 	method   string
 	path     string
+	query    url.Values
 	body     any
 	// typed asks for the name to be typed; otherwise y/N.
 	typed bool
@@ -51,7 +52,11 @@ func (a *app) precheck(o *guardOpts) error {
 // runGuarded carries out g after a dry run (when asked) and a confirmation (unless --yes).
 func (a *app) runGuarded(ctx context.Context, c *api.Client, g guarded, o *guardOpts) error {
 	if o.dryRun {
-		return a.dryRun(ctx, c, g.method, g.path, g.body)
+		res, err := c.Do(ctx, dryRunRequest(g.method, g.path, g.body, g.query))
+		if err != nil {
+			return err
+		}
+		return a.printDryRun(res.Body)
 	}
 	if !o.yes {
 		s, err := describe(ctx, c, g.kind, g.resource)
@@ -60,7 +65,7 @@ func (a *app) runGuarded(ctx context.Context, c *api.Client, g guarded, o *guard
 		}
 		a.note("You are about to %s %s.", g.action, s)
 		if g.hasDryRun {
-			res, err := c.Do(ctx, dryRunRequest(g.method, g.path, g.body))
+			res, err := c.Do(ctx, dryRunRequest(g.method, g.path, g.body, g.query))
 			if err != nil {
 				return err
 			}
@@ -84,7 +89,7 @@ func (a *app) runGuarded(ctx context.Context, c *api.Client, g guarded, o *guard
 	if err != nil {
 		return err
 	}
-	return a.submit(ctx, c, api.Request{Method: g.method, Path: g.path, Body: g.body, IdempotencyKey: key}, &o.writeOpts)
+	return a.submit(ctx, c, api.Request{Method: g.method, Path: g.path, Query: g.query, Body: g.body, IdempotencyKey: key}, &o.writeOpts)
 }
 
 // dryRun sends a request with dry_run=true and prints what the API found.
@@ -99,8 +104,14 @@ func (a *app) dryRun(ctx context.Context, c *api.Client, method, path string, bo
 // dryRunRequest is a request with dry_run=true. The API wants an Idempotency-Key on every write,
 // dry runs included, but does not keep it for a dry run; a fresh one is sent so that the key of the
 // real request stays unused.
-func dryRunRequest(method, path string, body any) api.Request {
-	return api.Request{Method: method, Path: path, Query: url.Values{"dry_run": {"true"}}, Body: body, IdempotencyKey: api.NewIdempotencyKey()}
+func dryRunRequest(method, path string, body any, query ...url.Values) api.Request {
+	q := url.Values{"dry_run": {"true"}}
+	for _, extra := range query {
+		for k, v := range extra {
+			q[k] = v
+		}
+	}
+	return api.Request{Method: method, Path: path, Query: q, Body: body, IdempotencyKey: api.NewIdempotencyKey()}
 }
 
 // startWork sends a write that is not confirmed (create, start, attach...), honouring --dry-run when

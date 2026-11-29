@@ -238,6 +238,8 @@
               "token_revoked",
               "insufficient_credit",
               "spend_blocked",
+              "storage_write_blocked",
+              "storage_suspended",
               "termination_protection_web_only",
               "account_suspended",
               "email_not_verified",
@@ -247,11 +249,12 @@
               "project_access_denied",
               "password_access_denied",
               "token_not_allowed",
-              "beta_not_enabled",
               "resource_not_found",
               "project_not_found",
               "operation_not_found",
               "not_found",
+              "reserved_ip_not_enabled",
+              "storage_not_available",
               "method_not_allowed",
               "install_in_progress",
               "resource_busy",
@@ -267,6 +270,12 @@
               "backup_in_progress",
               "resize_not_allowed",
               "ssh_key_duplicate",
+              "reserved_ip_attached",
+              "reserved_ip_not_attached",
+              "reserved_ip_primary",
+              "storage_not_enabled",
+              "bucket_name_taken",
+              "bucket_not_empty",
               "idempotency_in_progress",
               "payload_too_large",
               "validation_failed",
@@ -276,6 +285,9 @@
               "block_volume_limit",
               "block_volume_too_large",
               "block_storage_quota_exceeded",
+              "reserved_ip_limit",
+              "server_cannot_attach",
+              "storage_limit",
               "plan_unavailable",
               "image_unavailable",
               "image_requirement_not_met",
@@ -285,6 +297,7 @@
               "upstream_failed",
               "outcome_unknown",
               "capacity_unavailable",
+              "storage_unavailable",
               "service_paused",
               "maintenance"
             ],
@@ -297,6 +310,146 @@
         "required": [
           "code",
           "detail"
+        ],
+        "type": "object"
+      },
+      "Bucket": {
+        "additionalProperties": true,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "name": {
+            "description": "The ID of a bucket.",
+            "type": "string"
+          },
+          "object_count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "public": {
+            "description": "true: anyone may read its objects (not list them) at public_url.",
+            "type": "boolean"
+          },
+          "public_url": {
+            "format": "uri",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "size_bytes": {
+            "description": "At the last hourly measure.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "public",
+          "public_url",
+          "size_bytes",
+          "object_count",
+          "created_at"
+        ],
+        "type": "object"
+      },
+      "BucketCORS": {
+        "additionalProperties": true,
+        "properties": {
+          "rules": {
+            "description": "Empty: the bucket answers no cross-origin request.",
+            "items": {
+              "$ref": "#/components/schemas/CORSRule"
+            },
+            "maxItems": 100,
+            "type": "array"
+          }
+        },
+        "required": [
+          "rules"
+        ],
+        "type": "object"
+      },
+      "BucketList": {
+        "additionalProperties": true,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/Bucket"
+            },
+            "type": "array"
+          },
+          "next_cursor": {
+            "description": "Always null: every bucket is in the one page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "data",
+          "next_cursor"
+        ],
+        "type": "object"
+      },
+      "CORSRule": {
+        "additionalProperties": true,
+        "properties": {
+          "allowed_headers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "allowed_methods": {
+            "description": "Of GET, PUT, POST, DELETE and HEAD.",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "allowed_origins": {
+            "description": "https://example.com, https://*.example.com or *",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "expose_headers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "max_age_seconds": {
+            "format": "int64",
+            "maximum": 86400,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "allowed_origins",
+          "allowed_methods"
+        ],
+        "type": "object"
+      },
+      "CreateBucketRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "description": "Shared by every account. No dots; not starting with xver- or xn--.",
+            "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
         ],
         "type": "object"
       },
@@ -319,6 +472,16 @@
             "minimum": 0,
             "type": "integer"
           },
+          "exclude_private_ipv4": {
+            "default": false,
+            "description": "Create the server without a private IPv4. Not with exclude_public_ipv4.",
+            "type": "boolean"
+          },
+          "exclude_public_ipv4": {
+            "default": false,
+            "description": "Create the server without a public IPv4. It is then offline: no internet, reachable from the private network and the console. Not with exclude_private_ipv4.",
+            "type": "boolean"
+          },
           "hostname": {
             "pattern": "^[a-zA-Z0-9_-]{4,20}$",
             "type": "string"
@@ -333,6 +496,11 @@
           },
           "project_id": {
             "format": "uuid",
+            "type": "string"
+          },
+          "reserved_ip": {
+            "description": "An unassigned Reserved IP of the project to be the server's primary IPv4 (needs reserved_ips:manage). Not with exclude_public_ipv4.",
+            "format": "ipv4",
             "type": "string"
           },
           "ssh_key_ids": {
@@ -368,6 +536,55 @@
           "hostname",
           "plan",
           "image"
+        ],
+        "type": "object"
+      },
+      "CreateStorageKeyRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "all_buckets": {
+            "description": "Or name the buckets.",
+            "type": "boolean"
+          },
+          "buckets": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100,
+            "type": "array"
+          },
+          "name": {
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          },
+          "permission": {
+            "enum": [
+              "read_only",
+              "read_write"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "permission"
+        ],
+        "type": "object"
+      },
+      "DeleteServerAccepted": {
+        "additionalProperties": true,
+        "properties": {
+          "operation": {
+            "$ref": "#/components/schemas/Operation"
+          },
+          "reserved_ip": {
+            "$ref": "#/components/schemas/ReservedIP",
+            "description": "With keep_ip: the server's primary IPv4, now a Reserved IP of the project. It stays attached until the server is gone, then it is unassigned and billed."
+          }
+        },
+        "required": [
+          "operation"
         ],
         "type": "object"
       },
@@ -514,6 +731,59 @@
         ],
         "type": "object"
       },
+      "NewStorageKey": {
+        "additionalProperties": true,
+        "properties": {
+          "access_key_id": {
+            "type": "string"
+          },
+          "all_buckets": {
+            "type": "boolean"
+          },
+          "buckets": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "endpoint": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "permission": {
+            "enum": [
+              "read_only",
+              "read_write"
+            ],
+            "type": "string"
+          },
+          "region": {
+            "type": "string"
+          },
+          "secret_access_key": {
+            "description": "Shown this once; it is not kept anywhere it can be read again.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "access_key_id",
+          "secret_access_key",
+          "name",
+          "permission",
+          "all_buckets",
+          "buckets",
+          "endpoint",
+          "region",
+          "created_at"
+        ],
+        "type": "object"
+      },
       "Operation": {
         "additionalProperties": true,
         "properties": {
@@ -638,6 +908,8 @@
               "token_revoked",
               "insufficient_credit",
               "spend_blocked",
+              "storage_write_blocked",
+              "storage_suspended",
               "termination_protection_web_only",
               "account_suspended",
               "email_not_verified",
@@ -647,11 +919,12 @@
               "project_access_denied",
               "password_access_denied",
               "token_not_allowed",
-              "beta_not_enabled",
               "resource_not_found",
               "project_not_found",
               "operation_not_found",
               "not_found",
+              "reserved_ip_not_enabled",
+              "storage_not_available",
               "method_not_allowed",
               "install_in_progress",
               "resource_busy",
@@ -667,6 +940,12 @@
               "backup_in_progress",
               "resize_not_allowed",
               "ssh_key_duplicate",
+              "reserved_ip_attached",
+              "reserved_ip_not_attached",
+              "reserved_ip_primary",
+              "storage_not_enabled",
+              "bucket_name_taken",
+              "bucket_not_empty",
               "idempotency_in_progress",
               "payload_too_large",
               "validation_failed",
@@ -676,6 +955,9 @@
               "block_volume_limit",
               "block_volume_too_large",
               "block_storage_quota_exceeded",
+              "reserved_ip_limit",
+              "server_cannot_attach",
+              "storage_limit",
               "plan_unavailable",
               "image_unavailable",
               "image_requirement_not_met",
@@ -685,6 +967,7 @@
               "upstream_failed",
               "outcome_unknown",
               "capacity_unavailable",
+              "storage_unavailable",
               "service_paused",
               "maintenance"
             ],
@@ -905,6 +1188,8 @@
               "token_revoked",
               "insufficient_credit",
               "spend_blocked",
+              "storage_write_blocked",
+              "storage_suspended",
               "termination_protection_web_only",
               "account_suspended",
               "email_not_verified",
@@ -914,11 +1199,12 @@
               "project_access_denied",
               "password_access_denied",
               "token_not_allowed",
-              "beta_not_enabled",
               "resource_not_found",
               "project_not_found",
               "operation_not_found",
               "not_found",
+              "reserved_ip_not_enabled",
+              "storage_not_available",
               "method_not_allowed",
               "install_in_progress",
               "resource_busy",
@@ -934,6 +1220,12 @@
               "backup_in_progress",
               "resize_not_allowed",
               "ssh_key_duplicate",
+              "reserved_ip_attached",
+              "reserved_ip_not_attached",
+              "reserved_ip_primary",
+              "storage_not_enabled",
+              "bucket_name_taken",
+              "bucket_not_empty",
               "idempotency_in_progress",
               "payload_too_large",
               "validation_failed",
@@ -943,6 +1235,9 @@
               "block_volume_limit",
               "block_volume_too_large",
               "block_storage_quota_exceeded",
+              "reserved_ip_limit",
+              "server_cannot_attach",
+              "storage_limit",
               "plan_unavailable",
               "image_unavailable",
               "image_requirement_not_met",
@@ -952,6 +1247,7 @@
               "upstream_failed",
               "outcome_unknown",
               "capacity_unavailable",
+              "storage_unavailable",
               "service_paused",
               "maintenance"
             ],
@@ -1101,6 +1397,272 @@
         "required": [
           "data",
           "next_cursor"
+        ],
+        "type": "object"
+      },
+      "ReserveIPRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "location": {
+            "description": "bkk1 when left out.",
+            "maxLength": 16,
+            "type": "string"
+          },
+          "project_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_id"
+        ],
+        "type": "object"
+      },
+      "ReservedIP": {
+        "additionalProperties": true,
+        "properties": {
+          "access": {
+            "enum": [
+              "none",
+              "read",
+              "manage",
+              "delete"
+            ],
+            "type": "string"
+          },
+          "address": {
+            "description": "The ID of a Reserved IP.",
+            "format": "ipv4",
+            "type": "string"
+          },
+          "attachment": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ReservedIPAttachment"
+              }
+            ]
+          },
+          "billed": {
+            "description": "Only an unassigned Reserved IP is billed; an attached one is free.",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "location": {
+            "type": "string"
+          },
+          "price": {
+            "$ref": "#/components/schemas/Price",
+            "description": "While unassigned."
+          },
+          "project_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "release_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "description": "Poll every 2-3 seconds while attaching or detaching.",
+            "enum": [
+              "unassigned",
+              "attaching",
+              "attached",
+              "detaching"
+            ],
+            "type": "string"
+          },
+          "unpaid_since": {
+            "description": "Set while it cannot be paid; it is released at release_at.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "address",
+          "project_id",
+          "location",
+          "status",
+          "billed",
+          "attachment",
+          "price",
+          "access",
+          "unpaid_since",
+          "release_at",
+          "created_at"
+        ],
+        "type": "object"
+      },
+      "ReservedIPAttachment": {
+        "additionalProperties": true,
+        "properties": {
+          "guest": {
+            "description": "manual: the address could not be set inside the server; run manual_setup there.",
+            "enum": [
+              "none",
+              "configured",
+              "manual"
+            ],
+            "type": "string"
+          },
+          "manual_setup": {
+            "$ref": "#/components/schemas/ReservedIPManualSetup",
+            "description": "Only with guest manual."
+          },
+          "message": {
+            "type": "string"
+          },
+          "role": {
+            "description": "primary: the server's own primary IPv4, which cannot be detached or moved while the server lives.",
+            "enum": [
+              "reserved",
+              "primary"
+            ],
+            "type": "string"
+          },
+          "server_id": {
+            "description": "null when the token cannot see the server",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "server_name": {
+            "description": "The hostname; null when the token cannot see the server.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "enum": [
+              "attaching",
+              "attached",
+              "detaching"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "server_id",
+          "server_name",
+          "role",
+          "status",
+          "guest"
+        ],
+        "type": "object"
+      },
+      "ReservedIPFeatures": {
+        "additionalProperties": true,
+        "properties": {
+          "beta": {
+            "type": "boolean"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "locations": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "price": {
+            "$ref": "#/components/schemas/Price"
+          },
+          "quota": {
+            "$ref": "#/components/schemas/ReservedIPQuota"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "type": "object"
+      },
+      "ReservedIPList": {
+        "additionalProperties": true,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/ReservedIP"
+            },
+            "type": "array"
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "quota": {
+            "$ref": "#/components/schemas/ReservedIPQuota",
+            "description": "Of the owner of the project. Open a support ticket in the console to raise the limit."
+          }
+        },
+        "required": [
+          "data",
+          "next_cursor",
+          "quota"
+        ],
+        "type": "object"
+      },
+      "ReservedIPManualSetup": {
+        "additionalProperties": true,
+        "properties": {
+          "linux": {
+            "type": "string"
+          },
+          "windows": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "linux",
+          "windows"
+        ],
+        "type": "object"
+      },
+      "ReservedIPQuota": {
+        "additionalProperties": true,
+        "properties": {
+          "limit": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "used": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "used",
+          "limit"
+        ],
+        "type": "object"
+      },
+      "ReservedIPTarget": {
+        "additionalProperties": false,
+        "properties": {
+          "server_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "server_id"
         ],
         "type": "object"
       },
@@ -1374,6 +1936,344 @@
         ],
         "type": "object"
       },
+      "Storage": {
+        "additionalProperties": true,
+        "properties": {
+          "beta": {
+            "type": "boolean"
+          },
+          "eligible": {
+            "description": "Whether it can be enabled now; see reason.",
+            "type": "boolean"
+          },
+          "enabled": {
+            "description": "Whether the account enabled Object Storage.",
+            "type": "boolean"
+          },
+          "endpoint": {
+            "description": "The S3 endpoint; use path-style addressing.",
+            "type": "string"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/StorageLimits"
+          },
+          "pricing": {
+            "$ref": "#/components/schemas/StoragePricing"
+          },
+          "public_url_template": {
+            "description": "Where the objects of a public bucket are read; {bucket} is its name.",
+            "type": "string"
+          },
+          "reason": {
+            "description": "Why it cannot be enabled, null when it can or is.",
+            "enum": [
+              "kyc_required",
+              "insufficient_credit",
+              "account_suspended"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "region": {
+            "type": "string"
+          },
+          "tenant": {
+            "$ref": "#/components/schemas/StorageTenant",
+            "description": "null until enabled."
+          }
+        },
+        "required": [
+          "enabled",
+          "beta",
+          "eligible",
+          "reason",
+          "endpoint",
+          "region",
+          "public_url_template",
+          "pricing",
+          "limits",
+          "tenant"
+        ],
+        "type": "object"
+      },
+      "StorageCapRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "cap_bytes": {
+            "description": "At least min_cap_bytes and at most plan_bytes; null removes the limit.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "cap_bytes"
+        ],
+        "type": "object"
+      },
+      "StorageKey": {
+        "additionalProperties": true,
+        "properties": {
+          "access_key_id": {
+            "description": "The ID of an access key.",
+            "type": "string"
+          },
+          "all_buckets": {
+            "description": "true: every bucket of the account, also those made later.",
+            "type": "boolean"
+          },
+          "buckets": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "permission": {
+            "enum": [
+              "read_only",
+              "read_write"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "access_key_id",
+          "name",
+          "permission",
+          "all_buckets",
+          "buckets",
+          "created_at"
+        ],
+        "type": "object"
+      },
+      "StorageKeyList": {
+        "additionalProperties": true,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/StorageKey"
+            },
+            "type": "array"
+          },
+          "next_cursor": {
+            "description": "Always null: every key is in the one page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "data",
+          "next_cursor"
+        ],
+        "type": "object"
+      },
+      "StorageLimits": {
+        "additionalProperties": true,
+        "properties": {
+          "max_buckets": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "max_keys": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "max_upload_bytes": {
+            "description": "Of one upload through the console; S3 clients upload larger files in parts.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "min_cap_bytes": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "max_buckets",
+          "max_keys",
+          "max_upload_bytes",
+          "min_cap_bytes"
+        ],
+        "type": "object"
+      },
+      "StoragePricing": {
+        "additionalProperties": true,
+        "properties": {
+          "free_gb": {
+            "description": "GiB of every month that are free.",
+            "format": "double",
+            "type": "number"
+          },
+          "gb_monthly": {
+            "description": "Per GiB-month, billed by the hour.",
+            "pattern": "^-?[0-9]+(\\.[0-9]{1,6})?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "gb_monthly",
+          "free_gb"
+        ],
+        "type": "object"
+      },
+      "StorageQuota": {
+        "additionalProperties": true,
+        "properties": {
+          "cap_bytes": {
+            "description": "The account's own lower limit, null without one.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "effective_bytes": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "plan_bytes": {
+            "description": "What the account may store: its identity verification level, or what support set.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "plan_bytes",
+          "cap_bytes",
+          "effective_bytes"
+        ],
+        "type": "object"
+      },
+      "StorageTenant": {
+        "additionalProperties": true,
+        "properties": {
+          "bandwidth_bps": {
+            "description": "Bits per second the S3 endpoint allows the account.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "metered_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "month_to_date": {
+            "description": "THB as decimal text. Do not parse it into a float.",
+            "pattern": "^-?[0-9]+(\\.[0-9]{1,6})?$",
+            "type": "string"
+          },
+          "object_count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "purge_at": {
+            "description": "When everything stored is deleted unless it is paid.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "quota": {
+            "$ref": "#/components/schemas/StorageQuota"
+          },
+          "status": {
+            "description": "write_blocked: unpaid, objects can be read and deleted; suspended: nothing works.",
+            "enum": [
+              "active",
+              "write_blocked",
+              "suspended"
+            ],
+            "type": "string"
+          },
+          "suspend_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unpaid_since": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "used_bytes": {
+            "description": "At metered_at, measured every hour.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "status",
+          "used_bytes",
+          "object_count",
+          "metered_at",
+          "quota",
+          "bandwidth_bps",
+          "month_to_date",
+          "unpaid_since",
+          "suspend_at",
+          "purge_at",
+          "created_at"
+        ],
+        "type": "object"
+      },
+      "StorageUsage": {
+        "additionalProperties": true,
+        "properties": {
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/UsagePoint"
+            },
+            "type": "array"
+          },
+          "range": {
+            "enum": [
+              "24h",
+              "7d",
+              "30d",
+              "90d"
+            ],
+            "type": "string"
+          },
+          "step": {
+            "description": "day: the highest of each day.",
+            "enum": [
+              "hour",
+              "day"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "range",
+          "step",
+          "points"
+        ],
+        "type": "object"
+      },
       "Token": {
         "additionalProperties": true,
         "properties": {
@@ -1435,7 +2335,13 @@
                 "ssh_keys:read",
                 "ssh_keys:manage",
                 "projects:read",
-                "billing:read"
+                "billing:read",
+                "reserved_ips:read",
+                "reserved_ips:manage",
+                "reserved_ips:delete",
+                "storage:read",
+                "storage:manage",
+                "storage:delete"
               ],
               "type": "string"
             },
@@ -1451,6 +2357,33 @@
           "project_ids",
           "expires_at",
           "created_at"
+        ],
+        "type": "object"
+      },
+      "UpdateBucketRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "public": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "UsagePoint": {
+        "additionalProperties": true,
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "bytes": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "at",
+          "bytes"
         ],
         "type": "object"
       },
@@ -1989,6 +2922,369 @@
         "x-required-scope": "projects:read"
       }
     },
+    "/reserved-ips": {
+      "get": {
+        "operationId": "listReservedIPs",
+        "parameters": [
+          {
+            "description": "May be left out when the token has one project; with more it is project_required.",
+            "explode": false,
+            "in": "query",
+            "name": "project_id",
+            "schema": {
+              "description": "May be left out when the token has one project; with more it is project_required.",
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 25,
+              "format": "int64",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "next_cursor of the page before. Do not build or parse it.",
+            "explode": false,
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "description": "next_cursor of the page before. Do not build or parse it.",
+              "maxLength": 512,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only those attached to this server.",
+            "explode": false,
+            "in": "query",
+            "name": "server_id",
+            "schema": {
+              "description": "Only those attached to this server.",
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReservedIPList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "List the Reserved IPs of a project",
+        "tags": [
+          "reserved-ips"
+        ],
+        "x-required-scope": "reserved_ips:read"
+      },
+      "post": {
+        "description": "Billed by the hour while unassigned. Needs a verified identity and e-mail, and an hour of credit.",
+        "operationId": "reserveIP",
+        "parameters": [
+          {
+            "description": "Random, such as a UUID. Needed by every request that starts work, not by a dry run. The same key with the same request gets the same answer for 24 hours; with another request it is idempotency_mismatch.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "description": "Random, such as a UUID. Needed by every request that starts work, not by a dry run. The same key with the same request gets the same answer for 24 hours; with another request it is idempotency_mismatch.",
+              "maxLength": 100,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReserveIPRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReservedIP"
+                }
+              }
+            },
+            "description": "Created",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "description": "The operation.",
+                  "format": "uri-reference",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Reserve a public IPv4",
+        "tags": [
+          "reserved-ips"
+        ],
+        "x-required-scope": "reserved_ips:manage"
+      }
+    },
+    "/reserved-ips/features": {
+      "get": {
+        "operationId": "getReservedIPFeatures",
+        "parameters": [
+          {
+            "description": "May be left out when the token has one project; with more it is project_required.",
+            "explode": false,
+            "in": "query",
+            "name": "project_id",
+            "schema": {
+              "description": "May be left out when the token has one project; with more it is project_required.",
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReservedIPFeatures"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Whether Reserved IPs are open to the account, their price, locations and limit",
+        "tags": [
+          "reserved-ips"
+        ],
+        "x-required-scope": "reserved_ips:read"
+      }
+    },
+    "/reserved-ips/{address}": {
+      "delete": {
+        "description": "It must be unassigned: detach it first. The address may go to another account.",
+        "operationId": "releaseReservedIP",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "address",
+            "required": true,
+            "schema": {
+              "format": "ipv4",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Release a Reserved IP to the pool",
+        "tags": [
+          "reserved-ips"
+        ],
+        "x-destructive": true,
+        "x-required-scope": "reserved_ips:delete"
+      },
+      "get": {
+        "operationId": "getReservedIP",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "address",
+            "required": true,
+            "schema": {
+              "format": "ipv4",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReservedIP"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Get a Reserved IP",
+        "tags": [
+          "reserved-ips"
+        ],
+        "x-required-scope": "reserved_ips:read"
+      }
+    },
+    "/reserved-ips/{address}/attach": {
+      "post": {
+        "description": "Also needs servers:manage on the server, which must be in the same project. Poll the Reserved IP until it is attached.",
+        "operationId": "attachReservedIP",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "address",
+            "required": true,
+            "schema": {
+              "format": "ipv4",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReservedIPTarget"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReservedIP"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Attach an unassigned Reserved IP to a running server, live",
+        "tags": [
+          "reserved-ips"
+        ],
+        "x-required-scope": "reserved_ips:manage"
+      }
+    },
+    "/reserved-ips/{address}/detach": {
+      "post": {
+        "description": "It is billed again once unassigned. A detach during a move stops the move.",
+        "operationId": "detachReservedIP",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "address",
+            "required": true,
+            "schema": {
+              "format": "ipv4",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReservedIP"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Detach a Reserved IP from its server, live",
+        "tags": [
+          "reserved-ips"
+        ],
+        "x-required-scope": "reserved_ips:manage"
+      }
+    },
+    "/reserved-ips/{address}/move": {
+      "post": {
+        "description": "Detached from its server, then attached to the other one; never billed on the way. Also needs servers:manage on both servers.",
+        "operationId": "moveReservedIP",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "address",
+            "required": true,
+            "schema": {
+              "format": "ipv4",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReservedIPTarget"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReservedIP"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Move an attached Reserved IP to another server, live",
+        "tags": [
+          "reserved-ips"
+        ],
+        "x-required-scope": "reserved_ips:manage"
+      }
+    },
     "/servers": {
       "get": {
         "operationId": "listServers",
@@ -2043,7 +3339,7 @@
             "$ref": "#/components/responses/Problem"
           }
         },
-        "summary": "List the servers of a project, with those being installed and those that failed",
+        "summary": "List the servers of a project, including those being installed",
         "tags": [
           "servers"
         ],
@@ -2054,12 +3350,11 @@
         "operationId": "createServer",
         "parameters": [
           {
-            "description": "Random, such as a UUID. The same key with the same request gets the same answer for 24 hours; with another request it is idempotency_mismatch.",
+            "description": "Random, such as a UUID. Needed by every request that starts work, not by a dry run. The same key with the same request gets the same answer for 24 hours; with another request it is idempotency_mismatch.",
             "in": "header",
             "name": "Idempotency-Key",
-            "required": true,
             "schema": {
-              "description": "Random, such as a UUID. The same key with the same request gets the same answer for 24 hours; with another request it is idempotency_mismatch.",
+              "description": "Random, such as a UUID. Needed by every request that starts work, not by a dry run. The same key with the same request gets the same answer for 24 hours; with another request it is idempotency_mismatch.",
               "maxLength": 100,
               "minLength": 16,
               "pattern": "^[A-Za-z0-9_-]+$",
@@ -2130,6 +3425,95 @@
       }
     },
     "/servers/{server_id}": {
+      "delete": {
+        "description": "A server with deletion protection is termination_protected. keep_ip=true keeps its primary IPv4 as a Reserved IP of the project.",
+        "operationId": "deleteServer",
+        "parameters": [
+          {
+            "description": "Random, such as a UUID. Needed by every request that starts work, not by a dry run. The same key with the same request gets the same answer for 24 hours; with another request it is idempotency_mismatch.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "description": "Random, such as a UUID. Needed by every request that starts work, not by a dry run. The same key with the same request gets the same answer for 24 hours; with another request it is idempotency_mismatch.",
+              "maxLength": 100,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "server_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Say what would be deleted, changing nothing.",
+            "explode": false,
+            "in": "query",
+            "name": "dry_run",
+            "schema": {
+              "default": false,
+              "description": "Say what would be deleted, changing nothing.",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Keep the primary IPv4 as a Reserved IP of the project (needs reserved_ips:manage).",
+            "explode": false,
+            "in": "query",
+            "name": "keep_ip",
+            "schema": {
+              "default": false,
+              "description": "Keep the primary IPv4 as a Reserved IP of the project (needs reserved_ips:manage).",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DryRun"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeleteServerAccepted"
+                }
+              }
+            },
+            "description": "Accepted",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "description": "The operation.",
+                  "format": "uri-reference",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Delete a server and all its backups, for good (an operation)",
+        "tags": [
+          "servers"
+        ],
+        "x-destructive": true,
+        "x-required-scope": "servers:delete"
+      },
       "get": {
         "operationId": "getServer",
         "parameters": [
@@ -2323,12 +3707,11 @@
         "operationId": "rebootServer",
         "parameters": [
           {
-            "description": "Random, such as a UUID. The same key with the same request gets the same answer for 24 hours; with another request it is idempotency_mismatch.",
+            "description": "Random, such as a UUID. Needed by every request that starts work, not by a dry run. The same key with the same request gets the same answer for 24 hours; with another request it is idempotency_mismatch.",
             "in": "header",
             "name": "Idempotency-Key",
-            "required": true,
             "schema": {
-              "description": "Random, such as a UUID. The same key with the same request gets the same answer for 24 hours; with another request it is idempotency_mismatch.",
+              "description": "Random, such as a UUID. Needed by every request that starts work, not by a dry run. The same key with the same request gets the same answer for 24 hours; with another request it is idempotency_mismatch.",
               "maxLength": 100,
               "minLength": 16,
               "pattern": "^[A-Za-z0-9_-]+$",
@@ -2380,12 +3763,11 @@
         "operationId": "resizeServer",
         "parameters": [
           {
-            "description": "Random, such as a UUID. The same key with the same request gets the same answer for 24 hours; with another request it is idempotency_mismatch.",
+            "description": "Random, such as a UUID. Needed by every request that starts work, not by a dry run. The same key with the same request gets the same answer for 24 hours; with another request it is idempotency_mismatch.",
             "in": "header",
             "name": "Idempotency-Key",
-            "required": true,
             "schema": {
-              "description": "Random, such as a UUID. The same key with the same request gets the same answer for 24 hours; with another request it is idempotency_mismatch.",
+              "description": "Random, such as a UUID. Needed by every request that starts work, not by a dry run. The same key with the same request gets the same answer for 24 hours; with another request it is idempotency_mismatch.",
               "maxLength": 100,
               "minLength": 16,
               "pattern": "^[A-Za-z0-9_-]+$",
@@ -2505,12 +3887,11 @@
         "operationId": "shutdownServer",
         "parameters": [
           {
-            "description": "Random, such as a UUID. The same key with the same request gets the same answer for 24 hours; with another request it is idempotency_mismatch.",
+            "description": "Random, such as a UUID. Needed by every request that starts work, not by a dry run. The same key with the same request gets the same answer for 24 hours; with another request it is idempotency_mismatch.",
             "in": "header",
             "name": "Idempotency-Key",
-            "required": true,
             "schema": {
-              "description": "Random, such as a UUID. The same key with the same request gets the same answer for 24 hours; with another request it is idempotency_mismatch.",
+              "description": "Random, such as a UUID. Needed by every request that starts work, not by a dry run. The same key with the same request gets the same answer for 24 hours; with another request it is idempotency_mismatch.",
               "maxLength": 100,
               "minLength": 16,
               "pattern": "^[A-Za-z0-9_-]+$",
@@ -2562,12 +3943,11 @@
         "operationId": "startServer",
         "parameters": [
           {
-            "description": "Random, such as a UUID. The same key with the same request gets the same answer for 24 hours; with another request it is idempotency_mismatch.",
+            "description": "Random, such as a UUID. Needed by every request that starts work, not by a dry run. The same key with the same request gets the same answer for 24 hours; with another request it is idempotency_mismatch.",
             "in": "header",
             "name": "Idempotency-Key",
-            "required": true,
             "schema": {
-              "description": "Random, such as a UUID. The same key with the same request gets the same answer for 24 hours; with another request it is idempotency_mismatch.",
+              "description": "Random, such as a UUID. Needed by every request that starts work, not by a dry run. The same key with the same request gets the same answer for 24 hours; with another request it is idempotency_mismatch.",
               "maxLength": 100,
               "minLength": 16,
               "pattern": "^[A-Za-z0-9_-]+$",
@@ -2698,6 +4078,568 @@
           "ssh-keys"
         ],
         "x-required-scope": "ssh_keys:read"
+      }
+    },
+    "/storage": {
+      "get": {
+        "operationId": "getStorage",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Storage"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Object Storage of the account: whether it is enabled, its endpoint, prices, limits and usage",
+        "tags": [
+          "storage"
+        ],
+        "x-required-scope": "storage:read"
+      }
+    },
+    "/storage/buckets": {
+      "get": {
+        "operationId": "listBuckets",
+        "parameters": [
+          {
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 25,
+              "format": "int64",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "next_cursor of the page before. Do not build or parse it.",
+            "explode": false,
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "description": "next_cursor of the page before. Do not build or parse it.",
+              "maxLength": 512,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BucketList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "List the buckets",
+        "tags": [
+          "storage"
+        ],
+        "x-required-scope": "storage:read"
+      },
+      "post": {
+        "description": "Private until made public.",
+        "operationId": "createBucket",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateBucketRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Bucket"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Create a bucket",
+        "tags": [
+          "storage"
+        ],
+        "x-required-scope": "storage:manage"
+      }
+    },
+    "/storage/buckets/{bucket}": {
+      "delete": {
+        "description": "It must be empty, unless force is true: then every object in it is deleted with it, for good.",
+        "operationId": "deleteBucket",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bucket",
+            "required": true,
+            "schema": {
+              "maxLength": 63,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Delete every object in it too, for good.",
+            "explode": false,
+            "in": "query",
+            "name": "force",
+            "schema": {
+              "default": false,
+              "description": "Delete every object in it too, for good.",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Delete a bucket",
+        "tags": [
+          "storage"
+        ],
+        "x-destructive": true,
+        "x-required-scope": "storage:delete"
+      },
+      "get": {
+        "operationId": "getBucket",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bucket",
+            "required": true,
+            "schema": {
+              "maxLength": 63,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Bucket"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Get a bucket",
+        "tags": [
+          "storage"
+        ],
+        "x-required-scope": "storage:read"
+      },
+      "patch": {
+        "operationId": "updateBucket",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bucket",
+            "required": true,
+            "schema": {
+              "maxLength": 63,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateBucketRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Bucket"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Make a bucket public or private",
+        "tags": [
+          "storage"
+        ],
+        "x-required-scope": "storage:manage"
+      }
+    },
+    "/storage/buckets/{bucket}/cors": {
+      "get": {
+        "operationId": "getBucketCORS",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bucket",
+            "required": true,
+            "schema": {
+              "maxLength": 63,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BucketCORS"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Get the CORS rules of a bucket",
+        "tags": [
+          "storage"
+        ],
+        "x-required-scope": "storage:read"
+      },
+      "put": {
+        "description": "The same rules S3 PutBucketCors sets. An empty list removes them.",
+        "operationId": "setBucketCORS",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bucket",
+            "required": true,
+            "schema": {
+              "maxLength": 63,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BucketCORS"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BucketCORS"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Replace the CORS rules of a bucket",
+        "tags": [
+          "storage"
+        ],
+        "x-required-scope": "storage:manage"
+      }
+    },
+    "/storage/cap": {
+      "put": {
+        "operationId": "setStorageCap",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StorageCapRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageQuota"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Set or remove the account's own limit of what it stores",
+        "tags": [
+          "storage"
+        ],
+        "x-required-scope": "storage:manage"
+      }
+    },
+    "/storage/enable": {
+      "post": {
+        "description": "Needs a verified identity and credit. Enabling it again answers the same.",
+        "operationId": "enableStorage",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Storage"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Enable Object Storage (billed by the GiB-hour stored)",
+        "tags": [
+          "storage"
+        ],
+        "x-required-scope": "storage:manage"
+      }
+    },
+    "/storage/keys": {
+      "get": {
+        "operationId": "listStorageKeys",
+        "parameters": [
+          {
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 25,
+              "format": "int64",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "next_cursor of the page before. Do not build or parse it.",
+            "explode": false,
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "description": "next_cursor of the page before. Do not build or parse it.",
+              "maxLength": 512,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageKeyList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "List the access keys (never their secrets)",
+        "tags": [
+          "storage"
+        ],
+        "x-required-scope": "storage:read"
+      },
+      "post": {
+        "description": "The secret is in this answer only. A key cannot create, delete or make public a bucket.",
+        "operationId": "createStorageKey",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateStorageKeyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewStorageKey"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Create an access key",
+        "tags": [
+          "storage"
+        ],
+        "x-required-scope": "storage:manage"
+      }
+    },
+    "/storage/keys/{access_key_id}": {
+      "delete": {
+        "description": "Whatever uses it stops working at once.",
+        "operationId": "deleteStorageKey",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "access_key_id",
+            "required": true,
+            "schema": {
+              "maxLength": 32,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Delete an access key",
+        "tags": [
+          "storage"
+        ],
+        "x-destructive": true,
+        "x-required-scope": "storage:delete"
+      },
+      "get": {
+        "operationId": "getStorageKey",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "access_key_id",
+            "required": true,
+            "schema": {
+              "maxLength": 32,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageKey"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Get an access key (never its secret)",
+        "tags": [
+          "storage"
+        ],
+        "x-required-scope": "storage:read"
+      }
+    },
+    "/storage/usage": {
+      "get": {
+        "operationId": "getStorageUsage",
+        "parameters": [
+          {
+            "explode": false,
+            "in": "query",
+            "name": "range",
+            "schema": {
+              "default": "7d",
+              "enum": [
+                "24h",
+                "7d",
+                "30d",
+                "90d"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageUsage"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "What the account stored over time",
+        "tags": [
+          "storage"
+        ],
+        "x-required-scope": "storage:read"
       }
     },
     "/token": {
@@ -2875,6 +4817,12 @@
     },
     {
       "name": "operations"
+    },
+    {
+      "name": "reserved-ips"
+    },
+    {
+      "name": "storage"
     }
   ]
 }

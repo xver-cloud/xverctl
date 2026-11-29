@@ -43,6 +43,10 @@ var creditCodes = map[string]bool{
 	"block_storage_quota_exceeded": true,
 	"insufficient_credit":          true,
 	"spend_blocked":                true,
+	"reserved_ip_limit":            true,
+	"storage_limit":                true,
+	"storage_write_blocked":        true,
+	"storage_suspended":            true,
 }
 
 // FromHTTP maps an answer of the API to an exit code. code is the problem code, if any.
@@ -84,17 +88,18 @@ func FromCode(code string) int {
 		"owner_ineligible", "insufficient_scope", "project_access_denied", "password_access_denied",
 		"token_not_allowed", "beta_not_enabled":
 		return Forbidden
-	case "resource_not_found", "project_not_found", "operation_not_found", "not_found":
+	case "resource_not_found", "project_not_found", "operation_not_found", "not_found", "reserved_ip_not_enabled", "storage_not_available":
 		return NotFound
 	case "install_in_progress", "resource_busy", "rename_cooldown", "termination_protected", "server_not_ready",
 		"server_has_no_password", "volume_attached", "project_mismatch", "project_changed", "backup_not_enabled",
-		"backup_not_restorable", "backup_in_progress", "resize_not_allowed", "ssh_key_duplicate", "idempotency_in_progress":
+		"backup_not_restorable", "backup_in_progress", "resize_not_allowed", "ssh_key_duplicate", "idempotency_in_progress",
+		"reserved_ip_attached", "reserved_ip_not_attached", "reserved_ip_primary", "storage_not_enabled", "bucket_name_taken", "bucket_not_empty":
 		return Conflict
 	case "rate_limited":
 		return RateLimited
 	case "invalid_request", "invalid_cursor", "project_required", "idempotency_key_required", "validation_failed",
 		"idempotency_mismatch", "plan_unavailable", "image_unavailable", "image_requirement_not_met", "ssh_key_not_supported",
-		"method_not_allowed", "payload_too_large":
+		"method_not_allowed", "payload_too_large", "server_cannot_attach":
 		return Usage
 	}
 	return General

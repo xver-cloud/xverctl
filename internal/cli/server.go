@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"strings"
 
@@ -94,6 +95,7 @@ func (a *app) serverCreateCmd() *cobra.Command {
 		backup       bool
 		protect      bool
 		noAgent      bool
+		reservedIP   string
 	)
 	cmd := &cobra.Command{
 		Use:   "create",
@@ -151,6 +153,13 @@ The operation succeeds when the server is active, which is before it reboots its
 			if noAgent {
 				body["agent"] = false
 			}
+			if reservedIP != "" {
+				ip, err := address(reservedIP)
+				if err != nil {
+					return err
+				}
+				body["reserved_ip"] = ip
+			}
 			return a.startWork(ctx, c, http.MethodPost, "/servers", body, &o, dryRun)
 		},
 	}
@@ -165,6 +174,7 @@ The operation succeeds when the server is active, which is before it reboots its
 	f.BoolVar(&backup, "backup", false, "turn on automatic backups")
 	f.BoolVar(&protect, "termination-protection", false, "turn on termination protection")
 	f.BoolVar(&noAgent, "no-agent", false, "do not install the XVer agent")
+	f.StringVar(&reservedIP, "reserved-ip", "", "an unassigned Reserved IP of the project to be the server's IPv4 (needs reserved_ips:manage)")
 	f.BoolVar(&dryRun, "dry-run", false, "check everything and show the price, without creating anything")
 	_ = cmd.MarkFlagRequired("hostname")
 	_ = cmd.MarkFlagRequired("plan")
@@ -297,15 +307,22 @@ func (a *app) serverResizeOptionsCmd() *cobra.Command {
 }
 
 func (a *app) serverDeleteCmd() *cobra.Command {
-	var g guardOpts
+	var (
+		g      guardOpts
+		keepIP bool
+	)
 	cmd := &cobra.Command{
 		Use:   "delete <server>",
 		Short: "Delete a server and every backup of it, for good",
 		Long: `Delete a server. Every backup of the server is deleted with it and cannot be restored.
 A server with termination protection cannot be deleted; only you can turn the protection off, on the
-server's page in the console. The token needs servers:delete.`,
+server's page in the console. The token needs servers:delete.
+
+--keep-ip keeps the server's public IPv4 as a Reserved IP of the project (needs reserved_ips:manage);
+it is billed by the hour once the server is gone, until it is attached to another server or released.`,
 		Example: `  xverctl server delete web-01 --dry-run
-  xverctl server delete web-01 --yes --wait`,
+  xverctl server delete web-01 --yes --wait
+  xverctl server delete web-01 --keep-ip --yes`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if err := a.precheck(&g); err != nil {
@@ -321,11 +338,16 @@ server's page in the console. The token needs servers:delete.`,
 				return err
 			}
 			path := "/servers/" + seg(id)
-			return a.runGuarded(ctx, c, guarded{kind: "server", resource: path, method: http.MethodDelete, path: path, typed: true, hasDryRun: true,
+			var q url.Values
+			if keepIP {
+				q = url.Values{"keep_ip": {"true"}}
+			}
+			return a.runGuarded(ctx, c, guarded{kind: "server", resource: path, method: http.MethodDelete, path: path, query: q, typed: true, hasDryRun: true,
 				action: "DELETE, with all its backups,"}, &g)
 		},
 	}
 	g.bind(cmd, true, true)
+	cmd.Flags().BoolVar(&keepIP, "keep-ip", false, "keep the server's public IPv4 as a Reserved IP of the project")
 	return cmd
 }
 

@@ -2,17 +2,22 @@ Delete a server. Every backup of the server is deleted with it and cannot be res
 A server with termination protection cannot be deleted; only you can turn the protection off, on the
 server's page in the console. The token needs servers:delete.
 
+--keep-ip keeps the server's public IPv4 as a Reserved IP of the project (needs reserved_ips:manage);
+it is billed by the hour once the server is gone, until it is attached to another server or released.
+
 Usage:
   xverctl server delete <server> [flags]
 
 Examples:
   xverctl server delete web-01 --dry-run
   xverctl server delete web-01 --yes --wait
+  xverctl server delete web-01 --keep-ip --yes
 
 Flags:
       --dry-run                  check everything and show the price and what would be lost, without doing it
   -h, --help                     help for delete
       --idempotency-key string   key that makes retrying this request safe (random when not given)
+      --keep-ip                  keep the server's public IPv4 as a Reserved IP of the project
       --timeout duration         how long --wait waits (default 30m0s)
       --wait                     wait until the operation finishes
   -y, --yes                      do not ask for confirmation

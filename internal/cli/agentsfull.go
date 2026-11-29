@@ -31,7 +31,7 @@ func buildAgentsFull(root *cobra.Command) string {
 
 	p("## xverctl (command-line tool)")
 	p("")
-	p("> The command-line tool of XVer Cloud: Cloud Servers, Block Storage volumes, backups and SSH keys with an API token, from a terminal, a script or an AI agent. Everything here is also inside the tool and works without a network: `xverctl help agents` (short), `xverctl help agents --full` (this text), `xverctl help --json` (every command and flag as JSON).")
+	p("> The command-line tool of XVer Cloud: Cloud Servers, Block Storage volumes, backups, SSH keys, Reserved IPs and Object Storage with an API token, from a terminal, a script or an AI agent. Everything here is also inside the tool and works without a network: `xverctl help agents` (short), `xverctl help agents --full` (this text), `xverctl help --json` (every command and flag as JSON).")
 	p("")
 	p("### Install")
 	p("")
@@ -108,7 +108,7 @@ func buildAgentsFull(root *cobra.Command) string {
 	p("")
 	p("### Commands")
 	p("")
-	p("Servers, volumes, SSH keys and projects can be named by ID or by name; a name that more than one thing has is refused with exit code 2 and the list of IDs.")
+	p("Servers, volumes, SSH keys and projects can be named by ID or by name; a name that more than one thing has is refused with exit code 2 and the list of IDs. A Reserved IP is named by its address, a bucket by its name and an access key by its access key ID.")
 	p("")
 	for _, c := range root.Commands() {
 		writeCommand(&b, c)
@@ -214,6 +214,13 @@ var agentExamples = []string{
 	"xverctl server delete web-01 --dry-run -o json",
 	"xverctl server delete web-01 --yes -o json",
 	"xverctl operation wait <operation-id> -o json",
+	"# keep the address of a server you delete, and give it to another server",
+	"xverctl server delete web-01 --keep-ip --yes -o json",
+	"xverctl reserved-ip attach 203.0.113.7 --server web-02 --wait -o json",
+	"# Object Storage: a bucket, a key written straight to an aws-cli config file",
+	"xverctl storage bucket create my-backups -o json",
+	"(umask 077; xverctl storage key create --name backup --bucket my-backups --format aws > xver-aws.conf)",
+	"AWS_CONFIG_FILE=xver-aws.conf aws --profile xver s3 cp ./backup.tar.gz s3://my-backups/",
 }
 
 var jsonShapes = []string{
@@ -223,6 +230,8 @@ var jsonShapes = []string{
 	"Started work: `{\"operation\": {...}}`, or `{\"server\": {...}, \"operation\": {...}}` for a new server. An operation has `id`, `kind`, `status` (`pending`, `running`, `succeeded`, `failed`), `project_id`, `resource` (`type`, `id`, `name`), `error`, `created_at`, `finished_at`. `--wait` prints the operation when it ends.",
 	"Dry run: `{\"dry_run\": true, \"can_execute\": ..., \"destructive\": ..., \"warnings\": [...], \"blockers\": [{\"code\", \"detail\"}], \"price\": {\"currency\": \"THB\", \"hourly\", \"monthly_max\"} | null}`.",
 	"Error: `{\"type\", \"title\", \"status\", \"code\", \"detail\", \"request_id\"}`, sometimes with `errors` (per field), `required_scope`, `retry_after`, `action_url`. Errors found before a request have `status: 0`.",
+	"Reserved IP: `address`, `status` (`unassigned`, `attaching`, `attached`, `detaching`), `billed`, `attachment` (`server_id`, `server_name`, `role`, `status`, `guest`, `manual_setup`) | null, `price`. Attach, move and detach answer at once; `--wait` polls until done.",
+	"Object Storage: `storage show` has `enabled`, `endpoint`, `region`, `limits` and `tenant` (`status`, `used_bytes`, `quota`); a bucket has `name`, `public`, `public_url`; a key has `access_key_id`, `permission`, `buckets`, and `secret_access_key` only in the answer of `storage key create`.",
 	"Money is a decimal string in THB; never parse it into a float. Times are RFC 3339 in UTC.",
 	"Fields may be added; none is removed or changes type in 1.x.",
 }

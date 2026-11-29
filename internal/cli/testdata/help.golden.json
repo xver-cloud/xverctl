@@ -764,6 +764,186 @@
       ]
     },
     {
+      "name": "reserved-ip",
+      "path": "xverctl reserved-ip",
+      "use": "reserved-ip",
+      "aliases": [
+        "reserved-ips",
+        "rip"
+      ],
+      "short": "Reserve public IPv4 addresses and move them between servers",
+      "commands": [
+        {
+          "name": "attach",
+          "path": "xverctl reserved-ip attach",
+          "use": "attach \u003caddress\u003e --server \u003cserver\u003e",
+          "short": "Attach an unassigned Reserved IP to a running server, live",
+          "flags": [
+            {
+              "name": "server",
+              "type": "string",
+              "default": "",
+              "usage": "server ID or hostname (required)",
+              "required": true
+            },
+            {
+              "name": "timeout",
+              "type": "duration",
+              "default": "5m0s",
+              "usage": "how long --wait waits"
+            },
+            {
+              "name": "wait",
+              "type": "bool",
+              "default": "false",
+              "usage": "wait until it is done"
+            }
+          ]
+        },
+        {
+          "name": "create",
+          "path": "xverctl reserved-ip create",
+          "use": "create",
+          "aliases": [
+            "reserve"
+          ],
+          "short": "Reserve a public IPv4 (billed by the hour while it is not attached)",
+          "flags": [
+            {
+              "name": "idempotency-key",
+              "type": "string",
+              "default": "",
+              "usage": "key that makes retrying this request safe (random when not given)"
+            },
+            {
+              "name": "location",
+              "type": "string",
+              "default": "",
+              "usage": "location (bkk1 when left out)"
+            }
+          ]
+        },
+        {
+          "name": "delete",
+          "path": "xverctl reserved-ip delete",
+          "use": "delete \u003caddress\u003e",
+          "aliases": [
+            "release"
+          ],
+          "short": "Release a Reserved IP to the pool; the address may go to someone else",
+          "flags": [
+            {
+              "name": "idempotency-key",
+              "type": "string",
+              "default": "",
+              "usage": "key that makes retrying this request safe (random when not given)"
+            },
+            {
+              "name": "yes",
+              "shorthand": "y",
+              "type": "bool",
+              "default": "false",
+              "usage": "do not ask for confirmation"
+            }
+          ]
+        },
+        {
+          "name": "detach",
+          "path": "xverctl reserved-ip detach",
+          "use": "detach \u003caddress\u003e",
+          "short": "Detach a Reserved IP from its server, live (it is billed again once unassigned)",
+          "flags": [
+            {
+              "name": "timeout",
+              "type": "duration",
+              "default": "5m0s",
+              "usage": "how long --wait waits"
+            },
+            {
+              "name": "wait",
+              "type": "bool",
+              "default": "false",
+              "usage": "wait until it is done"
+            }
+          ]
+        },
+        {
+          "name": "features",
+          "path": "xverctl reserved-ip features",
+          "use": "features",
+          "short": "Show whether Reserved IPs are open to the account, their price, locations and limit"
+        },
+        {
+          "name": "get",
+          "path": "xverctl reserved-ip get",
+          "use": "get \u003caddress\u003e",
+          "short": "Show a Reserved IP, with the commands to run inside the server when it could not be set up there"
+        },
+        {
+          "name": "list",
+          "path": "xverctl reserved-ip list",
+          "use": "list",
+          "aliases": [
+            "ls"
+          ],
+          "short": "List the Reserved IPs of a project",
+          "flags": [
+            {
+              "name": "all",
+              "type": "bool",
+              "default": "false",
+              "usage": "fetch every page"
+            },
+            {
+              "name": "cursor",
+              "type": "string",
+              "default": "",
+              "usage": "the next_cursor of the previous page"
+            },
+            {
+              "name": "limit",
+              "type": "int",
+              "default": "0",
+              "usage": "items per page (1-100, the API's default is 25)"
+            },
+            {
+              "name": "server",
+              "type": "string",
+              "default": "",
+              "usage": "only those attached to this server (ID or hostname)"
+            }
+          ]
+        },
+        {
+          "name": "move",
+          "path": "xverctl reserved-ip move",
+          "use": "move \u003caddress\u003e --server \u003cserver\u003e",
+          "short": "Move an attached Reserved IP to another server, live",
+          "flags": [
+            {
+              "name": "server",
+              "type": "string",
+              "default": "",
+              "usage": "server ID or hostname (required)",
+              "required": true
+            },
+            {
+              "name": "timeout",
+              "type": "duration",
+              "default": "5m0s",
+              "usage": "how long --wait waits"
+            },
+            {
+              "name": "wait",
+              "type": "bool",
+              "default": "false",
+              "usage": "wait until it is done"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "server",
       "path": "xverctl server",
       "use": "server",
@@ -830,6 +1010,12 @@
               "required": true
             },
             {
+              "name": "reserved-ip",
+              "type": "string",
+              "default": "",
+              "usage": "an unassigned Reserved IP of the project to be the server's IPv4 (needs reserved_ips:manage)"
+            },
+            {
               "name": "ssh-key",
               "type": "stringSlice",
               "default": "[]",
@@ -884,6 +1070,12 @@
               "type": "string",
               "default": "",
               "usage": "key that makes retrying this request safe (random when not given)"
+            },
+            {
+              "name": "keep-ip",
+              "type": "bool",
+              "default": "false",
+              "usage": "keep the server's public IPv4 as a Reserved IP of the project"
             },
             {
               "name": "timeout",
@@ -1228,6 +1420,363 @@
               "type": "int",
               "default": "0",
               "usage": "items per page (1-100, the API's default is 25)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "storage",
+      "path": "xverctl storage",
+      "use": "storage",
+      "aliases": [
+        "object-storage",
+        "s3"
+      ],
+      "short": "Object Storage (S3): buckets, access keys and usage",
+      "commands": [
+        {
+          "name": "bucket",
+          "path": "xverctl storage bucket",
+          "use": "bucket",
+          "aliases": [
+            "buckets"
+          ],
+          "short": "Manage buckets",
+          "commands": [
+            {
+              "name": "cors",
+              "path": "xverctl storage bucket cors",
+              "use": "cors",
+              "short": "Show or set the CORS rules of a bucket (for browsers on other sites)",
+              "commands": [
+                {
+                  "name": "clear",
+                  "path": "xverctl storage bucket cors clear",
+                  "use": "clear \u003cbucket\u003e",
+                  "short": "Remove every CORS rule of a bucket"
+                },
+                {
+                  "name": "get",
+                  "path": "xverctl storage bucket cors get",
+                  "use": "get \u003cbucket\u003e",
+                  "short": "Show the CORS rules of a bucket"
+                },
+                {
+                  "name": "set",
+                  "path": "xverctl storage bucket cors set",
+                  "use": "set \u003cbucket\u003e (--file \u003crules.json\u003e | --origin \u003corigin\u003e --method \u003cmethod\u003e ...)",
+                  "short": "Replace the CORS rules of a bucket",
+                  "flags": [
+                    {
+                      "name": "expose-header",
+                      "type": "stringSlice",
+                      "default": "[]",
+                      "usage": "response header the browser may read, such as ETag (repeatable)"
+                    },
+                    {
+                      "name": "file",
+                      "type": "string",
+                      "default": "",
+                      "usage": "JSON file with every rule ('-' reads standard input)"
+                    },
+                    {
+                      "name": "header",
+                      "type": "stringSlice",
+                      "default": "[]",
+                      "usage": "allowed request header, or * (repeatable)"
+                    },
+                    {
+                      "name": "max-age",
+                      "type": "int",
+                      "default": "0",
+                      "usage": "seconds a browser may cache the answer to a preflight (at most 86400)"
+                    },
+                    {
+                      "name": "method",
+                      "type": "stringSlice",
+                      "default": "[]",
+                      "usage": "allowed method: GET, PUT, POST, DELETE or HEAD (repeatable)"
+                    },
+                    {
+                      "name": "origin",
+                      "type": "stringSlice",
+                      "default": "[]",
+                      "usage": "allowed origin: https://example.com, https://*.example.com or * (repeatable)"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "create",
+              "path": "xverctl storage bucket create",
+              "use": "create \u003cbucket\u003e",
+              "short": "Create a bucket (private unless --public)",
+              "flags": [
+                {
+                  "name": "public",
+                  "type": "bool",
+                  "default": "false",
+                  "usage": "let anyone read its objects (not list them) at its public URL"
+                }
+              ]
+            },
+            {
+              "name": "delete",
+              "path": "xverctl storage bucket delete",
+              "use": "delete \u003cbucket\u003e",
+              "short": "Delete a bucket (it must be empty, unless --force deletes every object in it too)",
+              "flags": [
+                {
+                  "name": "force",
+                  "type": "bool",
+                  "default": "false",
+                  "usage": "delete every object in the bucket too, for good"
+                },
+                {
+                  "name": "idempotency-key",
+                  "type": "string",
+                  "default": "",
+                  "usage": "key that makes retrying this request safe (random when not given)"
+                },
+                {
+                  "name": "yes",
+                  "shorthand": "y",
+                  "type": "bool",
+                  "default": "false",
+                  "usage": "do not ask for confirmation"
+                }
+              ]
+            },
+            {
+              "name": "get",
+              "path": "xverctl storage bucket get",
+              "use": "get \u003cbucket\u003e",
+              "short": "Show a bucket"
+            },
+            {
+              "name": "list",
+              "path": "xverctl storage bucket list",
+              "use": "list",
+              "aliases": [
+                "ls"
+              ],
+              "short": "List the buckets",
+              "flags": [
+                {
+                  "name": "all",
+                  "type": "bool",
+                  "default": "false",
+                  "usage": "fetch every page"
+                },
+                {
+                  "name": "cursor",
+                  "type": "string",
+                  "default": "",
+                  "usage": "the next_cursor of the previous page"
+                },
+                {
+                  "name": "limit",
+                  "type": "int",
+                  "default": "0",
+                  "usage": "items per page (1-100, the API's default is 25)"
+                }
+              ]
+            },
+            {
+              "name": "private",
+              "path": "xverctl storage bucket private",
+              "use": "private \u003cbucket\u003e",
+              "short": "Make a bucket private again"
+            },
+            {
+              "name": "public",
+              "path": "xverctl storage bucket public",
+              "use": "public \u003cbucket\u003e",
+              "short": "Let anyone read the objects of a bucket (not list them) at its public URL"
+            }
+          ]
+        },
+        {
+          "name": "cap",
+          "path": "xverctl storage cap",
+          "use": "cap \u003csize\u003e|none",
+          "short": "Limit what the account may store, below what it is allowed (none removes the limit)"
+        },
+        {
+          "name": "enable",
+          "path": "xverctl storage enable",
+          "use": "enable",
+          "short": "Enable Object Storage for the account (needs a verified identity and credit)"
+        },
+        {
+          "name": "key",
+          "path": "xverctl storage key",
+          "use": "key",
+          "aliases": [
+            "keys",
+            "access-key"
+          ],
+          "short": "Manage the access keys of S3 clients",
+          "commands": [
+            {
+              "name": "config",
+              "path": "xverctl storage key config",
+              "use": "config \u003caccess-key-id\u003e --format aws|rclone|env",
+              "short": "Print a ready aws-cli, rclone or environment configuration for an access key",
+              "flags": [
+                {
+                  "name": "format",
+                  "type": "string",
+                  "default": "",
+                  "usage": "aws, rclone or env (required)",
+                  "required": true
+                },
+                {
+                  "name": "profile-name",
+                  "type": "string",
+                  "default": "xver",
+                  "usage": "name of the aws profile or rclone remote"
+                },
+                {
+                  "name": "secret-file",
+                  "type": "string",
+                  "default": "",
+                  "usage": "file whose first line is the secret ('-' reads standard input)"
+                },
+                {
+                  "name": "secret-stdin",
+                  "type": "bool",
+                  "default": "false",
+                  "usage": "read the secret from standard input"
+                }
+              ]
+            },
+            {
+              "name": "create",
+              "path": "xverctl storage key create",
+              "use": "create --name \u003cname\u003e (--bucket \u003cbucket\u003e... | --all-buckets)",
+              "short": "Create an access key; its secret is shown this once",
+              "flags": [
+                {
+                  "name": "all-buckets",
+                  "type": "bool",
+                  "default": "false",
+                  "usage": "every bucket of the account, also those made later"
+                },
+                {
+                  "name": "bucket",
+                  "type": "stringSlice",
+                  "default": "[]",
+                  "usage": "bucket the key may use (repeatable)"
+                },
+                {
+                  "name": "format",
+                  "type": "string",
+                  "default": "",
+                  "usage": "print a ready configuration instead: aws, rclone or env"
+                },
+                {
+                  "name": "name",
+                  "type": "string",
+                  "default": "",
+                  "usage": "name of the key, up to 64 characters (required)",
+                  "required": true
+                },
+                {
+                  "name": "permission",
+                  "type": "string",
+                  "default": "read_write",
+                  "usage": "read_write or read_only"
+                },
+                {
+                  "name": "profile-name",
+                  "type": "string",
+                  "default": "xver",
+                  "usage": "name of the aws profile or rclone remote in --format"
+                }
+              ]
+            },
+            {
+              "name": "delete",
+              "path": "xverctl storage key delete",
+              "use": "delete \u003caccess-key-id\u003e",
+              "short": "Delete an access key; whatever uses it stops working at once",
+              "flags": [
+                {
+                  "name": "idempotency-key",
+                  "type": "string",
+                  "default": "",
+                  "usage": "key that makes retrying this request safe (random when not given)"
+                },
+                {
+                  "name": "yes",
+                  "shorthand": "y",
+                  "type": "bool",
+                  "default": "false",
+                  "usage": "do not ask for confirmation"
+                }
+              ]
+            },
+            {
+              "name": "get",
+              "path": "xverctl storage key get",
+              "use": "get \u003caccess-key-id\u003e",
+              "short": "Show an access key (never its secret)"
+            },
+            {
+              "name": "list",
+              "path": "xverctl storage key list",
+              "use": "list",
+              "aliases": [
+                "ls"
+              ],
+              "short": "List the access keys (never their secrets)",
+              "flags": [
+                {
+                  "name": "all",
+                  "type": "bool",
+                  "default": "false",
+                  "usage": "fetch every page"
+                },
+                {
+                  "name": "cursor",
+                  "type": "string",
+                  "default": "",
+                  "usage": "the next_cursor of the previous page"
+                },
+                {
+                  "name": "limit",
+                  "type": "int",
+                  "default": "0",
+                  "usage": "items per page (1-100, the API's default is 25)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "show",
+          "path": "xverctl storage show",
+          "use": "show",
+          "aliases": [
+            "get",
+            "status"
+          ],
+          "short": "Show whether Object Storage is enabled, its endpoint, prices, limits and what it holds"
+        },
+        {
+          "name": "usage",
+          "path": "xverctl storage usage",
+          "use": "usage",
+          "short": "Show what the account stored over time (hourly up to 7 days, then the highest of each day)",
+          "flags": [
+            {
+              "name": "range",
+              "type": "string",
+              "default": "7d",
+              "usage": "24h, 7d, 30d or 90d"
             }
           ]
         }

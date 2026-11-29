@@ -43,11 +43,6 @@
     },
     {
       "method": "DELETE",
-      "path": "/servers/{server_id}",
-      "operation_id": "deleteServer"
-    },
-    {
-      "method": "DELETE",
       "path": "/ssh-keys/{ssh_key_id}",
       "operation_id": "deleteSshKey"
     },

@@ -253,7 +253,8 @@ func (a *app) rootCmd() *cobra.Command {
 	root := &cobra.Command{
 		Use:   "xverctl",
 		Short: "Manage XVer Cloud from the command line",
-		Long: `xverctl manages XVer Cloud servers, volumes, backups and SSH keys with an API token.
+		Long: `xverctl manages XVer Cloud servers, volumes, backups, SSH keys, Reserved IPs and Object Storage
+with an API token.
 
 Sign in with 'xverctl auth login', or set XVER_TOKEN. Every command can print JSON (-o json)
 for scripts; the exit code tells what happened (see 'xverctl help exit-codes').`,
@@ -291,6 +292,8 @@ for scripts; the exit code tells what happened (see 'xverctl help exit-codes').`
 		a.serverCmd(),
 		a.volumeCmd(),
 		a.backupCmd(),
+		a.reservedIPCmd(),
+		a.storageCmd(),
 		a.sshKeyCmd(),
 		a.operationCmd(),
 		a.auditCmd(),

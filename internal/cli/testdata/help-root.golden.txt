@@ -1,4 +1,5 @@
-xverctl manages XVer Cloud servers, volumes, backups and SSH keys with an API token.
+xverctl manages XVer Cloud servers, volumes, backups, SSH keys, Reserved IPs and Object Storage
+with an API token.
 
 Sign in with 'xverctl auth login', or set XVER_TOKEN. Every command can print JSON (-o json)
 for scripts; the exit code tells what happened (see 'xverctl help exit-codes').
@@ -22,9 +23,11 @@ Available Commands:
   pricing     Show the prices of extra disk, Block Storage, backups and bandwidth
   profile     Switch between profiles (API address, token, project)
   project     List projects and choose the one to work in
+  reserved-ip Reserve public IPv4 addresses and move them between servers
   server      Manage Cloud Servers
   skill       Install the skill that teaches AI agents to use xverctl safely
   ssh-key     Manage the SSH keys of your account (they belong to you, not to a project)
+  storage     Object Storage (S3): buckets, access keys and usage
   token       Show the token in use
   version     Show the version of xverctl
   volume      Manage Block Storage volumes

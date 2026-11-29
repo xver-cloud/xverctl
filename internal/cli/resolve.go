@@ -43,10 +43,12 @@ func (a *app) resolveProject(ctx context.Context, c *api.Client, ref string) (st
 
 // named is an item of a list with an ID and a name.
 type named struct {
-	ID        string `json:"id"`
-	Name      string `json:"name"`
-	Hostname  string `json:"hostname"`
-	ProjectID string `json:"project_id"`
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Hostname    string `json:"hostname"`
+	ProjectID   string `json:"project_id"`
+	Address     string `json:"address"`       // a Reserved IP, named by its address
+	AccessKeyID string `json:"access_key_id"` // an Object Storage access key
 }
 
 // resolveByName finds the one item whose field equals name. None is exit code 3; more than one is
@@ -149,5 +151,17 @@ func describe(ctx context.Context, c *api.Client, kind, path string) (subject, e
 	if name == "" {
 		name = n.Hostname
 	}
-	return subject{Kind: kind, ID: n.ID, Name: name, ProjectID: n.ProjectID}, nil
+	if name == "" {
+		name = n.Address
+	}
+	id := n.ID
+	switch {
+	case id == "" && n.AccessKeyID != "":
+		id = n.AccessKeyID
+	case id == "" && n.Address != "":
+		id = n.Address
+	case id == "":
+		id = name // a bucket is named by its name
+	}
+	return subject{Kind: kind, ID: id, Name: name, ProjectID: n.ProjectID}, nil
 }
