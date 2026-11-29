@@ -46,11 +46,13 @@ Exit code 4 means no token: ask the person to sign in (`xverctl auth login`) or 
 3. Run the create command with `--dry-run -o json` and tell the person the price
    (`price.hourly`, `price.monthly_max`, THB) and any `warnings` or `blockers`.
 4. Only after they agree: run it again without `--dry-run`, with `--wait` and an
-   `--idempotency-key` you keep (for example `<task>-<hostname>`).
+   `--idempotency-key` you keep: 16 to 100 letters, digits, `_` or `-` (for example
+   `<task>-<hostname>-<date>`).
 
 ## 5. Deleting or overwriting
 
-1. Run it with `--dry-run -o json` first.
+1. Run it with `--dry-run -o json` first (`reserved-ip delete`, `storage bucket delete` and
+   `storage key delete` have no dry run: look with `get` instead).
 2. Tell the person what will be lost: the item, its project and every `warning` (deleting a server
    deletes all its backups).
 3. Wait for a clear "yes, delete <name>". Then run it with `--yes`.
@@ -87,12 +89,86 @@ Lists: `{"data": [...], "next_cursor": null}` (`--all` fetches every page). Erro
 Started work answers with an operation; `status` goes `pending` → `running` → `succeeded` or
 `failed`. Money is a decimal string in THB.
 
-## 8. What xverctl cannot do
+## 8. Reserved IPs (beta)
+
+A public IPv4 that the project keeps: it stays when a server is replaced and moves to another
+server live, without a reboot. Named by its address; attaches only to servers of its project.
+
+- Price: 60 THB a month, billed by the hour, while it is unassigned or attached as an extra
+  address; free while it is a server's primary (main) IPv4. Tell the person before reserving or
+  keeping one. `billed` and `charged_this_month` in the JSON say what it costs.
+- Not in the beta: `reserved_ip_not_enabled` (exit 3). `xverctl reserved-ip features -o json` shows
+  `enabled`, the price and the limit. Limit reached: `reserved_ip_limit` (exit 7); more via a
+  support ticket in the console.
+- Token scopes: `reserved_ips:read`, `reserved_ips:manage` (reserve, attach, move, detach,
+  `server create --reserved-ip`, `server delete --keep-ip`; attach and move also need
+  `servers:manage`), `reserved_ips:delete` (release).
+
+```sh
+xverctl reserved-ip create --idempotency-key <task>-reserved-ip -o json   # after the person agrees to the price
+xverctl reserved-ip attach <address> --server web-01 --wait -o json       # extra address, live
+xverctl reserved-ip move <address> --server web-02 --wait -o json         # fail-over, live
+xverctl server delete web-01 --keep-ip --dry-run -o json                  # keep the address of a deleted server
+xverctl server create --hostname web-03 ... --reserved-ip <address> --dry-run -o json   # becomes its primary IPv4, free
+xverctl reserved-ip detach <address> --wait -o json
+```
+
+- After `attach` or `move`, read `attachment.guest`: `configured` is done; `manual` means the person
+  runs `attachment.manual_setup.linux` (or `.windows`) inside the server; `pending` means the server
+  is off and the address is set up when it starts (`reason` `server_off`).
+- `attach`, `move` and `detach` answer at once and take no idempotency key: the same request again
+  only answers the state, so repeating is safe. `reserved_ip_busy` (409, exit 8) means another
+  change of the address runs: poll `xverctl reserved-ip get <address> -o json` until `status` is
+  `attached` or `unassigned`, then try once more. `--wait` gives up after 5 minutes with exit 9.
+- A server's primary IPv4 (`attachment.role` `primary`) cannot be moved, detached or released
+  while that server lives (`reserved_ip_primary`, exit 8).
+- `reserved-ip delete` gives the address away for good; it may go to another account.
+
+## 9. Object Storage (beta)
+
+S3 buckets for files, used with aws-cli, rclone or any S3 SDK. It belongs to the account, not to a
+project (no `-p`).
+
+- Price: the first 10 GB of the account are free, then 0.5 THB per GB-month, billed by the hour; no
+  fees for data out or for requests. Speed 200 Mbit/s (identity verification level 1) or 500 Mbit/s
+  (level 2). `xverctl storage cap <size>` limits what the account may store.
+- Not in the beta: `storage_not_available` (exit 3). Not enabled yet: `storage_not_enabled` (exit
+  8): tell the person the price, then `xverctl storage enable` (needs a verified identity and credit).
+- Token scopes: `storage:read`, `storage:manage` (enable, cap, buckets, keys, public/private, CORS),
+  `storage:delete` (delete a bucket or a key).
+
+```sh
+xverctl storage show -o json                                   # enabled, eligible, endpoint, limits, usage
+xverctl storage bucket create my-backups -o json               # private; names are shared by every account
+(umask 077; xverctl storage key create --name backup --bucket my-backups --format rclone > xver-rclone.conf)
+rclone --config xver-rclone.conf copy ./backups xver:my-backups/
+(umask 077; xverctl storage key config <access-key-id> --format aws --secret-file ./secret > xver-aws.conf)
+AWS_CONFIG_FILE=xver-aws.conf aws --profile xver s3 cp ./file s3://my-backups/
+xverctl storage bucket public my-site -o json                  # read at https://my-site.bkk1.xverstorage.com/<object>
+xverctl storage bucket cors set my-site --origin https://example.com --method GET --method PUT --header '*'
+```
+
+- Endpoint `https://bkk1.xverstorage.com`, region `bkk1`, path-style addressing; the `--format`
+  output has all of it.
+- Make buckets with xverctl, never with an S3 client: an access key cannot create, delete or make
+  public a bucket. An rclone remote needs `no_check_bucket = true`, or `rclone copy` stops on
+  CreateBucket; `--format rclone` sets it.
+- `bucket create` and `key create` send an Idempotency-Key; on an unknown outcome rerun with the key
+  xverctl printed, never a new one.
+- A lost secret cannot be shown again: make a new key, then (after a clear yes) delete the old one.
+- A public bucket lets anyone read its objects (not list them). `storage bucket private` closes it.
+- `storage bucket delete --force` deletes every object in the bucket, for good.
+- `storage_write_blocked` (exit 7): credit does not cover the usage; writes stop, reading and
+  deleting still work. `storage_limit` (exit 7): as many buckets or keys as allowed.
+
+More in `xverctl help agents` (sections RESERVED IPS and OBJECT STORAGE).
+
+## 10. What xverctl cannot do
 
 Top up credit, change the account, invite or remove project members, make tokens, turn termination
-protection off. Send the person to the console at https://my.xver.cloud for those.
+protection off, join a beta (the person asks in a support ticket in the console). Send the person to the console at https://my.xver.cloud for those.
 
-## 9. When the outcome is unknown
+## 11. When the outcome is unknown
 
 If a write ended without an answer, xverctl prints its idempotency key. Run the same command again
 with `--idempotency-key <that key>`, or look with `xverctl operation list -o json`. Never run it

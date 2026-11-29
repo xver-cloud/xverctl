@@ -29,13 +29,26 @@ func (a *app) storageCmd() *cobra.Command {
 		Use:     "storage",
 		Aliases: []string{"object-storage", "s3"},
 		Short:   "Object Storage (S3): buckets, access keys and usage",
-		Long: `Object Storage keeps files in buckets behind an S3 endpoint. It belongs to the account, not to a project,
-and is billed by the GiB-hour stored. Upload and download with any S3 client (aws-cli, rclone, SDKs)
-and an access key; 'xverctl storage key config' prints a ready configuration for one.
+		Long: `Object Storage keeps files in buckets behind an S3 endpoint (https://bkk1.xverstorage.com, region bkk1,
+path-style). It belongs to the account, not to a project. The first 10 GB are free, then 0.5 THB per
+GB-month, billed by the hour; there is no fee for data out or for requests. Speed: 200 Mbit/s with
+identity verification level 1, 500 Mbit/s with level 2.
+
+Make buckets with xverctl; upload and download with any S3 client (aws-cli, rclone, SDKs) and an access
+key. 'xverctl storage key create --format' and 'xverctl storage key config' print a ready configuration
+(the rclone one sets no_check_bucket, because a key cannot create buckets). A public bucket is read at
+https://<bucket>.bkk1.xverstorage.com/<object>.
 
 Object Storage is in beta: an account that is not in it gets storage_not_available (exit code 3).
 The token needs storage:read to look, storage:manage to enable it, make buckets and keys, and
 storage:delete to delete a bucket or a key.`,
+		Example: `  xverctl storage show -o json
+  xverctl storage enable
+  xverctl storage bucket create my-backups
+  (umask 077; xverctl storage key create --name backup --bucket my-backups --format rclone > xver-rclone.conf)
+  rclone --config xver-rclone.conf copy ./backups xver:my-backups/
+  xverctl storage bucket public my-site
+  xverctl storage bucket cors set my-site --origin https://example.com --method GET`,
 	}
 	cmd.AddCommand(a.storageShowCmd(), a.storageEnableCmd(), a.storageUsageCmd(), a.storageCapCmd(), a.bucketCmd(), a.storageKeyCmd())
 	return cmd

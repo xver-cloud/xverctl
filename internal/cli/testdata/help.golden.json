@@ -833,7 +833,7 @@
           "aliases": [
             "reserve"
           ],
-          "short": "Reserve a public IPv4 (billed by the hour while it is not attached)",
+          "short": "Reserve a public IPv4 (60 THB a month, billed by the hour, unless it is a server's primary IPv4)",
           "flags": [
             {
               "name": "idempotency-key",
@@ -877,7 +877,7 @@
           "name": "detach",
           "path": "xverctl reserved-ip detach",
           "use": "detach \u003caddress\u003e",
-          "short": "Detach a Reserved IP from its server, live (it is billed again once unassigned)",
+          "short": "Detach a Reserved IP from its server, live (it stays yours and is billed while unassigned)",
           "flags": [
             {
               "name": "timeout",

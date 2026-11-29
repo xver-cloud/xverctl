@@ -26,12 +26,26 @@ func (a *app) reservedIPCmd() *cobra.Command {
 		Aliases: []string{"reserved-ips", "rip"},
 		Short:   "Reserve public IPv4 addresses and move them between servers",
 		Long: `A Reserved IP is a public IPv4 address the account keeps until it releases it. Attach it to a
-running server, move it to another server or detach it, live and without a reboot. It is billed by the
-hour only while it is not attached to a server.
+running server, move it to another server or detach it, live and without a reboot.
+
+It costs 60 THB a month, billed by the hour, while it is unassigned or attached to a server as an extra
+address, and nothing while it is a server's primary IPv4 (a server made with 'server create
+--reserved-ip'). A primary IPv4 cannot be moved or detached while its server lives (reserved_ip_primary,
+exit code 8). 'server delete --keep-ip' keeps the address of a server that is deleted.
+
+attach, move and detach answer at once and are safe to repeat: the same request again only answers the
+state. While another one runs on the address it is reserved_ip_busy (exit code 8): wait until
+'xverctl reserved-ip get' shows attached or unassigned, then try again. --wait polls until it is done.
 
 Reserved IPs are in beta: an account that is not in it gets reserved_ip_not_enabled (exit code 3).
 The token needs reserved_ips:read to see them, reserved_ips:manage to reserve, attach, move and detach
 (with servers:manage on the servers), and reserved_ips:delete to release one.`,
+		Example: `  xverctl reserved-ip features -o json
+  xverctl reserved-ip create --idempotency-key web-reserved-ip-0001 -o json
+  xverctl reserved-ip attach 203.0.113.7 --server web-01 --wait
+  xverctl reserved-ip move 203.0.113.7 --server web-02 --wait
+  xverctl server delete web-01 --keep-ip --yes
+  xverctl server create --hostname web-03 --plan g-2vcpu-8gb --image ubuntu-24-04-lts --reserved-ip 203.0.113.7 --wait`,
 	}
 	cmd.AddCommand(a.reservedIPListCmd(), a.reservedIPGetCmd(), a.reservedIPFeaturesCmd(), a.reservedIPCreateCmd(),
 		a.reservedIPDeleteCmd(), a.reservedIPAttachCmd("attach"), a.reservedIPAttachCmd("move"), a.reservedIPDetachCmd(), a.reservedIPActivityCmd())
@@ -174,7 +188,11 @@ func (a *app) reservedIPCreateCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:     "create",
 		Aliases: []string{"reserve"},
-		Short:   "Reserve a public IPv4 (billed by the hour while it is not attached)",
+		Short:   "Reserve a public IPv4 (60 THB a month, billed by the hour, unless it is a server's primary IPv4)",
+		Long: `Reserve a public IPv4 for the project. It is billed (60 THB a month, by the hour) while it is unassigned
+or attached as an extra address, and free while it is a server's primary IPv4. The request sends an
+Idempotency-Key: when the outcome is unknown, run it again with the key xverctl printed, never with a
+new one, or a second address is reserved. Needs a verified identity and e-mail and an hour of credit.`,
 		Example: `  xverctl reserved-ip create
   xverctl reserved-ip create -o json | jq -r .address`,
 		Args: cobra.NoArgs,
@@ -218,7 +236,8 @@ func (a *app) reservedIPDeleteCmd() *cobra.Command {
 		Aliases: []string{"release"},
 		Short:   "Release a Reserved IP to the pool; the address may go to someone else",
 		Long: `Release a Reserved IP. It must be unassigned: detach it first. Once released the address goes back to the
-pool and may be given to another account. The token needs reserved_ips:delete.`,
+pool and may be given to another account. A server's primary IPv4 cannot be released while the server
+lives. There is no --dry-run: tell the person what is lost first. The token needs reserved_ips:delete.`,
 		Example: `  xverctl reserved-ip delete 203.0.113.7
   xverctl reserved-ip delete 203.0.113.7 --yes`,
 		Args: cobra.ExactArgs(1),
@@ -274,12 +293,13 @@ func (a *app) reservedIPAttachCmd(verb string) *cobra.Command {
 	long := `Attach an unassigned Reserved IP to a server of the same project, without a reboot. It is set up inside the
 server when the server's system allows it; otherwise 'xverctl reserved-ip get' shows the commands to run
 there (attachment.reason says why). A server that is off takes it at once and sets it up when it starts
-(guest pending). The same attach again changes nothing; while another attach or detach of the address
+(guest pending, reason server_off). It is billed while it is an extra address of a server. The same attach again changes nothing; while another attach or detach of the address
 runs it is reserved_ip_busy (exit code 8). The token also needs servers:manage.`
 	if verb == "move" {
 		short = "Move an attached Reserved IP to another server, live"
 		long = `Move a Reserved IP from the server it is on to another running server of the same project, without a reboot.
-It is never billed on the way. The token also needs servers:manage on both servers.`
+It is never billed on the way. A server's primary IPv4 cannot be moved while that server lives
+(reserved_ip_primary, exit code 8). The token also needs servers:manage on both servers.`
 	}
 	cmd := &cobra.Command{
 		Use:     verb + " <address> --server <server>",
@@ -324,7 +344,7 @@ func (a *app) reservedIPDetachCmd() *cobra.Command {
 	var o writeOpts
 	cmd := &cobra.Command{
 		Use:   "detach <address>",
-		Short: "Detach a Reserved IP from its server, live (it is billed again once unassigned)",
+		Short: "Detach a Reserved IP from its server, live (it stays yours and is billed while unassigned)",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := cmd.Context()

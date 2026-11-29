@@ -64,6 +64,24 @@ type agentMCPClient struct {
 	Config string `json:"config"`
 }
 
+// agentWorkflow is one task an agent is asked to do, step by step.
+type agentWorkflow struct {
+	Goal  string   `json:"goal"`
+	Steps []string `json:"steps"`
+}
+
+// agentProduct is what an agent needs to know about one product beyond its --help.
+type agentProduct struct {
+	Name      string          `json:"name"`
+	Commands  string          `json:"commands"`
+	When      string          `json:"when"`
+	Beta      string          `json:"beta,omitempty"`
+	Price     string          `json:"price"`
+	Scopes    []string        `json:"scopes"`
+	Workflows []agentWorkflow `json:"workflows"`
+	Notes     []string        `json:"notes"`
+}
+
 type agentGuide struct {
 	SchemaVersion int    `json:"schema_version"`
 	Version       string `json:"version"`
@@ -90,8 +108,9 @@ type agentGuide struct {
 		Steps           []string `json:"steps"`
 		ConfirmCommands []string `json:"confirm_commands"`
 	} `json:"changes"`
-	Retries      []string `json:"retries"`
-	NeedsAPerson []string `json:"needs_a_person"`
+	Retries      []string       `json:"retries"`
+	NeedsAPerson []string       `json:"needs_a_person"`
+	Products     []agentProduct `json:"products"`
 	MCP          struct {
 		Command  string           `json:"command"`
 		Args     []string         `json:"args"`
@@ -148,7 +167,7 @@ func newAgentGuide() agentGuide {
 	g.Changes.ConfirmCommands = []string{"delete", "backup restore", "server shutdown", "server reboot", "server resize", "reserved-ip delete", "storage bucket delete", "storage key delete"}
 
 	g.Retries = []string{
-		"Give writes your own --idempotency-key, the same on every try (for example <task>-<hostname>).",
+		"Give writes your own --idempotency-key, the same on every try: 16 to 100 letters, digits, '_' or '-' (for example <task>-<hostname>-<date>).",
 		"The same command with the same key never does the work twice.",
 		"When the outcome is unknown, xverctl prints the key: rerun with that key, never with a new one.",
 		"Without a terminal and without --yes, confirming commands stop with exit code 6 and send nothing.",
@@ -158,7 +177,10 @@ func newAgentGuide() agentGuide {
 		"A clear yes before every delete, restore, shutdown, reboot and resize.",
 		"Anything in the console, where the person signs in with a password or a passkey: approving a sign-in code, making a token, topping up credit, turning termination protection off.",
 		"Exit code 5 (not allowed) and 7 (credit or quota).",
+		"A product in beta that is not open to the account (exit code 3 with reserved_ip_not_enabled or storage_not_available): XVer opens it; the person asks in a support ticket in the console.",
 	}
+
+	g.Products = agentProducts
 
 	g.MCP.Command = "xverctl"
 	g.MCP.Args = []string{"mcp"}
@@ -221,6 +243,24 @@ func (g agentGuide) writeText(w io.Writer) {
 	p("NEEDS A PERSON")
 	list(g.NeedsAPerson)
 	p("")
+	for _, pr := range g.Products {
+		p("%s", strings.ToUpper(pr.Name))
+		p("  Commands: %s", pr.Commands)
+		p("  When: %s", pr.When)
+		if pr.Beta != "" {
+			p("  Beta: %s", pr.Beta)
+		}
+		p("  Price: %s", pr.Price)
+		p("  Token scopes: %s.", strings.Join(pr.Scopes, "; "))
+		for _, w := range pr.Workflows {
+			p("  %s:", w.Goal)
+			for i, s := range w.Steps {
+				p("    %d. %s", i+1, s)
+			}
+		}
+		list(pr.Notes)
+		p("")
+	}
 	p("MCP SERVER")
 	p("  '%s %s' is read-only unless you add flags. Token: %s.", g.MCP.Command, strings.Join(g.MCP.Args, " "), g.MCP.Token)
 	for _, c := range g.MCP.Clients {

@@ -92,6 +92,9 @@ func buildAgentsFull(root *cobra.Command) string {
 		p("```")
 		p("")
 	}
+	for _, pr := range g.Products {
+		writeProduct(&b, pr)
+	}
 	p("### Skill")
 	p("")
 	p("- `%s` writes `%s/SKILL.md`; `%s` puts it in a repository.", g.Skill.Install, g.Skill.DefaultDir, g.Skill.InRepo)
@@ -137,6 +140,33 @@ func buildAgentsFull(root *cobra.Command) string {
 		p("| %d | %s | %s |", e.Code, e.Meaning, e.Next)
 	}
 	return b.String()
+}
+
+// writeProduct writes the section of one product: when to use it, its price, scopes, tasks and notes.
+func writeProduct(b *strings.Builder, pr agentProduct) {
+	p := func(format string, args ...any) { fmt.Fprintf(b, format+"\n", args...) }
+	p("### %s", pr.Name)
+	p("")
+	p("- Commands: `%s`", strings.ReplaceAll(pr.Commands, "; ", "`; `"))
+	p("- When: %s", pr.When)
+	if pr.Beta != "" {
+		p("- Beta: %s", pr.Beta)
+	}
+	p("- Price: %s", pr.Price)
+	p("- Token scopes: %s.", strings.Join(pr.Scopes, "; "))
+	p("")
+	for _, w := range pr.Workflows {
+		p("%s:", w.Goal)
+		p("")
+		for i, s := range w.Steps {
+			p("%d. %s", i+1, s)
+		}
+		p("")
+	}
+	for _, n := range pr.Notes {
+		p("- %s", n)
+	}
+	p("")
 }
 
 func codeList(items []string) string {
@@ -209,17 +239,23 @@ var agentExamples = []string{
 	"xverctl server list -o json --all",
 	"# create: price first, then the real thing with a key you keep",
 	"xverctl server create --hostname web-01 --plan g-2vcpu-8gb --image ubuntu-24-04-lts --ssh-key laptop --dry-run -o json",
-	"xverctl server create --hostname web-01 --plan g-2vcpu-8gb --image ubuntu-24-04-lts --ssh-key laptop --wait --idempotency-key deploy-web-01 -o json",
+	"xverctl server create --hostname web-01 --plan g-2vcpu-8gb --image ubuntu-24-04-lts --ssh-key laptop --wait --idempotency-key deploy-web-01-20261129 -o json",
 	"# delete: dry run, tell the person what is lost, --yes only after a clear yes",
 	"xverctl server delete web-01 --dry-run -o json",
 	"xverctl server delete web-01 --yes -o json",
 	"xverctl operation wait <operation-id> -o json",
-	"# keep the address of a server you delete, and give it to another server",
-	"xverctl server delete web-01 --keep-ip --yes -o json",
-	"xverctl reserved-ip attach 203.0.113.7 --server web-02 --wait -o json",
-	"# Object Storage: a bucket, a key written straight to an aws-cli config file",
+	"# Reserved IP: keep the address of a server you delete, then make it the primary IPv4 of a new server",
+	"xverctl server delete web-01 --keep-ip --dry-run -o json",
+	"xverctl server delete web-01 --keep-ip --yes --wait -o json",
+	"xverctl server create --hostname web-02 --plan g-2vcpu-8gb --image ubuntu-24-04-lts --ssh-key laptop --reserved-ip 203.0.113.7 --wait -o json",
+	"# Reserved IP: move an extra address to another server, live",
+	"xverctl reserved-ip move 203.0.113.8 --server web-03 --wait -o json",
+	"# Object Storage: a bucket, then a key written straight to an rclone config file",
 	"xverctl storage bucket create my-backups -o json",
-	"(umask 077; xverctl storage key create --name backup --bucket my-backups --format aws > xver-aws.conf)",
+	"(umask 077; xverctl storage key create --name backup --bucket my-backups --format rclone > xver-rclone.conf)",
+	"rclone --config xver-rclone.conf copy ./backups xver:my-backups/",
+	"# Object Storage: the same with aws-cli, from an existing key and its secret file",
+	"(umask 077; xverctl storage key config XVK1234 --format aws --secret-file ./secret > xver-aws.conf)",
 	"AWS_CONFIG_FILE=xver-aws.conf aws --profile xver s3 cp ./backup.tar.gz s3://my-backups/",
 }
 
@@ -230,8 +266,8 @@ var jsonShapes = []string{
 	"Started work: `{\"operation\": {...}}`, or `{\"server\": {...}, \"operation\": {...}}` for a new server. An operation has `id`, `kind`, `status` (`pending`, `running`, `succeeded`, `failed`), `project_id`, `resource` (`type`, `id`, `name`), `error`, `created_at`, `finished_at`. `--wait` prints the operation when it ends.",
 	"Dry run: `{\"dry_run\": true, \"can_execute\": ..., \"destructive\": ..., \"warnings\": [...], \"blockers\": [{\"code\", \"detail\"}], \"price\": {\"currency\": \"THB\", \"hourly\", \"monthly_max\"} | null}`.",
 	"Error: `{\"type\", \"title\", \"status\", \"code\", \"detail\", \"request_id\"}`, sometimes with `errors` (per field), `required_scope`, `retry_after`, `action_url`. Errors found before a request have `status: 0`.",
-	"Reserved IP: `address`, `status` (`unassigned`, `attaching`, `attached`, `detaching`), `billed`, `charged_this_month`, `attachment` (`server_id`, `server_name`, `role`, `status`, `guest` (`none`, `configured`, `manual`, `pending`), `reason`, `message`, `manual_setup`) | null, `price`. Attach, move and detach answer at once (the same request again answers the state; another one under way is `reserved_ip_busy`, exit 8); `--wait` polls until done.",
-	"Object Storage: `storage show` has `enabled`, `endpoint`, `region`, `limits` and `tenant` (`status`, `used_bytes`, `quota`); a bucket has `name`, `public`, `public_url`; a key has `access_key_id`, `permission`, `buckets`, and `secret_access_key` only in the answer of `storage key create`.",
+	"Reserved IP: `address`, `status` (`unassigned`, `attaching`, `attached`, `detaching`), `billed`, `charged_this_month`, `attachment` (`server_id`, `server_name`, `role` (`primary`, `reserved`), `status`, `guest` (`none`, `configured`, `manual`, `pending`), `reason`, `message`, `manual_setup`) | null, `price`. Attach, move and detach answer at once (the same request again answers the state; another one under way is `reserved_ip_busy`, exit 8); `--wait` polls until done.",
+	"Object Storage: `storage show` has `enabled`, `endpoint`, `region`, `limits` and `tenant` (`status`, `used_bytes`, `quota`); a bucket has `name`, `public`, `public_url` (https://<bucket>.bkk1.xverstorage.com), `size_bytes`, `object_count`; a key has `access_key_id`, `permission`, `buckets`, and `secret_access_key` only in the answer of `storage key create`.",
 	"Money is a decimal string in THB; never parse it into a float. Times are RFC 3339 in UTC.",
 	"Fields may be added; none is removed or changes type in 1.x.",
 }

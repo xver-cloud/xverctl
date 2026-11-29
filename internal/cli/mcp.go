@@ -318,7 +318,7 @@ func (s *mcpServer) register(server *mcp.Server) {
 	add(s, server, "operations", "operation_get", "Show one operation; ask again until its status is succeeded or failed.", readOnly, func(ctx context.Context, in idInput) (*mcp.CallToolResult, error) {
 		return s.call(ctx, http.MethodGet, "/operations/"+seg(in.ID), nil, nil)
 	})
-	add(s, server, "reserved_ips", "reserved_ip_list", "List the Reserved IPs (kept public IPv4 addresses) of a project, with what each is attached to.", readOnly,
+	add(s, server, "reserved_ips", "reserved_ip_list", "List the Reserved IPs (kept public IPv4 addresses) of a project, with what each is attached to, whether it is billed and what it was charged this month. Billed (60 THB a month) while unassigned or an extra address, free as a server's primary IPv4. reserved_ip_not_enabled means the account is not in the beta.", readOnly,
 		func(ctx context.Context, in reservedIPListInput) (*mcp.CallToolResult, error) {
 			q := query("project_id", in.Project)
 			if in.Server != "" {
@@ -333,7 +333,7 @@ func (s *mcpServer) register(server *mcp.Server) {
 			}
 			return s.call(ctx, http.MethodGet, "/reserved-ips", q, nil)
 		})
-	add(s, server, "reserved_ips", "reserved_ip_get", "Show one Reserved IP; ask again while its status is attaching or detaching.", readOnly,
+	add(s, server, "reserved_ips", "reserved_ip_get", "Show one Reserved IP; ask again while its status is attaching or detaching. attachment.guest: configured is done, manual means the person runs attachment.manual_setup inside the server, pending means the server is off and it is set up when it starts.", readOnly,
 		func(ctx context.Context, in reservedIPInput) (*mcp.CallToolResult, error) {
 			ip, err := address(in.Address)
 			if err != nil {
@@ -349,9 +349,9 @@ func (s *mcpServer) register(server *mcp.Server) {
 			}
 			return s.call(ctx, http.MethodGet, "/reserved-ips/"+seg(ip)+"/activity", nil, nil)
 		})
-	add(s, server, "storage", "storage_get", "Show the Object Storage of the account: whether it is enabled, its S3 endpoint, region, limits and what it holds.", readOnly, get("/storage"))
-	add(s, server, "storage", "bucket_list", "List the Object Storage buckets of the account.", readOnly, get("/storage/buckets"))
-	add(s, server, "storage", "storage_key_list", "List the Object Storage access keys of the account (never their secrets).", readOnly, get("/storage/keys"))
+	add(s, server, "storage", "storage_get", "Show the Object Storage of the account: whether it is enabled or can be enabled, its S3 endpoint, region, prices, limits and what it holds. The first 10 GB are free, then 0.5 THB per GB-month; no fees for data out or requests. storage_not_available means the account is not in the beta.", readOnly, get("/storage"))
+	add(s, server, "storage", "bucket_list", "List the Object Storage buckets of the account, with size, object count and, for a public bucket, its public_url (https://<bucket>.bkk1.xverstorage.com).", readOnly, get("/storage/buckets"))
+	add(s, server, "storage", "storage_key_list", "List the Object Storage access keys of the account and the buckets each may use (never their secrets; a secret is shown only when a key is made).", readOnly, get("/storage/keys"))
 	if s.opts.allowWrite {
 		s.registerWrites(server)
 	}
@@ -449,9 +449,9 @@ func (s *mcpServer) registerWrites(server *mcp.Server) {
 	}
 	if s.may("reserved_ips", 2) && s.may("servers", 2) {
 		for _, verb := range []string{"attach", "move"} {
-			desc := "Attach an unassigned Reserved IP to a running server of its project, live. Poll reserved_ip_get until it is attached."
+			desc := "Attach an unassigned Reserved IP to a server of its project, live; a server that is off takes it when it starts. It is billed while it is an extra address. Safe to repeat; reserved_ip_busy means another change of the address runs: poll reserved_ip_get until it is attached or unassigned, then retry. Poll reserved_ip_get until it is attached."
 			if verb == "move" {
-				desc = "Move an attached Reserved IP to another running server of its project, live; traffic to the address moves with it. Poll reserved_ip_get until it is attached there."
+				desc = "Move an attached Reserved IP to another running server of its project, live; traffic to the address moves with it. A server's primary IPv4 cannot be moved (reserved_ip_primary). Safe to repeat; reserved_ip_busy means another change runs. Poll reserved_ip_get until it is attached there."
 			}
 			add(s, server, "reserved_ips", "reserved_ip_"+verb, desc, writeAnn,
 				func(ctx context.Context, in reservedIPMoveInput) (*mcp.CallToolResult, error) {
@@ -466,7 +466,7 @@ func (s *mcpServer) registerWrites(server *mcp.Server) {
 					return s.call(ctx, http.MethodPost, "/reserved-ips/"+seg(ip)+"/"+verb, nil, map[string]any{"server_id": id})
 				})
 		}
-		add(s, server, "reserved_ips", "reserved_ip_detach", "Detach a Reserved IP from its server, live; it is billed again once unassigned.", writeAnn,
+		add(s, server, "reserved_ips", "reserved_ip_detach", "Detach a Reserved IP from its server, live. It stays in the project and is billed while unassigned. A server's primary IPv4 cannot be detached (reserved_ip_primary).", writeAnn,
 			func(ctx context.Context, in reservedIPInput) (*mcp.CallToolResult, error) {
 				ip, err := address(in.Address)
 				if err != nil {
@@ -476,7 +476,7 @@ func (s *mcpServer) registerWrites(server *mcp.Server) {
 			})
 	}
 	if s.may("storage", 2) {
-		add(s, server, "storage", "bucket_create", "Create a private Object Storage bucket. Names are shared by every account.", writeAnn,
+		add(s, server, "storage", "bucket_create", "Create a private Object Storage bucket. Names are shared by every account (bucket_name_taken: pick another). Object Storage must be enabled first (storage_not_enabled).", writeAnn,
 			func(ctx context.Context, in bucketInput) (*mcp.CallToolResult, error) {
 				return s.call(ctx, http.MethodPost, "/storage/buckets", nil, map[string]any{"name": in.Name})
 			})

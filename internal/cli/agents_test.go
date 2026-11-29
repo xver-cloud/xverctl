@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -105,12 +106,12 @@ func TestAgentGuideJSON(t *testing.T) {
 	}
 	var top map[string]json.RawMessage
 	json.Unmarshal([]byte(r.stdout), &top)
-	for _, k := range []string{"schema_version", "version", "docs", "discover", "auth", "output", "exit_codes", "changes", "retries", "needs_a_person", "mcp", "skill"} {
+	for _, k := range []string{"schema_version", "version", "docs", "discover", "auth", "output", "exit_codes", "changes", "retries", "needs_a_person", "products", "mcp", "skill"} {
 		if v, ok := top[k]; !ok || len(v) == 0 || string(v) == "null" || string(v) == `""` {
 			t.Errorf("field %s is missing or empty", k)
 		}
 	}
-	if len(top) != 12 {
+	if len(top) != 13 {
 		t.Errorf("%d top-level fields", len(top))
 	}
 	if g.SchemaVersion != AgentGuideSchemaVersion || g.Docs.LLMsTxt != LLMsTxtURL || g.Docs.LLMsFullTxt != LLMsFullTxtURL {
@@ -146,6 +147,42 @@ func TestAgentGuideJSON(t *testing.T) {
 	// The guide never tells an agent to put a token on the command line.
 	if strings.Contains(r.stdout, "--token") {
 		t.Error("guide mentions --token")
+	}
+	checkProducts(t, g.Products)
+}
+
+// checkProducts: every product is filled in, and every xverctl command and flag its tasks name exists.
+func checkProducts(t *testing.T, products []agentProduct) {
+	t.Helper()
+	root := (&app{Env: Env{Getenv: func(string) string { return "" }}}).rootCmd()
+	cmdRe := regexp.MustCompile(`xverctl ((?:[a-z][a-z-]*(?: |$))+)((?:[^;:()]*?)?)(?:$|[;:()]| -o json)`)
+	flagRe := regexp.MustCompile(`(?:^| )--([a-z][a-z-]+)`)
+	if len(products) == 0 {
+		t.Fatal("no products")
+	}
+	for _, pr := range products {
+		if pr.Name == "" || pr.Commands == "" || pr.When == "" || pr.Price == "" || len(pr.Scopes) == 0 || len(pr.Workflows) == 0 || len(pr.Notes) == 0 {
+			t.Errorf("product %+v is not filled in", pr.Name)
+		}
+		for _, w := range pr.Workflows {
+			for _, step := range w.Steps {
+				for _, m := range cmdRe.FindAllStringSubmatch(step, -1) {
+					c, rest, err := root.Find(strings.Fields(m[1]))
+					if err != nil || c == root {
+						t.Errorf("%s: no command %q", pr.Name, m[1])
+						continue
+					}
+					if len(rest) > 0 && !c.Runnable() {
+						t.Errorf("%s: %q is not a command", pr.Name, m[1])
+					}
+					for _, f := range flagRe.FindAllStringSubmatch(m[1]+" "+m[2], -1) {
+						if c.Flags().Lookup(f[1]) == nil && c.InheritedFlags().Lookup(f[1]) == nil {
+							t.Errorf("%s: %s has no flag --%s", pr.Name, c.CommandPath(), f[1])
+						}
+					}
+				}
+			}
+		}
 	}
 }
 

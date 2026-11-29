@@ -102,9 +102,13 @@ func (a *app) serverCreateCmd() *cobra.Command {
 		Short: "Create a server",
 		Long: `Create one server. It costs money from the moment it is created: check the price with --dry-run first.
 
-The operation succeeds when the server is active, which is before it reboots itself once.`,
+The operation succeeds when the server is active, which is before it reboots itself once.
+
+--reserved-ip makes an unassigned Reserved IP of the project the server's primary IPv4 instead of a new
+address; it is free while it is.`,
 		Example: `  xverctl server create --hostname web-01 --plan g-2vcpu-8gb --image ubuntu-24-04-lts --ssh-key laptop --dry-run
-  xverctl server create --hostname web-01 --plan g-2vcpu-8gb --image ubuntu-24-04-lts --wait --timeout 15m --idempotency-key "$CI_JOB_ID-web-01"`,
+  xverctl server create --hostname web-01 --plan g-2vcpu-8gb --image ubuntu-24-04-lts --wait --timeout 15m --idempotency-key "$CI_JOB_ID-web-01"
+  xverctl server create --hostname web-02 --plan g-2vcpu-8gb --image ubuntu-24-04-lts --ssh-key laptop --reserved-ip 203.0.113.7 --wait`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			ctx := cmd.Context()
@@ -318,8 +322,9 @@ func (a *app) serverDeleteCmd() *cobra.Command {
 A server with termination protection cannot be deleted; only you can turn the protection off, on the
 server's page in the console. The token needs servers:delete.
 
---keep-ip keeps the server's public IPv4 as a Reserved IP of the project (needs reserved_ips:manage);
-it is billed by the hour once the server is gone, until it is attached to another server or released.`,
+--keep-ip keeps the server's public IPv4 as a Reserved IP of the project (needs reserved_ips:manage).
+Once the server is gone it is billed (60 THB a month, by the hour) until it is the primary IPv4 of
+another server ('server create --reserved-ip') or released.`,
 		Example: `  xverctl server delete web-01 --dry-run
   xverctl server delete web-01 --yes --wait
   xverctl server delete web-01 --keep-ip --yes`,

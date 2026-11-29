@@ -191,18 +191,35 @@ address, a bucket by its name and an access key by its access key ID.
 
 ```sh
 xverctl server delete web-01 --keep-ip --yes          # keep its IPv4 as a Reserved IP
-xverctl reserved-ip attach 203.0.113.7 --server web-02 --wait
-xverctl reserved-ip move 203.0.113.7 --server web-03 --wait
+xverctl server create --hostname web-02 --plan g-2vcpu-8gb --image ubuntu-24-04-lts --reserved-ip 203.0.113.7
+xverctl reserved-ip create                            # an extra address
+xverctl reserved-ip attach 203.0.113.8 --server web-02 --wait
+xverctl reserved-ip move 203.0.113.8 --server web-03 --wait
 
 xverctl storage enable
 xverctl storage bucket create my-backups
-(umask 077; xverctl storage key create --name backup --bucket my-backups --format aws > xver-aws.conf)
-AWS_CONFIG_FILE=xver-aws.conf aws --profile xver s3 cp ./backup.tar.gz s3://my-backups/
+(umask 077; xverctl storage key create --name backup --bucket my-backups --format rclone > xver-rclone.conf)
+rclone --config xver-rclone.conf copy ./backups xver:my-backups/
+xverctl storage bucket public my-site                 # https://my-site.bkk1.xverstorage.com/<object>
+xverctl storage bucket cors set my-site --origin https://example.com --method GET
 ```
 
+A Reserved IP costs 60 THB a month, billed by the hour, while it is unassigned or attached as an
+extra address, and nothing while it is a server's primary IPv4 (`server create --reserved-ip`). A
+primary IPv4 cannot be moved or detached while its server lives. `attach`, `move` and `detach`
+answer at once and are safe to repeat; while another one runs on the same address they fail with
+`reserved_ip_busy` (exit code 8). A server that is off takes an address at once and sets it up when
+it starts (`guest pending`).
+
+Object Storage belongs to the account, not to a project. The first 10 GB are free, then 0.5 THB per
+GB-month; there is no fee for data out or for requests. The S3 endpoint is
+`https://bkk1.xverstorage.com` (region `bkk1`, path-style). Make buckets with xverctl: an access key
+cannot create one, so an rclone remote needs `no_check_bucket = true` (the `rclone` format sets it).
 The secret of an access key is shown once, when it is made. `storage key config <id> --format
 aws|rclone|env --secret-file F` writes a configuration again later from a secret you kept.
+
 Accounts outside the beta get `reserved_ip_not_enabled` or `storage_not_available` (exit code 3).
+Tokens need `reserved_ips:read|manage|delete` and `storage:read|manage|delete`.
 
 ### Things that cost money or delete data
 
@@ -231,8 +248,9 @@ doing it twice. Pass your own key in CI (for example `"$CI_JOB_ID-web-01"`).
 ## AI agents
 
 `xverctl help agents` is a short guide written for AI agents (Claude Code, Codex, Cursor and others):
-signing in without prompts, `-o json`, exit codes, dry runs, retries, what needs a person and how to
-set up the MCP server. It is inside the binary and needs no network; `--json` prints it as JSON and
+signing in without prompts, `-o json`, exit codes, dry runs, retries, what needs a person, how to
+set up the MCP server, and the prices, token scopes and usual tasks of Reserved IPs and Object
+Storage. It is inside the binary and needs no network; `--json` prints it as JSON and
 `--full` prints every command, flag, JSON shape and example (the same text as the xverctl section of
 https://xver.cloud/llms-full.txt). Every `--help` ends with a pointer to it. When xverctl runs
 under an AI agent or with its output going to a program, an error gets one extra line pointing

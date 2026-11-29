@@ -1,0 +1,94 @@
+package cli
+
+// agentProducts is the part of the agent guide about products whose use takes more than one
+// command: when to use them, what they cost, the scopes a token needs, the usual tasks step by step
+// and what their answers mean. 'xverctl help agents', its --json and --full, and SKILL.md say the
+// same; change them together.
+var agentProducts = []agentProduct{
+	{
+		Name:     "Reserved IPs (beta)",
+		Commands: "xverctl reserved-ip list|get|features|create|delete|attach|move|detach|activity; server delete --keep-ip; server create --reserved-ip",
+		When:     "The person wants a public IPv4 address that stays the same when a server is replaced, moves to another server without a reboot (fail-over, blue-green), or outlives the server it is on.",
+		Beta:     "An account outside the beta gets reserved_ip_not_enabled (exit code 3) from every Reserved IP command. 'xverctl reserved-ip features -o json' says whether it is open (enabled), the price, the locations and the limit.",
+		Price:    "60 THB a month, billed by the hour, while the address is unassigned or attached to a server as an extra address; free while it is a server's primary (main) IPv4. In the JSON, billed says whether it is billed now and charged_this_month what it cost this month.",
+		Scopes: []string{
+			"reserved_ips:read to list and look",
+			"reserved_ips:manage to reserve, attach, move and detach, and for server create --reserved-ip and server delete --keep-ip; attach and move also need servers:manage on the servers",
+			"reserved_ips:delete to release an address",
+		},
+		Workflows: []agentWorkflow{
+			{"Reserve an address and attach it to a server", []string{
+				"xverctl reserved-ip features -o json: check enabled, tell the person the price and that it is billed while not a primary IPv4.",
+				"After a yes: xverctl reserved-ip create --idempotency-key <task>-reserved-ip -o json, and keep the address it answers.",
+				"xverctl reserved-ip attach <address> --server <server> --wait -o json (a server of the same project).",
+				"Read attachment.guest: configured means done; manual means tell the person to run attachment.manual_setup.linux (or .windows) inside the server; pending means the server is off and the address is set up when it starts.",
+			}},
+			{"Move an address to another server (fail-over)", []string{
+				"xverctl reserved-ip move <address> --server <other server> --wait -o json. It is live, needs no reboot and is never billed on the way.",
+				"A server's primary IPv4 (attachment.role primary) cannot be moved or detached (reserved_ip_primary, exit code 8) until that server is deleted.",
+			}},
+			{"Keep the address of a server that is deleted", []string{
+				"xverctl server delete <server> --keep-ip --dry-run -o json, then tell the person what is lost and that the address stays, billed until it is a primary IPv4 again.",
+				"After a clear yes: xverctl server delete <server> --keep-ip --yes --wait -o json. The address is now an unassigned Reserved IP of the project.",
+			}},
+			{"Create a server on a Reserved IP", []string{
+				"xverctl server create ... --reserved-ip <address> --dry-run -o json: the address must be unassigned and in the same project.",
+				"Run it again without --dry-run, with --wait and an --idempotency-key. The address becomes the server's primary IPv4 and is free while it is.",
+			}},
+			{"Give an address back", []string{
+				"xverctl reserved-ip detach <address> --wait -o json if it is attached (a primary IPv4 cannot be detached).",
+				"Tell the person the address is gone for good and may go to another account. Only after a clear yes: xverctl reserved-ip delete <address> --yes -o json (it has no --dry-run).",
+			}},
+		},
+		Notes: []string{
+			"A Reserved IP is named by its address and belongs to a project; it attaches only to servers of that project.",
+			"attach, move and detach answer at once with status attaching or detaching; --wait polls until it is done (5 minutes by default, then exit code 9: look again with 'xverctl reserved-ip get').",
+			"attach, move and detach take no idempotency key and are safe to repeat: the same request again only answers the state. While another attach, move or detach of the address runs they fail with reserved_ip_busy (409, exit code 8): poll 'xverctl reserved-ip get' until status is attached or unassigned, then try once more.",
+			"Attaching to a server that is off is accepted at once: guest pending, reason server_off. attachment.reason and attachment.message say why it is not set up inside a server.",
+			"reserved_ip_limit (exit code 7): the account holds as many as it may; the person asks for more in a support ticket in the console. The list answers quota (used, limit).",
+			"'xverctl reserved-ip activity' lists what was done to an address and what it was charged; its descriptions are in Thai.",
+		},
+	},
+	{
+		Name:     "Object Storage (beta)",
+		Commands: "xverctl storage show|enable|usage|cap; storage bucket list|get|create|public|private|delete|cors get|set|clear; storage key list|get|create|delete|config",
+		When:     "The person wants to keep files (backups, logs, media, a static site's assets) in S3 buckets and use them with aws-cli, rclone or an S3 SDK. It belongs to the account, not to a project: no --project.",
+		Beta:     "An account outside the beta gets storage_not_available (exit code 3). 'xverctl storage show -o json' says whether it is enabled, whether it can be enabled now (eligible) and why not (reason).",
+		Price:    "The first 10 GB of the account are free, then 0.5 THB per GB-month, billed by the hour. No fees for data out or for requests. Speed: 200 Mbit/s with identity verification level 1, 500 Mbit/s with level 2. 'xverctl storage cap <size>' limits what the account may store.",
+		Scopes: []string{
+			"storage:read to look",
+			"storage:manage to enable it, set the cap, make buckets and keys, make a bucket public or private and set CORS",
+			"storage:delete to delete a bucket or a key",
+		},
+		Workflows: []agentWorkflow{
+			{"Start", []string{
+				"xverctl storage show -o json. If enabled is false, tell the person the price, then after a yes: xverctl storage enable -o json (it needs a verified identity and credit; kyc_required is exit code 5).",
+			}},
+			{"A bucket and a key for a backup job", []string{
+				"xverctl storage bucket create <bucket> -o json: private, the name shared by every account (bucket_name_taken, exit code 8: pick another).",
+				"(umask 077; xverctl storage key create --name <job> --bucket <bucket> --format rclone > xver-rclone.conf): the secret goes straight to a file only the person can read. Use --format aws for an aws-cli profile, env for environment variables, --permission read_only for a key that only reads.",
+				"rclone --config xver-rclone.conf copy ./backups xver:<bucket>/ (or AWS_CONFIG_FILE=xver-aws.conf aws --profile xver s3 cp ./file s3://<bucket>/).",
+			}},
+			{"Configure another machine with an existing key", []string{
+				"xverctl storage key config <access-key-id> --format rclone|aws|env --secret-file <file> > <config file>. Without --secret-file or --secret-stdin a placeholder stands where the secret goes.",
+				"The API never shows a secret again: if it is lost, make a new key and, after a clear yes, delete the old one.",
+			}},
+			{"Serve files to the public or to a web page", []string{
+				"xverctl storage bucket public <bucket> -o json: anyone may read its objects (not list them) at https://<bucket>.bkk1.xverstorage.com/<object>. 'xverctl storage bucket private <bucket>' closes it again.",
+				"Browsers on another site need CORS: xverctl storage bucket cors set <bucket> --origin https://example.com --method GET --method PUT --header '*'. 'cors get' shows the rules, 'cors clear' removes them.",
+			}},
+			{"Delete", []string{
+				"xverctl storage bucket get <bucket> -o json shows what is in it (size_bytes, object_count). A bucket must be empty; --force deletes every object in it too, for good. Tell the person, and only after a clear yes run xverctl storage bucket delete <bucket> [--force] --yes -o json (it has no --dry-run).",
+				"xverctl storage key delete <access-key-id> --yes -o json, after a clear yes: whatever uses the key stops working at once.",
+			}},
+		},
+		Notes: []string{
+			"S3 endpoint https://bkk1.xverstorage.com, region bkk1, path-style addressing; 'storage key config' and 'storage key create --format' write all of it.",
+			"Make buckets with xverctl, not with an S3 client: an access key cannot create, delete or make public a bucket. An rclone remote therefore needs no_check_bucket = true, or rclone copy stops on CreateBucket; the rclone format sets it.",
+			"An Object Storage secret_access_key is in the answer of 'storage key create' only. Never show it in the conversation or a log.",
+			"bucket create and key create send an Idempotency-Key (--idempotency-key to choose it): a retry with the same key never makes a second bucket or key.",
+			"storage_not_enabled (exit code 8): run 'xverctl storage enable' first. storage_limit (exit code 7): as many buckets or keys as the account may have. storage_write_blocked (exit code 7): the credit does not cover the usage, writes stop and reading and deleting still work; storage_suspended (exit code 7): unpaid. The person tops up in the console.",
+			"'xverctl storage usage --range 24h|7d|30d|90d' shows what was stored over time; 'storage show' has tenant.month_to_date in THB.",
+		},
+	},
+}
