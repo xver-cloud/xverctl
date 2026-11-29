@@ -463,6 +463,7 @@ secret_access_key = %[2]s
 endpoint = %[3]s
 region = %[4]s
 force_path_style = true
+no_check_bucket = true
 `, k.AccessKeyID, k.Secret, k.Endpoint, k.Region, k.Name, k.Label), nil
 	case "env":
 		return fmt.Sprintf(`# Environment of S3 clients for the XVer Object Storage key %[1]s%[5]s.

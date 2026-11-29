@@ -126,7 +126,7 @@ func TestStorageKeyConfig(t *testing.T) {
 	f.json("GET /v2/storage/keys/XVKTEST1", 200, `{"access_key_id":"XVKTEST1","name":"backup","permission":"read_write","all_buckets":false,"buckets":["qa"],"created_at":"2026-11-29T00:00:00Z"}`)
 
 	r := f.run(t, runOpts{}, "storage", "key", "create", "--name", "backup", "--bucket", "qa", "--format", "rclone", "--profile-name", "xv")
-	if r.code != 0 || !strings.Contains(r.stdout, "[xv]\ntype = s3\nprovider = Other\naccess_key_id = XVKTEST1\nsecret_access_key = s3cr3t-value\nendpoint = https://bkk1.xverstorage.com\nregion = bkk1\nforce_path_style = true") {
+	if r.code != 0 || !strings.Contains(r.stdout, "[xv]\ntype = s3\nprovider = Other\naccess_key_id = XVKTEST1\nsecret_access_key = s3cr3t-value\nendpoint = https://bkk1.xverstorage.com\nregion = bkk1\nforce_path_style = true\nno_check_bucket = true") {
 		t.Fatalf("exit %d\n%s\n%s", r.code, r.stdout, r.stderr)
 	}
 	if body := string(f.sent("POST")[0].Body); !strings.Contains(body, `"buckets":["qa"]`) || !strings.Contains(body, `"permission":"read_write"`) {
