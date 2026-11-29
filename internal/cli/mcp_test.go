@@ -73,7 +73,7 @@ func callTool(t *testing.T, cs *mcp.ClientSession, name string, args map[string]
 
 var readTools = []string{"backup_list", "backup_policy_get", "balance_get", "image_list", "operation_list", "operation_get", "plan_list", "pricing_get",
 	"project_list", "server_get", "server_list", "ssh_key_list", "token_info", "volume_get", "volume_list",
-	"reserved_ip_list", "reserved_ip_get", "reserved_ip_activity", "storage_get", "bucket_list", "storage_key_list"}
+	"reserved_ip_list", "reserved_ip_get", "reserved_ip_activity", "storage_get", "bucket_list", "storage_key_list", "container_list", "container_get", "container_logs"}
 
 func TestMCPToolsFollowFlagsAndScopes(t *testing.T) {
 	writes := []string{"backup_create", "server_create", "server_power", "server_rename", "server_resize", "volume_attach", "volume_create", "volume_detach"}

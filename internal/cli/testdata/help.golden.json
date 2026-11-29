@@ -495,6 +495,512 @@
       ]
     },
     {
+      "name": "container",
+      "path": "xverctl container",
+      "use": "container",
+      "aliases": [
+        "containers",
+        "app",
+        "apps"
+      ],
+      "short": "Container Apps: run an image or a GitHub repository at a public URL, scaled by its requests",
+      "commands": [
+        {
+          "name": "builds",
+          "path": "xverctl container builds",
+          "use": "builds \u003capp\u003e",
+          "short": "List the builds of a container app made from GitHub, newest first",
+          "flags": [
+            {
+              "name": "all",
+              "type": "bool",
+              "default": "false",
+              "usage": "fetch every page"
+            },
+            {
+              "name": "cursor",
+              "type": "string",
+              "default": "",
+              "usage": "the next_cursor of the previous page"
+            },
+            {
+              "name": "limit",
+              "type": "int",
+              "default": "0",
+              "usage": "items per page (1-100, the API's default is 25)"
+            }
+          ]
+        },
+        {
+          "name": "delete",
+          "path": "xverctl container delete",
+          "use": "delete \u003capp\u003e",
+          "aliases": [
+            "rm"
+          ],
+          "short": "Delete a container app with its domain and volumes, for good",
+          "flags": [
+            {
+              "name": "idempotency-key",
+              "type": "string",
+              "default": "",
+              "usage": "key that makes retrying this request safe (random when not given)"
+            },
+            {
+              "name": "yes",
+              "shorthand": "y",
+              "type": "bool",
+              "default": "false",
+              "usage": "do not ask for confirmation"
+            }
+          ]
+        },
+        {
+          "name": "deploy",
+          "path": "xverctl container deploy",
+          "use": "deploy \u003cname\u003e (--image \u003cimage\u003e | --github \u003cowner\u003e/\u003crepo\u003e --branch \u003cbranch\u003e)",
+          "aliases": [
+            "create"
+          ],
+          "short": "Deploy a new container app from an image or a GitHub repository",
+          "flags": [
+            {
+              "name": "arg",
+              "type": "stringArray",
+              "default": "[]",
+              "usage": "an argument of the command (repeatable)"
+            },
+            {
+              "name": "branch",
+              "type": "string",
+              "default": "",
+              "usage": "branch to build (with --github)"
+            },
+            {
+              "name": "command",
+              "type": "stringArray",
+              "default": "[]",
+              "usage": "the command instead of the image's entrypoint (repeat for each word)"
+            },
+            {
+              "name": "concurrency",
+              "type": "int",
+              "default": "0",
+              "usage": "requests one instance takes at a time (50 when deployed without it)"
+            },
+            {
+              "name": "cpu",
+              "type": "int",
+              "default": "0",
+              "usage": "millicores: 1000 is one vCPU (1000 when deployed without it)"
+            },
+            {
+              "name": "dockerfile",
+              "type": "string",
+              "default": "",
+              "usage": "path of the Dockerfile in the repository (Dockerfile)"
+            },
+            {
+              "name": "env",
+              "shorthand": "e",
+              "type": "stringArray",
+              "default": "[]",
+              "usage": "NAME=value (repeatable); NAME alone takes the value of NAME in this shell"
+            },
+            {
+              "name": "env-file",
+              "type": "string",
+              "default": "",
+              "usage": "a file of NAME=value lines ('#' starts a comment)"
+            },
+            {
+              "name": "github",
+              "type": "string",
+              "default": "",
+              "usage": "owner/repository of the connected GitHub to build"
+            },
+            {
+              "name": "idempotency-key",
+              "type": "string",
+              "default": "",
+              "usage": "key that makes retrying this request safe (random when not given)"
+            },
+            {
+              "name": "image",
+              "type": "string",
+              "default": "",
+              "usage": "image to run, such as nginx or ghcr.io/org/app[:tag]"
+            },
+            {
+              "name": "max-scale",
+              "type": "int",
+              "default": "0",
+              "usage": "most instances (3 when deployed without it)"
+            },
+            {
+              "name": "memory",
+              "type": "int",
+              "default": "0",
+              "usage": "MB of memory (512 when deployed without it)"
+            },
+            {
+              "name": "min-scale",
+              "type": "int",
+              "default": "-1",
+              "usage": "instances that always run; 0 scales to zero when idle (deploy only)"
+            },
+            {
+              "name": "port",
+              "type": "int",
+              "default": "0",
+              "usage": "the port the app listens on (8080 when deployed without it)"
+            },
+            {
+              "name": "pricing",
+              "type": "string",
+              "default": "",
+              "usage": "request_based (default: billed by what requests use) or instance_based"
+            },
+            {
+              "name": "registry-credential",
+              "type": "string",
+              "default": "",
+              "usage": "ID of the pull credential of a private registry"
+            },
+            {
+              "name": "request-timeout",
+              "type": "int",
+              "default": "0",
+              "usage": "seconds a request may take (300 when deployed without it)"
+            },
+            {
+              "name": "tag",
+              "type": "string",
+              "default": "",
+              "usage": "tag of the image (latest when left out)"
+            },
+            {
+              "name": "timeout",
+              "type": "duration",
+              "default": "15m0s",
+              "usage": "how long --wait waits"
+            },
+            {
+              "name": "wait",
+              "type": "bool",
+              "default": "false",
+              "usage": "wait until the app runs (or fails)"
+            }
+          ]
+        },
+        {
+          "name": "domain",
+          "path": "xverctl container domain",
+          "use": "domain",
+          "short": "The custom domain of a container app",
+          "commands": [
+            {
+              "name": "add",
+              "path": "xverctl container domain add",
+              "use": "add \u003capp\u003e \u003cdomain\u003e",
+              "short": "Add a custom domain (one per app); then add its TXT record and point it at dns_target"
+            },
+            {
+              "name": "list",
+              "path": "xverctl container domain list",
+              "use": "list \u003capp\u003e",
+              "short": "Show the custom domain of a container app and the DNS records it needs"
+            },
+            {
+              "name": "remove",
+              "path": "xverctl container domain remove",
+              "use": "remove \u003capp\u003e \u003cdomain-id\u003e",
+              "aliases": [
+                "delete",
+                "rm"
+              ],
+              "short": "Remove the custom domain of a container app",
+              "flags": [
+                {
+                  "name": "idempotency-key",
+                  "type": "string",
+                  "default": "",
+                  "usage": "key that makes retrying this request safe (random when not given)"
+                },
+                {
+                  "name": "yes",
+                  "shorthand": "y",
+                  "type": "bool",
+                  "default": "false",
+                  "usage": "do not ask for confirmation"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "enable",
+          "path": "xverctl container enable",
+          "use": "enable",
+          "short": "Enable Container Apps for your account (once; the owner of a project enables them for it)"
+        },
+        {
+          "name": "env",
+          "path": "xverctl container env",
+          "use": "env",
+          "short": "Set the environment variables of a container app (their values are never shown)",
+          "commands": [
+            {
+              "name": "clear",
+              "path": "xverctl container env clear",
+              "use": "clear \u003capp\u003e",
+              "short": "Remove every environment variable of a container app",
+              "flags": [
+                {
+                  "name": "timeout",
+                  "type": "duration",
+                  "default": "15m0s",
+                  "usage": "how long --wait waits"
+                },
+                {
+                  "name": "wait",
+                  "type": "bool",
+                  "default": "false",
+                  "usage": "wait until the app runs (or fails)"
+                }
+              ]
+            },
+            {
+              "name": "set",
+              "path": "xverctl container env set",
+              "use": "set \u003capp\u003e (--env NAME=value ... | --env-file \u003cfile\u003e)",
+              "short": "Replace every environment variable of a container app",
+              "flags": [
+                {
+                  "name": "env",
+                  "shorthand": "e",
+                  "type": "stringArray",
+                  "default": "[]",
+                  "usage": "NAME=value (repeatable); NAME alone takes the value of NAME in this shell"
+                },
+                {
+                  "name": "env-file",
+                  "type": "string",
+                  "default": "",
+                  "usage": "a file of NAME=value lines ('#' starts a comment)"
+                },
+                {
+                  "name": "timeout",
+                  "type": "duration",
+                  "default": "15m0s",
+                  "usage": "how long --wait waits"
+                },
+                {
+                  "name": "wait",
+                  "type": "bool",
+                  "default": "false",
+                  "usage": "wait until the app runs (or fails)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "features",
+          "path": "xverctl container features",
+          "use": "features",
+          "short": "Show whether Container Apps are enabled for the project's owner, and their prices"
+        },
+        {
+          "name": "get",
+          "path": "xverctl container get",
+          "use": "get \u003capp\u003e",
+          "short": "Show a container app: status, URL, scaling, size, image and health (environment names only)"
+        },
+        {
+          "name": "list",
+          "path": "xverctl container list",
+          "use": "list",
+          "aliases": [
+            "ls"
+          ],
+          "short": "List the container apps of a project",
+          "flags": [
+            {
+              "name": "all",
+              "type": "bool",
+              "default": "false",
+              "usage": "fetch every page"
+            },
+            {
+              "name": "cursor",
+              "type": "string",
+              "default": "",
+              "usage": "the next_cursor of the previous page"
+            },
+            {
+              "name": "limit",
+              "type": "int",
+              "default": "0",
+              "usage": "items per page (1-100, the API's default is 25)"
+            },
+            {
+              "name": "status",
+              "type": "string",
+              "default": "",
+              "usage": "only pending, building, deploying, running, failed or stopped"
+            }
+          ]
+        },
+        {
+          "name": "logs",
+          "path": "xverctl container logs",
+          "use": "logs \u003capp\u003e",
+          "short": "Print the latest logs of a container app",
+          "flags": [
+            {
+              "name": "tail",
+              "type": "int",
+              "default": "200",
+              "usage": "lines from the end (at most 5000)"
+            }
+          ]
+        },
+        {
+          "name": "redeploy",
+          "path": "xverctl container redeploy",
+          "use": "redeploy \u003capp\u003e",
+          "short": "Deploy a container app again: another image tag, the newest image of its tag, or a new build",
+          "flags": [
+            {
+              "name": "branch",
+              "type": "string",
+              "default": "",
+              "usage": "branch to build (an app from GitHub)"
+            },
+            {
+              "name": "tag",
+              "type": "string",
+              "default": "",
+              "usage": "image tag to deploy"
+            },
+            {
+              "name": "timeout",
+              "type": "duration",
+              "default": "15m0s",
+              "usage": "how long --wait waits"
+            },
+            {
+              "name": "wait",
+              "type": "bool",
+              "default": "false",
+              "usage": "wait until the app runs (or fails)"
+            }
+          ]
+        },
+        {
+          "name": "restart",
+          "path": "xverctl container restart",
+          "use": "restart \u003capp\u003e",
+          "short": "Restart the instances of a container app",
+          "flags": [
+            {
+              "name": "timeout",
+              "type": "duration",
+              "default": "15m0s",
+              "usage": "how long --wait waits"
+            },
+            {
+              "name": "wait",
+              "type": "bool",
+              "default": "false",
+              "usage": "wait until the app runs (or fails)"
+            }
+          ]
+        },
+        {
+          "name": "update",
+          "path": "xverctl container update",
+          "use": "update \u003capp\u003e",
+          "short": "Change the scaling, size, port, timeout, concurrency or command of a container app",
+          "flags": [
+            {
+              "name": "arg",
+              "type": "stringArray",
+              "default": "[]",
+              "usage": "an argument of the command (repeatable)"
+            },
+            {
+              "name": "command",
+              "type": "stringArray",
+              "default": "[]",
+              "usage": "the command instead of the image's entrypoint (repeat for each word)"
+            },
+            {
+              "name": "concurrency",
+              "type": "int",
+              "default": "0",
+              "usage": "requests one instance takes at a time (50 when deployed without it)"
+            },
+            {
+              "name": "cpu",
+              "type": "int",
+              "default": "0",
+              "usage": "millicores: 1000 is one vCPU (1000 when deployed without it)"
+            },
+            {
+              "name": "max-scale",
+              "type": "int",
+              "default": "0",
+              "usage": "most instances (3 when deployed without it)"
+            },
+            {
+              "name": "memory",
+              "type": "int",
+              "default": "0",
+              "usage": "MB of memory (512 when deployed without it)"
+            },
+            {
+              "name": "min-scale",
+              "type": "int",
+              "default": "-1",
+              "usage": "instances that always run; 0 scales to zero when idle (deploy only)"
+            },
+            {
+              "name": "port",
+              "type": "int",
+              "default": "0",
+              "usage": "the port the app listens on (8080 when deployed without it)"
+            },
+            {
+              "name": "request-timeout",
+              "type": "int",
+              "default": "0",
+              "usage": "seconds a request may take (300 when deployed without it)"
+            },
+            {
+              "name": "timeout",
+              "type": "duration",
+              "default": "15m0s",
+              "usage": "how long --wait waits"
+            },
+            {
+              "name": "wait",
+              "type": "bool",
+              "default": "false",
+              "usage": "wait until the app runs (or fails)"
+            }
+          ]
+        },
+        {
+          "name": "usage",
+          "path": "xverctl container usage",
+          "use": "usage \u003capp\u003e",
+          "short": "Show what a container app cost this month and the account's free allowance"
+        }
+      ]
+    },
+    {
       "name": "image",
       "path": "xverctl image",
       "use": "image",
@@ -556,7 +1062,7 @@
           "name": "toolsets",
           "type": "stringSlice",
           "default": "[]",
-          "usage": "only these toolsets: token,projects,catalog,billing,servers,volumes,backups,ssh_keys,operations,reserved_ips,storage"
+          "usage": "only these toolsets: token,projects,catalog,billing,servers,volumes,backups,ssh_keys,operations,reserved_ips,storage,containers"
         }
       ]
     },

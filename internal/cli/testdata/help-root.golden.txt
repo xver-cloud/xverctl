@@ -15,6 +15,7 @@ Available Commands:
   backup      Manage the backups of servers
   balance     Show the credit of your account
   completion  Generate the autocompletion script for the specified shell
+  container   Container Apps: run an image or a GitHub repository at a public URL, scaled by its requests
   help        Help about any command; --json prints every command, flag and exit code
   image       Operating systems
   mcp         Run an MCP server on standard input and output for AI agents

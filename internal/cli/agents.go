@@ -164,7 +164,7 @@ func newAgentGuide() agentGuide {
 		"Tell the person the price, every warning and every blocker.",
 		"Only after a clear yes from the person, run it again without --dry-run, with --yes where it asks.",
 	}
-	g.Changes.ConfirmCommands = []string{"delete", "backup restore", "server shutdown", "server reboot", "server resize", "reserved-ip delete", "storage bucket delete", "storage key delete", "token revoke"}
+	g.Changes.ConfirmCommands = []string{"delete", "backup restore", "server shutdown", "server reboot", "server resize", "reserved-ip delete", "storage bucket delete", "storage key delete", "container delete", "token revoke"}
 
 	g.Retries = []string{
 		"Give writes your own --idempotency-key, the same on every try: 16 to 100 letters, digits, '_' or '-' (for example <task>-<hostname>-<date>).",

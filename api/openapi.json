@@ -26,6 +26,22 @@
       }
     },
     "schemas": {
+      "AddDomainRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "domain": {
+            "description": "One custom domain per app.",
+            "maxLength": 253,
+            "minLength": 3,
+            "pattern": "^[A-Za-z0-9.-]+$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "domain"
+        ],
+        "type": "object"
+      },
       "Backup": {
         "additionalProperties": true,
         "properties": {
@@ -300,7 +316,13 @@
               "capacity_unavailable",
               "storage_unavailable",
               "service_paused",
-              "maintenance"
+              "maintenance",
+              "conflict",
+              "action_not_allowed",
+              "containers_not_enabled",
+              "marketplace_unavailable",
+              "agent_offline",
+              "consent_required"
             ],
             "type": "string"
           },
@@ -440,6 +462,619 @@
         ],
         "type": "object"
       },
+      "ContainerApp": {
+        "additionalProperties": true,
+        "properties": {
+          "config": {
+            "$ref": "#/components/schemas/ContainerConfig",
+            "description": "null in a list; get the app for it."
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "endpoint": {
+            "$ref": "#/components/schemas/ContainerEndpoint",
+            "description": "null until it runs."
+          },
+          "health": {
+            "$ref": "#/components/schemas/ContainerHealth",
+            "description": "Only when the app is got, and while it runs or deploys."
+          },
+          "id": {
+            "description": "The ID of a container app.",
+            "type": "string"
+          },
+          "last_deployed_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "pricing_type": {
+            "enum": [
+              "request_based",
+              "instance_based"
+            ],
+            "type": "string"
+          },
+          "project_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "scaling": {
+            "$ref": "#/components/schemas/ContainerScaling"
+          },
+          "source": {
+            "$ref": "#/components/schemas/ContainerSource"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "building",
+              "deploying",
+              "running",
+              "failed",
+              "stopped"
+            ],
+            "type": "string"
+          },
+          "status_message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "suspended_reason": {
+            "description": "unpaid while the account's credit does not cover it; null otherwise.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "project_id",
+          "name",
+          "status",
+          "status_message",
+          "suspended_reason",
+          "endpoint",
+          "pricing_type",
+          "scaling",
+          "source",
+          "config",
+          "health",
+          "last_deployed_at",
+          "created_at",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "ContainerAppList": {
+        "additionalProperties": true,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/ContainerApp"
+            },
+            "type": "array"
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "data",
+          "next_cursor"
+        ],
+        "type": "object"
+      },
+      "ContainerBuild": {
+        "additionalProperties": true,
+        "properties": {
+          "branch": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "commit_sha": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "completed_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "image_tag": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "started_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "building",
+              "pushing",
+              "completed",
+              "failed"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "message",
+          "branch",
+          "commit_sha",
+          "image_tag",
+          "started_at",
+          "completed_at",
+          "created_at"
+        ],
+        "type": "object"
+      },
+      "ContainerBuildList": {
+        "additionalProperties": true,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/ContainerBuild"
+            },
+            "type": "array"
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "data",
+          "next_cursor"
+        ],
+        "type": "object"
+      },
+      "ContainerConfig": {
+        "additionalProperties": true,
+        "properties": {
+          "args": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "command": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "concurrency": {
+            "description": "Requests one instance takes at a time.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "cpu_millicores": {
+            "description": "1000 is one vCPU.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "env_names": {
+            "description": "The names of the environment variables; their values are never returned.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "memory_mb": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "port": {
+            "description": "The port the app listens on.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "request_timeout_seconds": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "port",
+          "cpu_millicores",
+          "memory_mb",
+          "request_timeout_seconds",
+          "concurrency",
+          "command",
+          "args",
+          "env_names"
+        ],
+        "type": "object"
+      },
+      "ContainerDomain": {
+        "additionalProperties": true,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "dns_record_type": {
+            "description": "Then point the domain at dns_target with a record of this type.",
+            "enum": [
+              "A",
+              "CNAME"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dns_target": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "domain": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "txt_name": {
+            "description": "Add a TXT record with this name and txt_value to prove the domain is yours.",
+            "type": "string"
+          },
+          "txt_value": {
+            "type": "string"
+          },
+          "verified": {
+            "type": "boolean"
+          },
+          "verified_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "domain",
+          "verified",
+          "verified_at",
+          "txt_name",
+          "txt_value",
+          "dns_record_type",
+          "dns_target",
+          "created_at"
+        ],
+        "type": "object"
+      },
+      "ContainerDomainList": {
+        "additionalProperties": true,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/ContainerDomain"
+            },
+            "type": "array"
+          },
+          "next_cursor": {
+            "description": "Always null.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "data",
+          "next_cursor"
+        ],
+        "type": "object"
+      },
+      "ContainerEndpoint": {
+        "additionalProperties": true,
+        "properties": {
+          "custom_url": {
+            "description": "The verified custom domain, null without one.",
+            "format": "uri",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "url": {
+            "description": "The address the platform gives the app.",
+            "format": "uri",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "custom_url"
+        ],
+        "type": "object"
+      },
+      "ContainerEnvRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "env": {
+            "description": "Every variable the app gets: it replaces the whole set; [] removes them all.",
+            "items": {
+              "$ref": "#/components/schemas/EnvVar"
+            },
+            "maxItems": 100,
+            "type": "array"
+          }
+        },
+        "required": [
+          "env"
+        ],
+        "type": "object"
+      },
+      "ContainerFeatures": {
+        "additionalProperties": true,
+        "properties": {
+          "enabled": {
+            "description": "Whether the owner of the project enabled Container Apps.",
+            "type": "boolean"
+          },
+          "is_owner": {
+            "description": "Whether the token's user owns the project; only the owner enables it.",
+            "type": "boolean"
+          },
+          "pricing": {
+            "$ref": "#/components/schemas/ContainerPricing"
+          }
+        },
+        "required": [
+          "enabled",
+          "is_owner",
+          "pricing"
+        ],
+        "type": "object"
+      },
+      "ContainerHealth": {
+        "additionalProperties": true,
+        "properties": {
+          "reason": {
+            "description": "Why it is not ready, when it says.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "enum": [
+              "ready",
+              "not_ready",
+              "unknown"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "ContainerLogs": {
+        "additionalProperties": true,
+        "properties": {
+          "logs": {
+            "description": "What the app's instances wrote, oldest first.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "logs"
+        ],
+        "type": "object"
+      },
+      "ContainerPricing": {
+        "additionalProperties": true,
+        "properties": {
+          "free_gib_seconds": {
+            "format": "double",
+            "type": "number"
+          },
+          "free_requests": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "free_vcpu_seconds": {
+            "description": "Of every month, for the account.",
+            "format": "double",
+            "type": "number"
+          },
+          "gib_second": {
+            "description": "THB as decimal text. Do not parse it into a float.",
+            "pattern": "^-?[0-9]+(\\.[0-9]{1,6})?$",
+            "type": "string"
+          },
+          "million_requests": {
+            "description": "THB as decimal text. Do not parse it into a float.",
+            "pattern": "^-?[0-9]+(\\.[0-9]{1,6})?$",
+            "type": "string"
+          },
+          "registry_free_gb": {
+            "format": "double",
+            "type": "number"
+          },
+          "registry_gb_hour": {
+            "description": "Images the platform keeps for the account.",
+            "pattern": "^-?[0-9]+(\\.[0-9]{1,6})?$",
+            "type": "string"
+          },
+          "vcpu_second": {
+            "description": "THB as decimal text. Do not parse it into a float.",
+            "pattern": "^-?[0-9]+(\\.[0-9]{1,6})?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vcpu_second",
+          "gib_second",
+          "million_requests",
+          "free_vcpu_seconds",
+          "free_gib_seconds",
+          "free_requests",
+          "registry_gb_hour",
+          "registry_free_gb"
+        ],
+        "type": "object"
+      },
+      "ContainerScaling": {
+        "additionalProperties": true,
+        "properties": {
+          "max": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "min": {
+            "description": "Instances that always run; 0 scales to zero when idle.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "min",
+          "max"
+        ],
+        "type": "object"
+      },
+      "ContainerSource": {
+        "additionalProperties": true,
+        "properties": {
+          "enable_auto_update": {
+            "description": "Deploy again when a mutable tag gets a new image.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "image": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "image_pull_policy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "image_tag": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "registry_credential_id": {
+            "description": "The pull credential of a private registry.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "type": {
+            "description": "url: an image from a registry; github: a repository the platform builds; inline: a Dockerfile.",
+            "enum": [
+              "url",
+              "github",
+              "inline"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "image",
+          "image_tag"
+        ],
+        "type": "object"
+      },
+      "ContainerUsage": {
+        "additionalProperties": true,
+        "properties": {
+          "free": {
+            "description": "The free allowance of the account this month, used by all its apps.",
+            "items": {
+              "$ref": "#/components/schemas/FreeAllowance"
+            },
+            "type": "array"
+          },
+          "hourly": {
+            "description": "The average of this month per hour.",
+            "pattern": "^-?[0-9]+(\\.[0-9]{1,6})?$",
+            "type": "string"
+          },
+          "month_to_date": {
+            "description": "What the app was charged this month.",
+            "pattern": "^-?[0-9]+(\\.[0-9]{1,6})?$",
+            "type": "string"
+          },
+          "period": {
+            "description": "The month, YYYY-MM.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "period",
+          "month_to_date",
+          "hourly",
+          "free"
+        ],
+        "type": "object"
+      },
       "CreateBucketRequest": {
         "additionalProperties": false,
         "properties": {
@@ -450,6 +1085,124 @@
           }
         },
         "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "CreateContainerRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "args": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
+          "command": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 32,
+            "type": "array"
+          },
+          "concurrency": {
+            "default": 50,
+            "format": "int64",
+            "maximum": 1000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "cpu_millicores": {
+            "default": 1000,
+            "format": "int64",
+            "maximum": 8000,
+            "minimum": 100,
+            "type": "integer"
+          },
+          "env": {
+            "description": "PORT, when set, is the port.",
+            "items": {
+              "$ref": "#/components/schemas/EnvVar"
+            },
+            "maxItems": 100,
+            "type": "array"
+          },
+          "github": {
+            "$ref": "#/components/schemas/GitHubSource",
+            "description": "A repository of the account's connected GitHub (connect it in the console); the platform builds its Dockerfile."
+          },
+          "image": {
+            "description": "An image from a registry, such as nginx or ghcr.io/org/app. Or github.",
+            "maxLength": 512,
+            "type": "string"
+          },
+          "image_tag": {
+            "description": "latest when left out.",
+            "maxLength": 128,
+            "type": "string"
+          },
+          "max_scale": {
+            "default": 3,
+            "format": "int64",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "memory_mb": {
+            "default": 512,
+            "format": "int64",
+            "maximum": 16384,
+            "minimum": 128,
+            "type": "integer"
+          },
+          "min_scale": {
+            "description": "0 when left out: it scales to zero when idle (request_based keeps at least 1 warm).",
+            "format": "int64",
+            "maximum": 100,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "name": {
+            "description": "Lower-case letters, digits and -, starting with a letter; unique in the project.",
+            "pattern": "^[a-z]([-a-z0-9]{0,38}[a-z0-9])?$",
+            "type": "string"
+          },
+          "port": {
+            "default": 8080,
+            "format": "int64",
+            "maximum": 65535,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "pricing_type": {
+            "default": "request_based",
+            "description": "request_based bills what requests use; instance_based bills the instances that run.",
+            "enum": [
+              "request_based",
+              "instance_based"
+            ],
+            "type": "string"
+          },
+          "project_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "registry_credential_id": {
+            "description": "The pull credential of a private registry (xverctl registry credential list).",
+            "maxLength": 26,
+            "type": "string"
+          },
+          "request_timeout_seconds": {
+            "default": 300,
+            "format": "int64",
+            "maximum": 3600,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "project_id",
           "name"
         ],
         "type": "object"
@@ -540,6 +1293,39 @@
         ],
         "type": "object"
       },
+      "CreateStorageKeyRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "all_buckets": {
+            "description": "Or name the buckets.",
+            "type": "boolean"
+          },
+          "buckets": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100,
+            "type": "array"
+          },
+          "name": {
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          },
+          "permission": {
+            "enum": [
+              "read_only",
+              "read_write"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "permission"
+        ],
+        "type": "object"
+      },
       "CreateTokenRequest": {
         "additionalProperties": false,
         "properties": {
@@ -581,7 +1367,10 @@
                 "reserved_ips:delete",
                 "storage:read",
                 "storage:manage",
-                "storage:delete"
+                "storage:delete",
+                "containers:read",
+                "containers:manage",
+                "containers:delete"
               ],
               "type": "string"
             },
@@ -620,6 +1409,22 @@
         "required": [
           "operation"
         ],
+        "type": "object"
+      },
+      "DeployContainerRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "github_branch": {
+            "description": "For an app built from GitHub: build this branch.",
+            "maxLength": 255,
+            "type": "string"
+          },
+          "image_tag": {
+            "description": "Deploy this tag of the app's image. Left out: deploy the same tag again (a mutable tag pulls its newest image).",
+            "maxLength": 128,
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "DryRun": {
@@ -688,6 +1493,27 @@
         ],
         "type": "object"
       },
+      "EnvVar": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 128,
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+            "type": "string"
+          },
+          "value": {
+            "description": "Never returned.",
+            "maxLength": 32768,
+            "type": "string",
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "name",
+          "value"
+        ],
+        "type": "object"
+      },
       "FieldError": {
         "additionalProperties": true,
         "properties": {
@@ -701,6 +1527,64 @@
         "required": [
           "field",
           "message"
+        ],
+        "type": "object"
+      },
+      "FreeAllowance": {
+        "additionalProperties": true,
+        "properties": {
+          "limit": {
+            "format": "double",
+            "type": "number"
+          },
+          "unit": {
+            "enum": [
+              "vcpu_seconds",
+              "gib_seconds",
+              "requests"
+            ],
+            "type": "string"
+          },
+          "used": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "used",
+          "limit",
+          "unit"
+        ],
+        "type": "object"
+      },
+      "GitHubSource": {
+        "additionalProperties": false,
+        "properties": {
+          "branch": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "dockerfile_path": {
+            "description": "Dockerfile when left out.",
+            "maxLength": 255,
+            "type": "string"
+          },
+          "owner": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "repository": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "owner",
+          "repository",
+          "branch"
         ],
         "type": "object"
       },
@@ -762,6 +1646,59 @@
         "required": [
           "data",
           "next_cursor"
+        ],
+        "type": "object"
+      },
+      "NewStorageKey": {
+        "additionalProperties": true,
+        "properties": {
+          "access_key_id": {
+            "type": "string"
+          },
+          "all_buckets": {
+            "type": "boolean"
+          },
+          "buckets": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "endpoint": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "permission": {
+            "enum": [
+              "read_only",
+              "read_write"
+            ],
+            "type": "string"
+          },
+          "region": {
+            "type": "string"
+          },
+          "secret_access_key": {
+            "description": "Shown this once; it is not kept anywhere it can be read again.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "access_key_id",
+          "secret_access_key",
+          "name",
+          "permission",
+          "all_buckets",
+          "buckets",
+          "endpoint",
+          "region",
+          "created_at"
         ],
         "type": "object"
       },
@@ -1000,7 +1937,13 @@
               "capacity_unavailable",
               "storage_unavailable",
               "service_paused",
-              "maintenance"
+              "maintenance",
+              "conflict",
+              "action_not_allowed",
+              "containers_not_enabled",
+              "marketplace_unavailable",
+              "agent_offline",
+              "consent_required"
             ],
             "type": "string"
           },
@@ -1281,7 +2224,13 @@
               "capacity_unavailable",
               "storage_unavailable",
               "service_paused",
-              "maintenance"
+              "maintenance",
+              "conflict",
+              "action_not_allowed",
+              "containers_not_enabled",
+              "marketplace_unavailable",
+              "agent_offline",
+              "consent_required"
             ],
             "type": "string"
           },
@@ -2464,7 +3413,10 @@
                 "reserved_ips:delete",
                 "storage:read",
                 "storage:manage",
-                "storage:delete"
+                "storage:delete",
+                "containers:read",
+                "containers:manage",
+                "containers:delete"
               ],
               "type": "string"
             },
@@ -2565,6 +3517,72 @@
         "properties": {
           "public": {
             "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "UpdateContainerRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "args": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
+          "command": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 32,
+            "type": "array"
+          },
+          "concurrency": {
+            "format": "int64",
+            "maximum": 1000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "cpu_millicores": {
+            "format": "int64",
+            "maximum": 8000,
+            "minimum": 100,
+            "type": "integer"
+          },
+          "enable_auto_update": {
+            "type": "boolean"
+          },
+          "max_scale": {
+            "format": "int64",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "memory_mb": {
+            "format": "int64",
+            "maximum": 16384,
+            "minimum": 128,
+            "type": "integer"
+          },
+          "min_scale": {
+            "description": "Scaling to zero is chosen when the app is created.",
+            "format": "int64",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "port": {
+            "format": "int64",
+            "maximum": 65535,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "request_timeout_seconds": {
+            "format": "int64",
+            "maximum": 3600,
+            "minimum": 1,
+            "type": "integer"
           }
         },
         "type": "object"
@@ -2789,6 +3807,735 @@
           "billing"
         ],
         "x-required-scope": "billing:read"
+      }
+    },
+    "/containers": {
+      "get": {
+        "operationId": "listContainers",
+        "parameters": [
+          {
+            "description": "May be left out when the token has one project; with more it is project_required.",
+            "explode": false,
+            "in": "query",
+            "name": "project_id",
+            "schema": {
+              "description": "May be left out when the token has one project; with more it is project_required.",
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 25,
+              "format": "int64",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "next_cursor of the page before. Do not build or parse it.",
+            "explode": false,
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "description": "next_cursor of the page before. Do not build or parse it.",
+              "maxLength": 512,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only apps in this status.",
+            "explode": false,
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "description": "Only apps in this status.",
+              "enum": [
+                "pending",
+                "building",
+                "deploying",
+                "running",
+                "failed",
+                "stopped"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContainerAppList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "List the container apps of a project",
+        "tags": [
+          "containers"
+        ],
+        "x-required-scope": "containers:read"
+      },
+      "post": {
+        "description": "It answers at once with status pending; the app is built (GitHub) and deployed in the background. Poll it until it is running and has an endpoint. Billed by what it uses; the account has a free allowance every month.",
+        "operationId": "createContainer",
+        "parameters": [
+          {
+            "description": "Random, such as a UUID. Needed by every request that starts work, not by a dry run. The same key with the same request gets the same answer for 24 hours; with another request it is idempotency_mismatch.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "description": "Random, such as a UUID. Needed by every request that starts work, not by a dry run. The same key with the same request gets the same answer for 24 hours; with another request it is idempotency_mismatch.",
+              "maxLength": 100,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateContainerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContainerApp"
+                }
+              }
+            },
+            "description": "Created",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "description": "The operation.",
+                  "format": "uri-reference",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Deploy a container app from an image or a GitHub repository",
+        "tags": [
+          "containers"
+        ],
+        "x-required-scope": "containers:manage"
+      }
+    },
+    "/containers/enable": {
+      "post": {
+        "description": "Enabling it again answers the same. Container Apps of a project belong to its owner, who enables them.",
+        "operationId": "enableContainers",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContainerFeatures"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Enable Container Apps for the account of the token's user",
+        "tags": [
+          "containers"
+        ],
+        "x-required-scope": "containers:manage"
+      }
+    },
+    "/containers/features": {
+      "get": {
+        "operationId": "getContainerFeatures",
+        "parameters": [
+          {
+            "description": "May be left out when the token has one project; with more it is project_required.",
+            "explode": false,
+            "in": "query",
+            "name": "project_id",
+            "schema": {
+              "description": "May be left out when the token has one project; with more it is project_required.",
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContainerFeatures"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Whether Container Apps are enabled for a project's owner, and their prices",
+        "tags": [
+          "containers"
+        ],
+        "x-required-scope": "containers:read"
+      }
+    },
+    "/containers/{container_id}": {
+      "delete": {
+        "operationId": "deleteContainer",
+        "parameters": [
+          {
+            "description": "The ID of a container app: 26 letters and digits.",
+            "in": "path",
+            "name": "container_id",
+            "required": true,
+            "schema": {
+              "description": "The ID of a container app: 26 letters and digits.",
+              "pattern": "^[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Delete a container app, its domain and its volumes, for good",
+        "tags": [
+          "containers"
+        ],
+        "x-destructive": true,
+        "x-required-scope": "containers:delete"
+      },
+      "get": {
+        "operationId": "getContainer",
+        "parameters": [
+          {
+            "description": "The ID of a container app: 26 letters and digits.",
+            "in": "path",
+            "name": "container_id",
+            "required": true,
+            "schema": {
+              "description": "The ID of a container app: 26 letters and digits.",
+              "pattern": "^[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContainerApp"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Get a container app, with its health",
+        "tags": [
+          "containers"
+        ],
+        "x-required-scope": "containers:read"
+      },
+      "patch": {
+        "description": "It is deployed again with the change (status deploying). Not while it is building or deploying (conflict).",
+        "operationId": "updateContainer",
+        "parameters": [
+          {
+            "description": "The ID of a container app: 26 letters and digits.",
+            "in": "path",
+            "name": "container_id",
+            "required": true,
+            "schema": {
+              "description": "The ID of a container app: 26 letters and digits.",
+              "pattern": "^[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateContainerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContainerApp"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Change the scaling, size, port, timeout, concurrency or command of a container app",
+        "tags": [
+          "containers"
+        ],
+        "x-required-scope": "containers:manage"
+      }
+    },
+    "/containers/{container_id}/builds": {
+      "get": {
+        "description": "An app from an image has none: every deploy pulls its image.",
+        "operationId": "listContainerBuilds",
+        "parameters": [
+          {
+            "description": "The ID of a container app: 26 letters and digits.",
+            "in": "path",
+            "name": "container_id",
+            "required": true,
+            "schema": {
+              "description": "The ID of a container app: 26 letters and digits.",
+              "pattern": "^[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}$",
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 25,
+              "format": "int64",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "next_cursor of the page before. Do not build or parse it.",
+            "explode": false,
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "description": "next_cursor of the page before. Do not build or parse it.",
+              "maxLength": 512,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContainerBuildList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "List the builds of a container app made from GitHub, newest first",
+        "tags": [
+          "containers"
+        ],
+        "x-required-scope": "containers:read"
+      }
+    },
+    "/containers/{container_id}/deploy": {
+      "post": {
+        "description": "An image app pulls the tag again (or image_tag); a GitHub app is built again (or github_branch). Not while a build runs (conflict).",
+        "operationId": "deployContainer",
+        "parameters": [
+          {
+            "description": "The ID of a container app: 26 letters and digits.",
+            "in": "path",
+            "name": "container_id",
+            "required": true,
+            "schema": {
+              "description": "The ID of a container app: 26 letters and digits.",
+              "pattern": "^[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeployContainerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContainerApp"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Deploy a container app again, with another image tag or branch",
+        "tags": [
+          "containers"
+        ],
+        "x-required-scope": "containers:manage"
+      }
+    },
+    "/containers/{container_id}/domains": {
+      "get": {
+        "operationId": "listContainerDomains",
+        "parameters": [
+          {
+            "description": "The ID of a container app: 26 letters and digits.",
+            "in": "path",
+            "name": "container_id",
+            "required": true,
+            "schema": {
+              "description": "The ID of a container app: 26 letters and digits.",
+              "pattern": "^[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContainerDomainList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "List the custom domain of a container app",
+        "tags": [
+          "containers"
+        ],
+        "x-required-scope": "containers:read"
+      },
+      "post": {
+        "description": "Then add the TXT record and point the domain at dns_target; it is verified in the background (verified).",
+        "operationId": "addContainerDomain",
+        "parameters": [
+          {
+            "description": "The ID of a container app: 26 letters and digits.",
+            "in": "path",
+            "name": "container_id",
+            "required": true,
+            "schema": {
+              "description": "The ID of a container app: 26 letters and digits.",
+              "pattern": "^[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddDomainRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContainerDomain"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Add a custom domain to a container app",
+        "tags": [
+          "containers"
+        ],
+        "x-required-scope": "containers:manage"
+      }
+    },
+    "/containers/{container_id}/domains/{domain_id}": {
+      "delete": {
+        "operationId": "deleteContainerDomain",
+        "parameters": [
+          {
+            "description": "The ID of a container app: 26 letters and digits.",
+            "in": "path",
+            "name": "container_id",
+            "required": true,
+            "schema": {
+              "description": "The ID of a container app: 26 letters and digits.",
+              "pattern": "^[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "domain_id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "pattern": "^[A-Za-z0-9-]+$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Remove a custom domain from a container app",
+        "tags": [
+          "containers"
+        ],
+        "x-required-scope": "containers:manage"
+      }
+    },
+    "/containers/{container_id}/env": {
+      "put": {
+        "description": "The values are never returned, so the request carries every variable. It is deployed again.",
+        "operationId": "setContainerEnv",
+        "parameters": [
+          {
+            "description": "The ID of a container app: 26 letters and digits.",
+            "in": "path",
+            "name": "container_id",
+            "required": true,
+            "schema": {
+              "description": "The ID of a container app: 26 letters and digits.",
+              "pattern": "^[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContainerEnvRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContainerApp"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Replace the environment variables of a container app",
+        "tags": [
+          "containers"
+        ],
+        "x-required-scope": "containers:manage"
+      }
+    },
+    "/containers/{container_id}/logs": {
+      "get": {
+        "operationId": "getContainerLogs",
+        "parameters": [
+          {
+            "description": "The ID of a container app: 26 letters and digits.",
+            "in": "path",
+            "name": "container_id",
+            "required": true,
+            "schema": {
+              "description": "The ID of a container app: 26 letters and digits.",
+              "pattern": "^[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Lines from the end.",
+            "explode": false,
+            "in": "query",
+            "name": "tail",
+            "schema": {
+              "default": 200,
+              "description": "Lines from the end.",
+              "format": "int64",
+              "maximum": 5000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContainerLogs"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Read the latest logs of a container app",
+        "tags": [
+          "containers"
+        ],
+        "x-required-scope": "containers:read"
+      }
+    },
+    "/containers/{container_id}/restart": {
+      "post": {
+        "operationId": "restartContainer",
+        "parameters": [
+          {
+            "description": "The ID of a container app: 26 letters and digits.",
+            "in": "path",
+            "name": "container_id",
+            "required": true,
+            "schema": {
+              "description": "The ID of a container app: 26 letters and digits.",
+              "pattern": "^[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContainerApp"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Restart the instances of a container app",
+        "tags": [
+          "containers"
+        ],
+        "x-required-scope": "containers:manage"
+      }
+    },
+    "/containers/{container_id}/usage": {
+      "get": {
+        "operationId": "getContainerUsage",
+        "parameters": [
+          {
+            "description": "The ID of a container app: 26 letters and digits.",
+            "in": "path",
+            "name": "container_id",
+            "required": true,
+            "schema": {
+              "description": "The ID of a container app: 26 letters and digits.",
+              "pattern": "^[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContainerUsage"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "What a container app cost this month, and the account's free allowance",
+        "tags": [
+          "containers"
+        ],
+        "x-required-scope": "containers:read"
       }
     },
     "/images": {
@@ -5195,6 +6942,21 @@
     },
     {
       "name": "storage"
+    },
+    {
+      "name": "containers"
+    },
+    {
+      "name": "marketplace"
+    },
+    {
+      "name": "firewall"
+    },
+    {
+      "name": "registry"
+    },
+    {
+      "name": "baremetal"
     }
   ]
 }

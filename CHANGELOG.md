@@ -6,6 +6,16 @@ Every 1.x works with API v2. Dates are UTC.
 
 ### Added
 
+- Container Apps: `xverctl container features|enable|list|get|deploy|update|env set|env clear|
+  redeploy|restart|logs|builds|usage|delete` and `container domain list|add|remove`. `deploy`
+  takes `--image` (with `--tag`, `--registry-credential`) or `--github owner/repo --branch`, the
+  port, CPU, memory, scaling, command, arguments and environment (`-e`, `--env-file`); it sends an
+  Idempotency-Key, and `--wait` polls until the app runs and prints its URL. Environment values are
+  write-only. Tokens need `containers:read|manage|delete`.
+- MCP toolset `containers`: `container_list`, `container_get`, `container_logs`; with
+  `--allow-write` `container_deploy`, `container_update`, `container_set_env`, `container_redeploy`;
+  with `--allow-delete` `container_delete` (expect_name and confirm).
+
 - `xverctl token create --name N [--storage read|write] [--bucket B]... [--scope S]...
   [--expires-in-days 7|30|90|365]` makes a narrower token from the token in use (`POST /v2/tokens`).
   A token with a storage permission is also an S3 key, like a Cloudflare R2 API token: the answer

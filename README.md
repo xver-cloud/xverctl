@@ -173,6 +173,8 @@ xverctl
 ├─ storage    show | enable | usage | cap                                         (beta)
 │             bucket list | get | create [--public] | public | private | delete [--force] | cors get|set|clear
 │             key config --format aws|rclone|env [--token-stdin] | list | get | delete (legacy keys)
+├─ container  features | enable | list | get | deploy | update | env set|clear | redeploy | restart
+│             | logs | builds | usage | delete | domain list|add|remove
 ├─ operation  list | get | wait
 ├─ audit      list
 ├─ token      show | create --name N [--storage read|write] [--bucket B]... [--scope S]... | list | revoke
@@ -228,6 +230,24 @@ working until deleted (`storage key list|delete`); `storage key create` is gone.
 Accounts outside the beta get `reserved_ip_not_enabled` or `storage_not_available` (exit code 3).
 Tokens need `reserved_ips:read|manage|delete` and `storage:read|manage|delete`.
 
+### Container Apps
+
+```sh
+xverctl container features                                  # enabled? prices
+xverctl container deploy web --image nginx --port 80 --wait # prints endpoint.url when it runs
+xverctl container update web --max-scale 5 --memory 1024 --wait
+xverctl container env set web --env-file .env --wait        # replaces every variable
+xverctl container redeploy web --tag 1.27 --wait
+xverctl container logs web --tail 100
+xverctl container delete web --yes
+```
+
+A container app runs an image (or a GitHub repository built from its Dockerfile) at a public https URL,
+scaled by its requests and down to zero when idle. It is billed by the vCPU-seconds, GiB-seconds and
+requests it uses, with a free allowance every month. Environment variable values are write-only. The
+project's owner enables Container Apps once (`xverctl container enable`); before that the commands fail
+with `containers_not_enabled` (exit code 8). Tokens need `containers:read|manage|delete`.
+
 ### Things that cost money or delete data
 
 - `--dry-run` checks everything and shows the price and what would be lost, without doing it.
@@ -278,13 +298,13 @@ XVER_TOKEN="$XVER_READ_TOKEN" xverctl server list -o json
 {"mcpServers": {"xver": {"command": "xverctl", "args": ["mcp"]}}}
 ```
 
-- It starts **read-only**: 21 tools to read the token, projects, plans, images, prices, credit,
-  servers, volumes, backups, SSH keys, operations, Reserved IPs and Object Storage.
+- It starts **read-only**: 24 tools to read the token, projects, plans, images, prices, credit,
+  servers, volumes, backups, SSH keys, operations, Reserved IPs, Object Storage and Container Apps.
 - `--allow-write` adds `server_create`, `server_power`, `server_rename`, `server_resize`,
   `volume_create`, `volume_attach`, `volume_detach`, `backup_create`, `reserved_ip_attach`,
-  `reserved_ip_move`, `reserved_ip_detach` and `bucket_create`, for the kinds the token may manage. Create, resize and backup tools only dry-run unless called with `dry_run=false`;
+  `reserved_ip_move`, `reserved_ip_detach`, `bucket_create`, `container_deploy`, `container_update`, `container_set_env` and `container_redeploy`, for the kinds the token may manage. Create, resize and backup tools only dry-run unless called with `dry_run=false`;
   shutdown, reboot and resize need `confirm=true`.
-- `--allow-delete` adds `server_delete`, `volume_delete`, `backup_delete` and `backup_restore`, only
+- `--allow-delete` adds `server_delete`, `volume_delete`, `backup_delete`, `backup_restore` and `container_delete`, only
   for the kinds the token has the delete level of. Each takes one item, its current name in
   `expect_name` and `confirm=true`; nothing is sent when the name differs.
 - `--allow-write` never adds delete tools and `--allow-delete` never adds write tools. No flag adds a

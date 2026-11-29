@@ -294,6 +294,7 @@ for scripts; the exit code tells what happened (see 'xverctl help exit-codes').`
 		a.backupCmd(),
 		a.reservedIPCmd(),
 		a.storageCmd(),
+		a.containerCmd(),
 		a.sshKeyCmd(),
 		a.operationCmd(),
 		a.auditCmd(),
