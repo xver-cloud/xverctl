@@ -2161,7 +2161,7 @@
             {
               "name": "config",
               "path": "xverctl storage key config",
-              "use": "config --format aws|rclone|env [--token-stdin]",
+              "use": "config --format aws|rclone|env [--token-stdin] [--secret-file \u003cfile\u003e | --secret-stdin]",
               "short": "Print a ready aws-cli, rclone or environment configuration for the S3 key of a token",
               "flags": [
                 {
@@ -2176,6 +2176,18 @@
                   "type": "string",
                   "default": "xver",
                   "usage": "name of the aws profile or rclone remote"
+                },
+                {
+                  "name": "secret-file",
+                  "type": "string",
+                  "default": "",
+                  "usage": "read the Secret Access Key from this file: only for a token made before 2026-11-30, whose secret the console showed once"
+                },
+                {
+                  "name": "secret-stdin",
+                  "type": "bool",
+                  "default": "false",
+                  "usage": "read the Secret Access Key from standard input: only for a token made before 2026-11-30, whose secret the console showed once"
                 },
                 {
                   "name": "token-stdin",

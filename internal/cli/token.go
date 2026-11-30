@@ -41,7 +41,13 @@ type tokenS3 struct {
 	Endpoint    string  `json:"endpoint"`
 	Region      string  `json:"region"`
 	LastUsedAt  *string `json:"last_used_at"`
+	// FromToken is s3.secret_from_token: false when the secret is random (a key given to a token made
+	// before 2026-11-30), so it cannot be worked out from the token. An API without the field means true.
+	FromToken *bool `json:"secret_from_token"`
 }
+
+// secretFromToken reports whether the Secret Access Key of the key is s3Secret of its token.
+func (k *tokenS3) secretFromToken() bool { return k.FromToken == nil || *k.FromToken }
 
 // tokenDetail is a token with its storage permission.
 type tokenDetail struct {
@@ -91,7 +97,9 @@ func (a *app) tokenCmd() *cobra.Command {
 A token with a storage permission is also an S3 key of Object Storage, like an R2 API token: it has an
 Access Key ID and a Secret Access Key for https://bkk1.xverstorage.com (region bkk1, path-style).
 Revoking or expiring the token stops both. 'xverctl storage key config' writes the S3 configuration of
-a token again at any time: the secret is derived from the token itself.`,
+a token again at any time: the secret is worked out from the token itself. A token made before
+2026-11-30 gets an S3 key when Object Storage is turned on for it in the console; that secret is random,
+shown there once, and 'storage key config' needs it (--secret-file or --secret-stdin).`,
 		Example: `  xverctl token show
   (umask 077; xverctl token create --name backup --storage write --bucket my-backups -o json > backup-token.json)
   xverctl token list
@@ -137,6 +145,11 @@ func (a *app) tokenShowCmd() *cobra.Command {
 					state = "not active"
 				}
 				fmt.Fprintf(w, "S3 key:      %s (%s)\n", output.Clean(t.S3.AccessKeyID), state)
+				if t.S3.secretFromToken() {
+					fmt.Fprintf(w, "S3 secret:   worked out from the token ('xverctl storage key config' writes it)\n")
+				} else {
+					fmt.Fprintf(w, "S3 secret:   shown once in the console; 'xverctl storage key config' needs it (--secret-file)\n")
+				}
 				if t.S3.Endpoint != "" {
 					fmt.Fprintf(w, "S3 endpoint: %s (region %s)\n", output.Clean(t.S3.Endpoint), output.Clean(t.S3.Region))
 				}

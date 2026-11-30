@@ -2,11 +2,6 @@
   "description": "Operations of API v2 that xverctl supports and the API does not serve yet. Each moves to openapi.json when it is served.",
   "operations": [
     {
-      "method": "GET",
-      "path": "/audit-events",
-      "operation_id": "listAuditEvents"
-    },
-    {
       "method": "POST",
       "path": "/auth/device/token",
       "operation_id": "pollDeviceLogin"
@@ -35,11 +30,6 @@
       "method": "POST",
       "path": "/servers/{server_id}/backups",
       "operation_id": "createBackup"
-    },
-    {
-      "method": "POST",
-      "path": "/servers/{server_id}/password/reveal",
-      "operation_id": "revealServerPassword"
     },
     {
       "method": "DELETE",

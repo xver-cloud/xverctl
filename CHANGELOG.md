@@ -2,6 +2,34 @@
 
 Every 1.x works with API v2. Dates are UTC.
 
+## 1.1.3 (2026-12-01)
+
+### Fixed
+
+- `xverctl storage key config` wrote a wrong Secret Access Key for a token made before 2026-11-30
+  that got its S3 key later, when Object Storage was turned on for it in the console. The secret of
+  such a key is random and was shown once, in the console; it cannot be worked out from the token.
+  xverctl now reads `s3.secret_from_token` from `GET /v2/token`: when it is false, it writes no
+  configuration until it is given the secret with `--secret-file <file>` or `--secret-stdin`, or
+  pasted when asked in a terminal (no echo). Without it the command fails with `s3_secret_needed`
+  (exit code 2) and says where the secret was shown, or to make a new token, whose secret xverctl can
+  work out. A secret must be 40 characters, 0-9 and a-f; a token pasted by mistake is refused. When
+  `secret_from_token` is true or missing nothing changes, and `--secret-file`/`--secret-stdin` are
+  refused because the secret comes from the token. `--secret-stdin` cannot be used with
+  `--token-stdin`.
+
+### Changed
+
+- `xverctl token show` has an `S3 secret` line: worked out from the token, or shown once in the
+  console.
+- A token made before 2026-11-30 with a storage permission and no S3 key yet: the error of
+  `storage key config` says that turning Object Storage on for it in the console gives it one.
+- `xverctl help agents`, `SKILL.md` and the README describe `secret_from_token` and
+  `s3_secret_needed`.
+- The API contract (`api/openapi.json`) is pinned as served: `s3.secret_from_token` in tokens, and
+  `GET /audit-events` and `POST /servers/{server_id}/password/reveal`, which moved out of
+  `api/pending.json`.
+
 ## 1.1.2 (2026-11-29)
 
 ### Added

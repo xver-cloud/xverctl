@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"os"
 	"regexp"
 	"slices"
 	"strconv"
@@ -564,26 +565,34 @@ func (a *app) storageKeyConfigCmd() *cobra.Command {
 	var (
 		format, profile string
 		tokenStdin      bool
-		legacySecret    string
-		legacyStdin     bool
+		secretFile      string
+		secretStdin     bool
 	)
 	cmd := &cobra.Command{
-		Use:   "config --format aws|rclone|env [--token-stdin]",
+		Use:   "config --format aws|rclone|env [--token-stdin] [--secret-file <file> | --secret-stdin]",
 		Short: "Print a ready aws-cli, rclone or environment configuration for the S3 key of a token",
 		Long: `Print the configuration of an S3 client for the S3 key of a token: the endpoint, the region,
 path-style addressing, the Access Key ID and the Secret Access Key. It uses the token of the profile,
 or with --token-stdin a token read from standard input (such as one 'xverctl token create' made).
 
-The Access Key ID comes from the API; the secret is derived from the token on this computer and is
-never sent or asked for. The token needs a storage permission: make one with
-'xverctl token create --name <name> --storage write [--bucket <bucket>]...'.
+The Access Key ID comes from the API. For a token made on or after 2026-11-30 the secret is worked out
+from the token on this computer and is never sent or asked for. The token needs a storage permission:
+make one with 'xverctl token create --name <name> --storage write [--bucket <bucket>]...'.
 
-Legacy access keys made before 2026-11-30 have their own secret, shown once when they were made;
-xverctl cannot write a configuration for them.`,
+A token made before 2026-11-30 gets an S3 key when Object Storage is turned on for it in the console.
+The secret of that key is random: it was shown once, in the console, and cannot be worked out from the
+token ('xverctl token show' says so). Give it with --secret-file or --secret-stdin, or paste it when
+asked in a terminal; without it nothing is written. Or make a new token, whose secret xverctl can work
+out. --secret-file and --secret-stdin are refused for a key whose secret comes from the token.
+
+Legacy access keys made before 2026-11-30 ('storage key list') have their own secret, shown once when
+they were made; xverctl cannot write a configuration for them.`,
 		Example: `  (umask 077; xverctl storage key config --format rclone > xver-rclone.conf)
   rclone --config xver-rclone.conf copy ./backups xver:my-backups/
   jq -r .token backup-token.json | xverctl storage key config --token-stdin --format aws > xver-aws.conf
-  AWS_CONFIG_FILE=xver-aws.conf aws --profile xver s3 cp ./backup.tar.gz s3://my-backups/`,
+  AWS_CONFIG_FILE=xver-aws.conf aws --profile xver s3 cp ./backup.tar.gz s3://my-backups/
+  # a token made before 2026-11-30, with the secret the console showed kept in a file:
+  (umask 077; xverctl storage key config --format rclone --secret-file s3-secret.txt > xver-rclone.conf)`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if _, err := (s3Config{}).render(format); err != nil {
@@ -592,8 +601,11 @@ xverctl cannot write a configuration for them.`,
 			if !profileNameRe.MatchString(profile) {
 				return fail(exitcode.Usage, "usage_error", "--profile-name must be 1-64 letters, digits, '_', '.' or '-'")
 			}
-			if legacySecret != "" || legacyStdin {
-				return fail(exitcode.Usage, "usage_error", "--secret-file and --secret-stdin are gone: the configuration is written from a token now (the profile's, or --token-stdin), and its secret is derived from it")
+			if secretFile != "" && secretStdin {
+				return fail(exitcode.Usage, "usage_error", "give the secret with --secret-file or with --secret-stdin, not both")
+			}
+			if secretStdin && tokenStdin {
+				return fail(exitcode.Usage, "usage_error", "the token and the secret cannot both come from standard input: give the secret with --secret-file <file>")
 			}
 			var (
 				c     *api.Client
@@ -621,11 +633,10 @@ xverctl cannot write a configuration for them.`,
 				return err
 			}
 			if t.S3 == nil || t.S3.Access == "none" || t.S3.AccessKeyID == "" {
-				why := "has no storage permission"
 				if t.S3 == nil && slices.ContainsFunc(t.Scopes, func(s string) bool { return strings.HasPrefix(s, "storage:") }) {
-					why = "was made before tokens had S3 keys (2026-11-30)"
+					return fail(exitcode.Forbidden, "no_s3_key", "token %q was made before tokens had S3 keys (2026-11-30) and has none yet: turn Object Storage on for it in the console, which shows its secret once (then give it here with --secret-file), or make a new token with 'xverctl token create --name <name> --storage write [--bucket <bucket>]...'", output.Clean(t.Name))
 				}
-				return fail(exitcode.Forbidden, "no_s3_key", "token %q %s, so it has no S3 key: make one with 'xverctl token create --name <name> --storage write [--bucket <bucket>]...'", output.Clean(t.Name), why)
+				return fail(exitcode.Forbidden, "no_s3_key", "token %q has no storage permission, so it has no S3 key: make one with 'xverctl token create --name <name> --storage write [--bucket <bucket>]...'", output.Clean(t.Name))
 			}
 			if len(args) == 1 {
 				if args[0] != t.S3.AccessKeyID {
@@ -633,6 +644,15 @@ xverctl cannot write a configuration for them.`,
 						output.Clean(args[0]), output.Clean(t.Name), t.S3.AccessKeyID)
 				}
 				a.note("The access key ID argument is no longer needed: 'storage key config' writes the S3 key of the token.")
+			}
+			var secret string
+			if t.S3.secretFromToken() {
+				if secretFile != "" || secretStdin {
+					return fail(exitcode.Usage, "usage_error", "the secret of S3 key %s is worked out from token %q, so --secret-file and --secret-stdin are not needed: leave them out", t.S3.AccessKeyID, output.Clean(t.Name))
+				}
+				secret = s3Secret(token)
+			} else if secret, err = a.givenS3Secret(&t, secretFile, secretStdin); err != nil {
+				return err
 			}
 			if !t.S3.Active {
 				a.note("The S3 key %s does not work right now: Object Storage may not be enabled yet (xverctl storage show).", t.S3.AccessKeyID)
@@ -648,7 +668,7 @@ xverctl cannot write a configuration for them.`,
 				}
 				endpoint, region = st.Endpoint, st.Region
 			}
-			text, err := s3Config{AccessKeyID: t.S3.AccessKeyID, Secret: s3Secret(token), Endpoint: endpoint, Region: region, Name: profile,
+			text, err := s3Config{AccessKeyID: t.S3.AccessKeyID, Secret: secret, Endpoint: endpoint, Region: region, Name: profile,
 				Label: " (token " + output.Clean(t.Name) + ")"}.render(format)
 			if err != nil {
 				return err
@@ -661,11 +681,58 @@ xverctl cannot write a configuration for them.`,
 	f.StringVar(&format, "format", "", "aws, rclone or env (required)")
 	f.StringVar(&profile, "profile-name", "xver", "name of the aws profile or rclone remote")
 	f.BoolVar(&tokenStdin, "token-stdin", false, "read the token from standard input instead of using the profile's")
-	f.StringVar(&legacySecret, "secret-file", "", "")
-	f.BoolVar(&legacyStdin, "secret-stdin", false, "")
-	_ = f.MarkHidden("secret-file")
-	_ = f.MarkHidden("secret-stdin")
+	f.StringVar(&secretFile, "secret-file", "", "read the Secret Access Key from this file: only for a token made before 2026-11-30, whose secret the console showed once")
+	f.BoolVar(&secretStdin, "secret-stdin", false, "read the Secret Access Key from standard input: only for a token made before 2026-11-30, whose secret the console showed once")
 	_ = cmd.MarkFlagRequired("format")
 	_ = cmd.RegisterFlagCompletionFunc("format", cobra.FixedCompletions(configFormats, cobra.ShellCompDirectiveNoFileComp))
 	return cmd
+}
+
+// s3SecretRe is the form of a Secret Access Key of XVer: 40 hex characters.
+var s3SecretRe = regexp.MustCompile(`^[0-9a-f]{40}$`)
+
+// givenS3Secret is the Secret Access Key of the S3 key of t, which cannot be worked out from the token: read
+// from file, from standard input, or asked for in a terminal. Without one it fails, saying where the secret is.
+func (a *app) givenS3Secret(t *tokenDetail, file string, stdin bool) (string, error) {
+	var raw string
+	switch {
+	case file != "":
+		fh, err := os.Open(file)
+		if err != nil {
+			return "", fail(exitcode.Usage, "usage_error", "--secret-file: %v", err)
+		}
+		data, err := io.ReadAll(io.LimitReader(fh, 4096))
+		fh.Close()
+		if err != nil {
+			return "", fail(exitcode.Usage, "usage_error", "--secret-file: %v", err)
+		}
+		raw = string(data)
+	case stdin && !a.InTTY:
+		data, err := io.ReadAll(io.LimitReader(a.In, 4096))
+		if err != nil {
+			return "", err
+		}
+		raw = string(data)
+	case a.InTTY && a.ReadSecret != nil:
+		fmt.Fprintf(a.Err, "The secret of S3 key %s was shown once, in the console, when Object Storage was turned on for token %q.\nPaste the Secret Access Key: ", t.S3.AccessKeyID, output.Clean(t.Name))
+		s, err := a.ReadSecret()
+		if err != nil {
+			return "", err
+		}
+		raw = s
+	default:
+		return "", fail(exitcode.Usage, "s3_secret_needed",
+			"xverctl cannot work out the secret of S3 key %s from token %q: the token was made before 2026-11-30, and the secret was shown once, in the console, when Object Storage was turned on for it. Give it with --secret-file <file> or --secret-stdin, or make a new token, whose secret xverctl can work out: xverctl token create --name <name> --storage write [--bucket <bucket>]...",
+			t.S3.AccessKeyID, output.Clean(t.Name))
+	}
+	secret := strings.ToLower(strings.TrimSpace(raw))
+	switch {
+	case secret == "":
+		return "", fail(exitcode.Usage, "s3_secret_needed", "no Secret Access Key given for S3 key %s", t.S3.AccessKeyID)
+	case strings.HasPrefix(secret, api.TokenPrefix):
+		return "", fail(exitcode.Usage, "usage_error", "this is a token, not the Secret Access Key of S3 key %s: the secret is 40 characters, 0-9 and a-f", t.S3.AccessKeyID)
+	case !s3SecretRe.MatchString(secret):
+		return "", fail(exitcode.Usage, "usage_error", "this is not a Secret Access Key of XVer: it is 40 characters, 0-9 and a-f; copy it whole")
+	}
+	return secret, nil
 }

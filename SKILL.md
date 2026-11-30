@@ -157,9 +157,14 @@ xverctl storage bucket cors set my-site --origin https://example.com --method GE
 ```
 
 - Endpoint `https://bkk1.xverstorage.com`, region `bkk1`, path-style addressing; `storage key
-  config` output has all of it. The secret is derived from the token on this computer, so `storage
-  key config` writes it again at any time; a token without an S3 key (`s3` null, made before
+  config` output has all of it. The secret is worked out from the token on this computer, so
+  `storage key config` writes it again at any time; a token without an S3 key (`s3` null, made before
   2026-11-30, or no storage scope) gets exit 5: make one with `xverctl token create --storage write`.
+- A token made before 2026-11-30 gets an S3 key when Object Storage is turned on for it in the
+  console. Its secret is random, shown there once (`s3.secret_from_token` false in `token show -o
+  json`): `storage key config` fails with `s3_secret_needed` (exit 2) until the person gives it with
+  `--secret-file <file>` or `--secret-stdin`. Never ask for it in the conversation; a new token
+  avoids the problem.
 - Make buckets with xverctl, never with an S3 client: an S3 key cannot create, delete or make
   public a bucket. An rclone remote needs `no_check_bucket = true`, or `rclone copy` stops on
   CreateBucket; `--format rclone` sets it.

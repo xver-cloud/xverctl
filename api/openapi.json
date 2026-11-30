@@ -42,6 +42,135 @@
         ],
         "type": "object"
       },
+      "AuditEvent": {
+        "additionalProperties": true,
+        "properties": {
+          "action": {
+            "examples": [
+              "server.password.reveal"
+            ],
+            "type": "string"
+          },
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dry_run": {
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "ip": {
+            "type": "string"
+          },
+          "operation_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "origin": {
+            "enum": [
+              "web",
+              "token",
+              "xverctl",
+              "mcp",
+              "chatbot",
+              "cloud_shell",
+              "system"
+            ],
+            "type": "string"
+          },
+          "origin_declared": {
+            "description": "true when the origin is what the client said of itself (xverctl, mcp)",
+            "type": "boolean"
+          },
+          "outcome": {
+            "enum": [
+              "allowed",
+              "denied",
+              "failed"
+            ],
+            "type": "string"
+          },
+          "project_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "request_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "resource_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "resource_type": {
+            "description": "server, volume, backup, ssh_key, project or token",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "token_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "user_agent": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "action",
+          "outcome",
+          "origin",
+          "ip",
+          "request_id"
+        ],
+        "type": "object"
+      },
+      "AuditEventList": {
+        "additionalProperties": true,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/AuditEvent"
+            },
+            "type": "array"
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "data",
+          "next_cursor"
+        ],
+        "type": "object"
+      },
       "Backup": {
         "additionalProperties": true,
         "properties": {
@@ -1753,7 +1882,7 @@
           },
           "s3": {
             "$ref": "#/components/schemas/TokenS3",
-            "description": "The S3 key of this token; null for a token made before tokens carried one. The secret is shown only when the token is made."
+            "description": "The S3 key of this token; null for a token made before tokens carried one until it is given a storage permission in the console. The secret is shown only when the token is made, or when a storage permission is given to a token that had none."
           },
           "scopes": {
             "items": {
@@ -3017,6 +3146,24 @@
         ],
         "type": "object"
       },
+      "ServerPassword": {
+        "additionalProperties": true,
+        "properties": {
+          "password": {
+            "format": "password",
+            "readOnly": true,
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "username",
+          "password"
+        ],
+        "type": "object"
+      },
       "SshKey": {
         "additionalProperties": true,
         "properties": {
@@ -3452,7 +3599,7 @@
           },
           "s3": {
             "$ref": "#/components/schemas/TokenS3",
-            "description": "The S3 key of this token; null for a token made before tokens carried one. The secret is shown only when the token is made."
+            "description": "The S3 key of this token; null for a token made before tokens carried one until it is given a storage permission in the console. The secret is shown only when the token is made, or when a storage permission is given to a token that had none."
           },
           "scopes": {
             "items": {
@@ -3578,6 +3725,10 @@
           "secret_access_key": {
             "description": "Only in the answer that makes a token with a storage scope.",
             "type": "string"
+          },
+          "secret_from_token": {
+            "description": "The secret is derived from the token, so whoever holds the token can work it out. False for a key given to a token made before tokens carried keys: its secret was shown once, in the console.",
+            "type": "boolean"
           }
         },
         "required": [
@@ -3585,7 +3736,8 @@
           "access",
           "active",
           "endpoint",
-          "region"
+          "region",
+          "secret_from_token"
         ],
         "type": "object"
       },
@@ -3825,6 +3977,56 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/audit-events": {
+      "get": {
+        "description": "Only the commands of the token of the request, kept for a year: what it changed, password reveals and requests it was refused.",
+        "operationId": "listAuditEvents",
+        "parameters": [
+          {
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 25,
+              "format": "int64",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "next_cursor of the page before. Do not build or parse it.",
+            "explode": false,
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "description": "next_cursor of the page before. Do not build or parse it.",
+              "maxLength": 512,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditEventList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "List the commands of this token, newest first",
+        "tags": [
+          "audit"
+        ]
+      }
+    },
     "/backups/{backup_id}": {
       "get": {
         "operationId": "getBackup",
@@ -5786,6 +5988,53 @@
         "x-required-scope": "backups:read"
       }
     },
+    "/servers/{server_id}/password/reveal": {
+      "post": {
+        "description": "One server at a time; every reveal is recorded. It needs the servers:password scope and the right to see server passwords in the project.",
+        "operationId": "revealServerPassword",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "server_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServerPassword"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "enum": [
+                    "no-store"
+                  ],
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Reveal the password of a server",
+        "tags": [
+          "servers"
+        ],
+        "x-required-scope": "servers:password"
+      }
+    },
     "/servers/{server_id}/reboot": {
       "post": {
         "operationId": "rebootServer",
@@ -7041,6 +7290,9 @@
     },
     {
       "name": "baremetal"
+    },
+    {
+      "name": "audit"
     }
   ]
 }

@@ -172,7 +172,7 @@ xverctl
 ├─ reserved-ip list | get | features | create | delete | attach | move | detach | activity   (beta)
 ├─ storage    show | enable | usage | cap                                         (beta)
 │             bucket list | get | create [--public] | public | private | delete [--force] | cors get|set|clear
-│             key config --format aws|rclone|env [--token-stdin] | list | get | delete (legacy keys)
+│             key config --format aws|rclone|env [--token-stdin] [--secret-file F] | list | get | delete (legacy keys)
 ├─ container  features | enable | list | get | deploy | update | env set|clear | redeploy | restart
 │             | logs | builds | usage | delete | domain list|add|remove
 ├─ operation  list | get | wait
@@ -222,8 +222,11 @@ Cloudflare R2: a token with `storage:read` (`--storage read`) has a read-only S3
 `storage:manage` (`--storage write`) a read-write one, for every bucket or only those given with
 `--bucket`. Revoking or expiring the token stops its S3 key. `token create` shows the token and the
 Secret Access Key once; `storage key config --format aws|rclone|env` writes the S3 configuration of
-the token in use (or of one read with `--token-stdin`) again at any time, since the secret is derived
-from the token. Make buckets with xverctl: an S3 key cannot create one, so an rclone remote needs
+the token in use (or of one read with `--token-stdin`) again at any time, since the secret is worked
+out from the token. A token made before 2026-11-30 gets an S3 key when Object Storage is turned on for
+it in the console; that secret is random and shown there once, so `storage key config` needs it
+(`--secret-file <file>`, `--secret-stdin`, or pasted when asked in a terminal) and writes nothing
+without it. `token show` says which kind of key a token has. Make buckets with xverctl: an S3 key cannot create one, so an rclone remote needs
 `no_check_bucket = true` (the `rclone` format sets it). Access keys made before 2026-11-30 keep
 working until deleted (`storage key list|delete`); `storage key create` is gone.
 

@@ -172,8 +172,8 @@ A bucket and S3 credentials for a backup job:
 
 Configure a machine again:
 
-1. (umask 077; xverctl storage key config --format rclone|aws|env > <config file>) writes the S3 key of the token in use; with --token-stdin, of a token read from standard input. The secret is derived from the token on this computer, so it can always be written again.
-2. 'xverctl token show' says whether the token has an S3 key (s3.access_key_id, s3.active). s3 null or access none: make a token with 'xverctl token create --storage write'.
+1. (umask 077; xverctl storage key config --format rclone|aws|env > <config file>) writes the S3 key of the token in use; with --token-stdin, of a token read from standard input. The secret is worked out from the token on this computer, so it can always be written again. Exception: a token made before 2026-11-30 that got its S3 key later (s3.secret_from_token false in 'xverctl token show -o json') has a random secret, shown once in the console; 'storage key config' then fails with s3_secret_needed (exit code 2) until the person gives it with --secret-file <file> (never paste it into the conversation), or the person makes a new token.
+2. 'xverctl token show' says whether the token has an S3 key (s3.access_key_id, s3.active, s3.secret_from_token). s3 null or access none: make a token with 'xverctl token create --storage write'.
 
 Serve files to the public or to a web page:
 
@@ -188,7 +188,7 @@ Delete:
 
 - S3 endpoint https://bkk1.xverstorage.com, region bkk1, path-style addressing; 'storage key config' writes all of it.
 - Make buckets with xverctl, not with an S3 client: an S3 key cannot create, delete or make public a bucket. An rclone remote therefore needs no_check_bucket = true, or rclone copy stops on CreateBucket; the rclone format sets it.
-- The token and the S3 secret_access_key are in the answer of 'token create' only; 'storage key config' derives the secret from the token again. Never show either in the conversation or a log.
+- The token and the S3 secret_access_key are in the answer of 'token create' only; 'storage key config' works the secret out from the token again (except a key with s3.secret_from_token false: its secret was shown once, in the console). Never show either in the conversation or a log.
 - 'storage key create' is gone: it fails with storage_keys_moved (exit code 2) and points to 'xverctl token create --storage write'.
 - bucket create sends an Idempotency-Key (--idempotency-key to choose it): a retry with the same key never makes a second bucket.
 - storage_not_enabled (exit code 8): run 'xverctl storage enable' first. storage_limit (exit code 7): as many buckets as the account may have. storage_write_blocked (exit code 7): the credit does not cover the usage, writes stop and reading and deleting still work; storage_suspended (exit code 7): unpaid. The person tops up in the console.
@@ -515,9 +515,11 @@ Servers, volumes, SSH keys and projects can be named by ID or by name; a name th
 - `xverctl storage bucket public <bucket>`: Let anyone read the objects of a bucket (not list them) at its public URL
 - `xverctl storage cap <size>|none`: Limit what the account may store, below what it is allowed (none removes the limit)
 - `xverctl storage enable`: Enable Object Storage for the account (needs a verified identity and credit)
-- `xverctl storage key config --format aws|rclone|env [--token-stdin]`: Print a ready aws-cli, rclone or environment configuration for the S3 key of a token
+- `xverctl storage key config --format aws|rclone|env [--token-stdin] [--secret-file <file> | --secret-stdin]`: Print a ready aws-cli, rclone or environment configuration for the S3 key of a token
   - `--format string`: aws, rclone or env (required)
   - `--profile-name string`: name of the aws profile or rclone remote (default xver)
+  - `--secret-file string`: read the Secret Access Key from this file: only for a token made before 2026-11-30, whose secret the console showed once
+  - `--secret-stdin`: read the Secret Access Key from standard input: only for a token made before 2026-11-30, whose secret the console showed once
   - `--token-stdin`: read the token from standard input instead of using the profile's
 - `xverctl storage key delete <access-key-id>`: Delete a legacy access key, made before 2026-11-30; whatever uses it stops working at once
   - `--idempotency-key string`: key that makes retrying this request safe (random when not given)

@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"net/http"
+	"os"
 	"strings"
 	"testing"
 
@@ -185,5 +186,88 @@ func TestStorageKeyConfig(t *testing.T) {
 	}
 	if n := len(f.sent("POST")); n != 0 {
 		t.Fatalf("%d writes sent", n)
+	}
+}
+
+// A token made before 2026-11-30 gets its S3 key later, with a random secret (s3.secret_from_token false):
+// storage key config never writes the secret worked out from the token for it, only one it is given.
+func TestStorageKeyConfigGivenSecret(t *testing.T) {
+	const (
+		issuedKey = "XVTQ7MZK2LJ4R5N6P8WA"
+		given     = "00112233445566778899aabbccddeeff00112233"
+	)
+	issued := strings.NewReplacer(tokS3Key, issuedKey, `"last_used_at":null`, `"last_used_at":null,"secret_from_token":false`).Replace(tokS3JSON)
+	f := newFakeAPI(t)
+	f.json("GET /v2/token", 200, tokenWithS3(issued, `"storage:manage"`))
+	derived := s3Secret(testToken)
+
+	// Nothing given and no terminal: nothing written, and the error says where the secret is.
+	for _, args := range [][]string{{}, {"-o", "json"}} {
+		r := f.run(t, runOpts{}, append([]string{"storage", "key", "config", "--format", "rclone"}, args...)...)
+		if r.code != exitcode.Usage || strings.Contains(r.stdout, "secret_access_key") || strings.Contains(r.stdout+r.stderr, derived) {
+			t.Fatalf("no secret %v: exit %d\n%s\n%s", args, r.code, r.stdout, r.stderr)
+		}
+		for _, want := range []string{"--secret-file", "console", "xverctl token create", issuedKey} {
+			if len(args) == 0 && !strings.Contains(r.stderr, want) {
+				t.Errorf("stderr lacks %q: %s", want, r.stderr)
+			}
+		}
+		if len(args) > 0 && !strings.Contains(r.stdout+r.stderr, "s3_secret_needed") {
+			t.Errorf("json error lacks s3_secret_needed: %s %s", r.stdout, r.stderr)
+		}
+	}
+
+	file := t.TempDir() + "/secret.txt"
+	if err := os.WriteFile(file, []byte(strings.ToUpper(given)+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r := f.run(t, runOpts{}, "storage", "key", "config", "--format", "rclone", "--secret-file", file)
+	if r.code != 0 || !strings.Contains(r.stdout, "access_key_id = "+issuedKey+"\nsecret_access_key = "+given+"\n") || strings.Contains(r.stdout, derived) {
+		t.Fatalf("--secret-file: exit %d\n%s\n%s", r.code, r.stdout, r.stderr)
+	}
+	r = f.run(t, runOpts{stdin: given + "\n"}, "storage", "key", "config", "--format", "env", "--secret-stdin")
+	if r.code != 0 || !strings.Contains(r.stdout, "export AWS_SECRET_ACCESS_KEY="+given+"\n") {
+		t.Fatalf("--secret-stdin: exit %d\n%s\n%s", r.code, r.stdout, r.stderr)
+	}
+	// In a terminal it asks, without echo.
+	r = f.run(t, runOpts{tty: true, stdin: given}, "storage", "key", "config", "--format", "aws")
+	if r.code != 0 || !strings.Contains(r.stdout, "aws_secret_access_key = "+given+"\n") || !strings.Contains(r.stderr, "Paste the Secret Access Key") || strings.Contains(r.stderr, given) {
+		t.Fatalf("prompt: exit %d\n%s\n%s", r.code, r.stdout, r.stderr)
+	}
+	// A wrong secret is refused before anything is written.
+	for _, bad := range []string{testToken, "abc", given + "00", strings.Replace(given, "0", "g", 1)} {
+		if r := f.run(t, runOpts{stdin: bad}, "storage", "key", "config", "--format", "env", "--secret-stdin"); r.code != exitcode.Usage || r.stdout != "" || strings.Contains(r.stderr, bad) {
+			t.Errorf("bad secret %q: exit %d %s", bad, r.code, r.stderr)
+		}
+	}
+	// The token and the secret cannot both come from standard input; nothing is sent.
+	gets := len(f.sent("GET"))
+	if r := f.run(t, runOpts{stdin: otherToken}, "storage", "key", "config", "--format", "env", "--token-stdin", "--secret-stdin"); r.code != exitcode.Usage || len(f.sent("GET")) != gets {
+		t.Fatalf("both from stdin: exit %d %s", r.code, r.stderr)
+	}
+	// With --token-stdin the secret comes from a file.
+	r = f.run(t, runOpts{stdin: otherToken + "\n"}, "storage", "key", "config", "--format", "env", "--token-stdin", "--secret-file", file)
+	if r.code != 0 || !strings.Contains(r.stdout, "export AWS_SECRET_ACCESS_KEY="+given+"\n") || strings.Contains(r.stdout, s3Secret(otherToken)) {
+		t.Fatalf("--token-stdin --secret-file: exit %d\n%s\n%s", r.code, r.stdout, r.stderr)
+	}
+	if r := f.run(t, runOpts{}, "storage", "key", "config", "--format", "env", "--secret-file", file+".missing"); r.code != exitcode.Usage || r.stdout != "" {
+		t.Fatalf("missing file: exit %d", r.code)
+	}
+
+	// token show says which kind of secret the key has.
+	if r := f.run(t, runOpts{}, "token", "show"); r.code != 0 || !strings.Contains(r.stdout, "S3 secret:   shown once in the console") {
+		t.Fatalf("show issued: exit %d\n%s", r.code, r.stdout)
+	}
+
+	// secret_from_token true: the secret is worked out, and a given one is refused.
+	f.json("GET /v2/token", 200, tokenWithS3(strings.Replace(tokS3JSON, `"last_used_at":null`, `"last_used_at":null,"secret_from_token":true`, 1), `"storage:manage"`))
+	if r := f.run(t, runOpts{}, "storage", "key", "config", "--format", "env"); r.code != 0 || !strings.Contains(r.stdout, "export AWS_SECRET_ACCESS_KEY="+derived+"\n") {
+		t.Fatalf("from token: exit %d\n%s", r.code, r.stdout)
+	}
+	if r := f.run(t, runOpts{}, "storage", "key", "config", "--format", "env", "--secret-file", file); r.code != exitcode.Usage || r.stdout != "" {
+		t.Fatalf("given secret for a key from the token: exit %d %s", r.code, r.stderr)
+	}
+	if r := f.run(t, runOpts{}, "token", "show"); r.code != 0 || !strings.Contains(r.stdout, "S3 secret:   worked out from the token") {
+		t.Fatalf("show from token: exit %d\n%s", r.code, r.stdout)
 	}
 }

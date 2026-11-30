@@ -111,8 +111,8 @@ var agentProducts = []agentProduct{
 				"rclone --config xver-rclone.conf copy ./backups xver:<bucket>/ (or AWS_CONFIG_FILE=xver-aws.conf aws --profile xver s3 cp ./file s3://<bucket>/).",
 			}},
 			{"Configure a machine again", []string{
-				"(umask 077; xverctl storage key config --format rclone|aws|env > <config file>) writes the S3 key of the token in use; with --token-stdin, of a token read from standard input. The secret is derived from the token on this computer, so it can always be written again.",
-				"'xverctl token show' says whether the token has an S3 key (s3.access_key_id, s3.active). s3 null or access none: make a token with 'xverctl token create --storage write'.",
+				"(umask 077; xverctl storage key config --format rclone|aws|env > <config file>) writes the S3 key of the token in use; with --token-stdin, of a token read from standard input. The secret is worked out from the token on this computer, so it can always be written again. Exception: a token made before 2026-11-30 that got its S3 key later (s3.secret_from_token false in 'xverctl token show -o json') has a random secret, shown once in the console; 'storage key config' then fails with s3_secret_needed (exit code 2) until the person gives it with --secret-file <file> (never paste it into the conversation), or the person makes a new token.",
+				"'xverctl token show' says whether the token has an S3 key (s3.access_key_id, s3.active, s3.secret_from_token). s3 null or access none: make a token with 'xverctl token create --storage write'.",
 			}},
 			{"Serve files to the public or to a web page", []string{
 				"xverctl storage bucket public <bucket> -o json: anyone may read its objects (not list them) at https://<bucket>.bkk1.xverstorage.com/<object>. 'xverctl storage bucket private <bucket>' closes it again.",
@@ -127,7 +127,7 @@ var agentProducts = []agentProduct{
 		Notes: []string{
 			"S3 endpoint https://bkk1.xverstorage.com, region bkk1, path-style addressing; 'storage key config' writes all of it.",
 			"Make buckets with xverctl, not with an S3 client: an S3 key cannot create, delete or make public a bucket. An rclone remote therefore needs no_check_bucket = true, or rclone copy stops on CreateBucket; the rclone format sets it.",
-			"The token and the S3 secret_access_key are in the answer of 'token create' only; 'storage key config' derives the secret from the token again. Never show either in the conversation or a log.",
+			"The token and the S3 secret_access_key are in the answer of 'token create' only; 'storage key config' works the secret out from the token again (except a key with s3.secret_from_token false: its secret was shown once, in the console). Never show either in the conversation or a log.",
 			"'storage key create' is gone: it fails with storage_keys_moved (exit code 2) and points to 'xverctl token create --storage write'.",
 			"bucket create sends an Idempotency-Key (--idempotency-key to choose it): a retry with the same key never makes a second bucket.",
 			"storage_not_enabled (exit code 8): run 'xverctl storage enable' first. storage_limit (exit code 7): as many buckets as the account may have. storage_write_blocked (exit code 7): the credit does not cover the usage, writes stop and reading and deleting still work; storage_suspended (exit code 7): unpaid. The person tops up in the console.",
