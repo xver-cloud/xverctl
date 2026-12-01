@@ -2,7 +2,7 @@
 
 Every 1.x works with API v2. Dates are UTC.
 
-## Unreleased
+## 1.1.4 (2026-12-01)
 
 ### Added
 
@@ -15,10 +15,13 @@ Every 1.x works with API v2. Dates are UTC.
   `token list` has `REGISTRY_USER` and `REGISTRY_ACCESS` columns.
 - `xverctl help agents`, `SKILL.md` and the README describe the docker login of a token.
 
+- The API contract (`api/openapi.json`) is pinned as served, with `registry` in tokens and
+  `registries` in `POST /tokens`.
+
 ### Note
 
-- Needs an API that serves `registry` in tokens and `registries` in `POST /tokens`; an older API has
-  no registry line and refuses `--registry`. `api/openapi.json` is pinned again once it is served.
+- A token's registry access can be given later in the console; that issues the token a new value
+  (the old one stops working), so the token in your profile must be replaced then.
 
 ## 1.1.3 (2026-12-01)
 

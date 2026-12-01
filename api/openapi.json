@@ -1731,6 +1731,17 @@
             "minLength": 1,
             "type": "string"
           },
+          "registries": {
+            "description": "Limit the registry scope to these registries of the account; omitted or null: all registries (only when the calling token reaches all).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "scopes": {
             "description": "At most what the calling token has, type by type.",
             "items": {
@@ -1757,7 +1768,10 @@
                 "storage:delete",
                 "containers:read",
                 "containers:manage",
-                "containers:delete"
+                "containers:delete",
+                "registry:read",
+                "registry:manage",
+                "registry:delete"
               ],
               "type": "string"
             },
@@ -1880,6 +1894,10 @@
             "minItems": 1,
             "type": "array"
           },
+          "registry": {
+            "$ref": "#/components/schemas/TokenRegistry",
+            "description": "The Artifact Registry login of this token: docker login artifact.xver.cloud with this username and the token as the password."
+          },
           "s3": {
             "$ref": "#/components/schemas/TokenS3",
             "description": "The S3 key of this token; null for a token made before tokens carried one until it is given a storage permission in the console. The secret is shown only when the token is made, or when a storage permission is given to a token that had none."
@@ -1909,7 +1927,10 @@
                 "storage:delete",
                 "containers:read",
                 "containers:manage",
-                "containers:delete"
+                "containers:delete",
+                "registry:read",
+                "registry:manage",
+                "registry:delete"
               ],
               "type": "string"
             },
@@ -3597,6 +3618,10 @@
             "minItems": 1,
             "type": "array"
           },
+          "registry": {
+            "$ref": "#/components/schemas/TokenRegistry",
+            "description": "The Artifact Registry login of this token: docker login artifact.xver.cloud with this username and the token as the password."
+          },
           "s3": {
             "$ref": "#/components/schemas/TokenS3",
             "description": "The S3 key of this token; null for a token made before tokens carried one until it is given a storage permission in the console. The secret is shown only when the token is made, or when a storage permission is given to a token that had none."
@@ -3626,7 +3651,10 @@
                 "storage:delete",
                 "containers:read",
                 "containers:manage",
-                "containers:delete"
+                "containers:delete",
+                "registry:read",
+                "registry:manage",
+                "registry:delete"
               ],
               "type": "string"
             },
@@ -3678,6 +3706,62 @@
         "required": [
           "data",
           "next_cursor"
+        ],
+        "type": "object"
+      },
+      "TokenRegistry": {
+        "additionalProperties": true,
+        "properties": {
+          "access": {
+            "description": "none without a registry scope; pull with registry:read; push (and pull) with registry:manage; delete (push, pull, delete images) with registry:delete.",
+            "enum": [
+              "none",
+              "pull",
+              "push",
+              "delete"
+            ],
+            "type": "string"
+          },
+          "active": {
+            "description": "The login works now: the token works, has a registry scope and reaches a registry.",
+            "type": "boolean"
+          },
+          "all_registries": {
+            "description": "Whether the registry scope reaches every registry of the account, including ones made later.",
+            "type": "boolean"
+          },
+          "available": {
+            "description": "Always true: any token can be given registry access (one that had none is issued a new value then, in the console).",
+            "type": "boolean"
+          },
+          "host": {
+            "examples": [
+              "artifact.xver.cloud"
+            ],
+            "type": "string"
+          },
+          "registries": {
+            "description": "The registries the registry scope reaches when all_registries is false.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "username": {
+            "examples": [
+              "robot$xvt-c72e415cd5356db7"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "host",
+          "username",
+          "access",
+          "all_registries",
+          "registries",
+          "active",
+          "available"
         ],
         "type": "object"
       },
