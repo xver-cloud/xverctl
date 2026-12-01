@@ -1,5 +1,5 @@
-# Runs on a tag v*. The branch and tag are protected and a release needs two people (environment
-# "release" with required reviewers). macOS signing runs only when its secrets exist.
+# Runs on a tag v*. Anyone who can push a tag can release: the "release" environment has no required
+# reviewers (the organisation has no second person to approve). macOS signing runs only when its secrets exist.
 name: release
 on:
   push:
