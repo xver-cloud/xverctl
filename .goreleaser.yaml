@@ -95,8 +95,10 @@ nfpms:
       - src: ./completions/xverctl.fish
         dst: /usr/share/fish/vendor_completions.d/xverctl.fish
 
-# The tap, the bucket and the winget manifests are written to dist/ and not pushed anywhere;
-# copies for review live in packaging/.
+# The formula, the Scoop manifest and the winget manifests are only written to dist/ here
+# (skip_upload): GoReleaser would push them while the release is still a draft, whose files cannot be
+# downloaded yet. The "packages" job of release.yml pushes them once the release is published
+# (scripts/push-package.sh, scripts/winget-pr.sh). Reviewed copies live in packaging/.
 brews:
   - name: xverctl
     ids: [xverctl]

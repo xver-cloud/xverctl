@@ -40,8 +40,59 @@ jobs:
             dist/*.deb
             dist/*.rpm
       # GoReleaser makes a draft so nobody downloads a half-uploaded release; once every file and the
-      # provenance are in, publish it as the latest (install.sh, Homebrew and the Claude Code plugin read "latest").
+      # provenance are in, publish it as the latest (install.sh and the Claude Code plugin read "latest").
       - name: publish the release
         run: gh release edit "$GITHUB_REF_NAME" --draft=false --latest
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # The formula, the Scoop manifest and the winget manifests GoReleaser wrote to dist/, for the job below.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages
+          path: |
+            dist/checksums.txt
+            dist/homebrew/
+            dist/scoop/
+            dist/winget/
+          if-no-files-found: error
+
+  # Homebrew, Scoop and winget point at the release's download URLs, so they are updated only once the
+  # release is published, and only after every URL in them downloads with the right SHA-256. A separate
+  # job so that "Re-run failed jobs" repeats only this part; every step is safe to run again.
+  # Pre-releases (a tag with "-", such as v1.4.0-rc.1) are not sent to them.
+  packages:
+    needs: release
+    if: ${{ !contains(github.ref_name, '-') }}
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: packages
+          path: dist
+      - name: check the package files against the published release
+        run: >-
+          scripts/check-package-urls.sh dist/checksums.txt dist/homebrew/Formula/xverctl.rb dist/scoop/xverctl.json
+          "dist/winget/manifests/x/XVerCloud/xverctl/${GITHUB_REF_NAME#v}/XVerCloud.xverctl.installer.yaml"
+      - name: Homebrew (xver-cloud/homebrew-tap)
+        run: scripts/push-package.sh xver-cloud/homebrew-tap dist/homebrew/Formula/xverctl.rb Formula/xverctl.rb
+        env:
+          DEPLOY_KEY: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
+      - name: Scoop (xver-cloud/scoop-bucket)
+        run: scripts/push-package.sh xver-cloud/scoop-bucket dist/scoop/xverctl.json xverctl.json
+        env:
+          DEPLOY_KEY: ${{ secrets.SCOOP_BUCKET_DEPLOY_KEY }}
+      # A pull request on microsoft/winget-pkgs needs a person's token (GITHUB_TOKEN cannot open one
+      # there); without the secret this step only warns.
+      - name: winget (pull request on microsoft/winget-pkgs)
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning title=winget::WINGET_GITHUB_TOKEN is not set, no winget pull request for $GITHUB_REF_NAME"
+            exit 0
+          fi
+          scripts/winget-pr.sh "dist/winget/manifests/x/XVerCloud/xverctl/${GITHUB_REF_NAME#v}"
+        env:
+          GH_TOKEN: ${{ secrets.WINGET_GITHUB_TOKEN }}

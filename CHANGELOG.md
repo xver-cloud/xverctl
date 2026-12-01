@@ -2,6 +2,16 @@
 
 Every 1.x works with API v2. Dates are UTC.
 
+## 1.3.1 (2026-12-02)
+
+Packaging only; the command is the same as 1.3.0.
+
+### Changed
+
+- A release updates Homebrew (`xver-cloud/tap`) and Scoop (`xver-cloud/scoop-bucket`) by itself once
+  it is published, and opens the winget pull request, after checking every download URL against
+  `checksums.txt`. Nothing is published by hand any more.
+
 ## 1.3.0 (2026-12-01)
 
 ### Added

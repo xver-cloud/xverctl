@@ -500,10 +500,23 @@ need no server.
 
 A tag `v*` runs `.github/workflows/release.yml`: builds for Linux, macOS and Windows on amd64 and
 arm64, `.deb` and `.rpm`, SHA-256 checksums of every file, an SBOM, a keyless cosign signature of
-`checksums.txt` and build provenance. The Homebrew formula, the Scoop manifest and the winget
-manifests are written to `dist/` (copies in `packaging/`) and published by hand (the GitHub release itself is published by the workflow once every file is uploaded); `.deb` and
-`.rpm` are attached to the release (no package repository yet). Versions follow
-semver; every 1.x works with API v2.
+`checksums.txt` and build provenance. The release is made as a draft and published, as the latest,
+once every file is uploaded; `install.sh` and the Claude Code plugin pick it up from there.
+
+Then the `packages` job checks that every download URL in the Homebrew formula, the Scoop manifest
+and the winget manifests GoReleaser wrote works and has the SHA-256 of `checksums.txt`, and publishes
+them:
+
+- `xver-cloud/homebrew-tap` and `xver-cloud/scoop-bucket`: a commit `xverctl <version>`, pushed with
+  each repository's deploy key (secrets `HOMEBREW_TAP_DEPLOY_KEY` and `SCOOP_BUCKET_DEPLOY_KEY` of
+  the `release` environment).
+- `microsoft/winget-pkgs`: a pull request from the fork `xver-cloud/winget-pkgs`, opened with the
+  secret `WINGET_GITHUB_TOKEN` (a person's classic token with `public_repo`; without it the job only
+  warns). Microsoft's reviewers merge it.
+
+Nothing is left to do by hand. When that job fails, "Re-run failed jobs" repeats only it. A tag with
+`-` (a pre-release) is not sent to Homebrew, Scoop or winget. `.deb` and `.rpm` are attached to the
+release (no package repository yet). Versions follow semver; every 1.x works with API v2.
 
 ## Support and security
 
