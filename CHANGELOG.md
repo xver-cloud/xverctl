@@ -2,6 +2,17 @@
 
 Every 1.x works with API v2. Dates are UTC.
 
+## 1.2.1 (2026-12-01)
+
+### Fixed
+
+- A release is published as the latest as soon as all its files are uploaded. 1.1.4 had stayed a
+  draft, so the latest release on GitHub, and with it `install.sh` and the plugin's download, was
+  still 1.1.3.
+- Claude Code plugin: an xverctl on PATH is used only when it is 1.2.0 or newer (older ones ignore
+  the plugin's settings); otherwise the plugin keeps one checked download in `~/.cache/xver` for the
+  MCP server and the agent's shell.
+
 ## 1.2.0 (2026-12-01)
 
 ### Added
