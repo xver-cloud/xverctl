@@ -40,7 +40,8 @@ case "$(uname -m)" in
 	*) say "no xverctl build for $(uname -m)"; exit 1 ;;
 esac
 
-dir="${XVERCTL_CACHE_DIR:-${CLAUDE_PLUGIN_DATA:-${XDG_CACHE_HOME:-$HOME/.cache}/xver}}"
+# One copy for the MCP server and the shell of the agent (only the MCP server gets CLAUDE_PLUGIN_DATA).
+dir="${XVERCTL_CACHE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/xver}"
 exe=xverctl
 [ "$os" = windows ] && exe=xverctl.exe
 bin="$dir/bin/$exe"

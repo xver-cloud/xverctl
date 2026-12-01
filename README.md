@@ -309,7 +309,8 @@ claude plugin install xver@xver
 
 - It brings the MCP server and the `xverctl` skill. xverctl does not have to be installed: when it
   is missing, the plugin downloads the latest release once (checked against `checksums.txt`, and
-  against its signature when cosign is installed) into its data folder and refreshes it weekly.
+  against its signature when cosign is installed) into `~/.cache/xver` (Windows:
+  `%LOCALAPPDATA%\xver`) and refreshes it weekly.
 - Sign in once with `xverctl auth login`, or paste a token into the plugin's settings:
   `/plugin configure xver@xver` → **XVer API token** (kept in your system keychain). Not signed in
   yet? Just ask for something; the server starts anyway and tells the agent how you sign in.

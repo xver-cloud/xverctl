@@ -7,7 +7,6 @@ $repo = 'xver-cloud/xverctl'
 function Say($m) { [Console]::Error.WriteLine("xverctl (plugin): $m") }
 
 $dir = $env:XVERCTL_CACHE_DIR
-if (-not $dir) { $dir = $env:CLAUDE_PLUGIN_DATA }
 if (-not $dir) { $dir = Join-Path $env:LOCALAPPDATA 'xver' }
 $binDir = Join-Path $dir 'bin'
 $bin = Join-Path $binDir 'xverctl.exe'
