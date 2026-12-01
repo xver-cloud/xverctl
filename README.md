@@ -305,7 +305,8 @@ claude plugin marketplace add xver-cloud/xverctl
 claude plugin install xver@xver
 ```
 
-(Inside Claude Code: `/plugin marketplace add xver-cloud/xverctl`, then `/plugin install xver@xver`.)
+Or in one line (Claude Code 2.1.275 or newer): `claude plugin install xver --marketplace xver-cloud/xverctl`.
+Inside Claude Code: `/plugin marketplace add xver-cloud/xverctl`, then `/plugin install xver@xver`.
 
 - It brings the MCP server and the `xverctl` skill. xverctl does not have to be installed: when it
   is missing, the plugin downloads the latest release once (checked against `checksums.txt`, and
