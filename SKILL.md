@@ -23,8 +23,16 @@ xverctl version
 xverctl auth status -o json
 ```
 
-Exit code 4 means no token: ask the person to sign in (`xverctl auth login`) or to set
-`XVER_TOKEN`. Install from https://github.com/xver-cloud/xverctl if the command is missing.
+Exit code 4 means no token: ask the person to sign in (`xverctl auth login` in their own terminal,
+or, with the Claude Code plugin, `/plugin configure xver@xver`) or to set `XVER_TOKEN`. Never ask
+for the token in the conversation. With the Claude Code plugin `xverctl` is on PATH already;
+elsewhere, if the command is missing, the person installs it:
+`curl -fsSL https://github.com/xver-cloud/xverctl/releases/latest/download/install.sh | sh`
+(macOS, Linux) or `scoop bucket add xver https://github.com/xver-cloud/scoop-bucket; scoop install xver/xverctl`
+(Windows).
+
+When the XVer MCP tools are there (`server_list`, `plan_list`, ...), use them for reading; only
+`sign_in` there means the person has not signed in yet: call it and pass on its steps.
 
 ## 3. Safety rules
 

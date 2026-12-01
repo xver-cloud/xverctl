@@ -1,2 +1,6 @@
 # Goldens and the embedded guide are compared byte for byte on every system.
 * text=auto eol=lf
+
+# Windows scripts of the Claude Code plugin
+*.cmd text eol=crlf
+*.ps1 text eol=crlf

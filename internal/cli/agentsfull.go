@@ -36,7 +36,8 @@ func buildAgentsFull(root *cobra.Command) string {
 	p("### Install")
 	p("")
 	p("- macOS and Linux: `brew install xver-cloud/tap/xverctl`, or `curl -fsSL https://github.com/xver-cloud/xverctl/releases/latest/download/install.sh | sh`")
-	p("- Windows: `winget install XVerCloud.xverctl`")
+	p("- Windows: `scoop bucket add xver https://github.com/xver-cloud/scoop-bucket` and `scoop install xver/xverctl`, or the zip on the releases page")
+	p("- Claude Code, with nothing installed: `claude plugin marketplace add xver-cloud/xverctl` and `claude plugin install xver@xver` (the MCP server and this skill; the plugin downloads xverctl)")
 	p("- Packages and checksums: https://github.com/xver-cloud/xverctl/releases")
 	p("- Check: `xverctl version` and `%s`", g.Auth.Check)
 	p("")
@@ -66,22 +67,24 @@ func buildAgentsFull(root *cobra.Command) string {
 	p("")
 	p("### MCP server")
 	p("")
-	p("`%s %s` serves tools over standard input and output. It is read-only unless you add flags. Token: %s.", g.MCP.Command, strings.Join(g.MCP.Args, " "), g.MCP.Token)
+	p("`%s %s` serves tools over standard input and output. It is read-only unless you add flags. Token: %s. %s.", g.MCP.Command, strings.Join(g.MCP.Args, " "), g.MCP.Token, g.MCP.SignIn)
 	p("")
 	for _, f := range g.MCP.Flags {
 		p("- `%s` %s.", f.Flag, f.Effect)
 	}
 	p("- Add `--allow-write` or `--allow-delete` only when the person asks for it.")
 	p("")
+	p("`%s` prints the command, one-click link or settings for one client: claude-code, claude-desktop, cursor, vscode, copilot, codex, windsurf, cline, zed, opencode, kilo or json. It writes nothing.", g.MCP.ConfigCommand)
+	p("")
 	for _, c := range g.MCP.Clients {
 		head := c.Name
 		if c.File != "" {
 			head += " (`" + c.File + "`)"
 		}
-		lang := "json"
+		lang := "sh"
 		switch {
-		case strings.HasPrefix(c.Config, "claude "):
-			lang = "sh"
+		case strings.HasPrefix(c.Config, "{"):
+			lang = "json"
 		case strings.HasPrefix(c.Config, "["):
 			lang = "toml"
 		}

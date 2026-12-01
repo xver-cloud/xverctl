@@ -116,8 +116,11 @@ type agentGuide struct {
 		Args     []string         `json:"args"`
 		ReadOnly bool             `json:"read_only_by_default"`
 		Token    string           `json:"token"`
+		SignIn   string           `json:"sign_in"`
 		Flags    []agentMCPFlag   `json:"flags"`
 		Clients  []agentMCPClient `json:"clients"`
+		// ConfigCommand prints the setup for one client.
+		ConfigCommand string `json:"config_command"`
 	} `json:"mcp"`
 	Skill struct {
 		Install    string `json:"install"`
@@ -186,17 +189,21 @@ func newAgentGuide() agentGuide {
 	g.MCP.Args = []string{"mcp"}
 	g.MCP.ReadOnly = true
 	g.MCP.Token = "the signed-in profile, or XVER_TOKEN in the environment of the server"
+	g.MCP.SignIn = "Without a usable token the server still starts, with one tool, sign_in, that returns the steps for the person; once they have signed in, sign_in loads the other tools without a restart"
 	g.MCP.Flags = []agentMCPFlag{
-		{"--allow-write", "adds the tools that create and change things"},
-		{"--allow-delete", "adds the tools that delete or overwrite data, one item at a time"},
-		{"--toolsets", "keeps only the toolsets named, for example servers,operations,catalog"},
+		{"--allow-write", "adds the tools that create and change things (or XVER_MCP_ALLOW_WRITE=1)"},
+		{"--allow-delete", "adds the tools that delete or overwrite data, one item at a time (or XVER_MCP_ALLOW_DELETE=1)"},
+		{"--toolsets", "keeps only the toolsets named, for example servers,operations,catalog (or XVER_MCP_TOOLSETS)"},
 	}
 	mcpJSON := `{"mcpServers": {"xver": {"command": "xverctl", "args": ["mcp"]}}}`
 	g.MCP.Clients = []agentMCPClient{
-		{Name: "Claude Code", Config: "claude mcp add xver -- xverctl mcp"},
-		{Name: "Codex", File: "~/.codex/config.toml", Config: "[mcp_servers.xver]\ncommand = \"xverctl\"\nargs = [\"mcp\"]"},
-		{Name: "Cursor and other MCP clients", File: ".cursor/mcp.json", Config: mcpJSON},
+		{Name: "Claude Code, the plugin (MCP server and skill; it downloads xverctl when it is missing)", Config: "claude plugin marketplace add xver-cloud/xverctl\nclaude plugin install xver@xver"},
+		{Name: "Claude Code, the MCP server alone", Config: "claude mcp add --scope user xver -- xverctl mcp"},
+		{Name: "Codex", Config: "codex mcp add xver -- xverctl mcp"},
+		{Name: "VS Code (GitHub Copilot)", Config: `code --add-mcp '{"name":"xver","type":"stdio","command":"xverctl","args":["mcp"]}'`},
+		{Name: "Cursor (~/.cursor/mcp.json), Windsurf, Cline, Claude Desktop and other MCP clients", Config: mcpJSON},
 	}
+	g.MCP.ConfigCommand = "xverctl mcp config <client>"
 
 	g.Skill.Install = "xverctl skill install"
 	g.Skill.DefaultDir = "~/.claude/skills/xverctl"
@@ -263,6 +270,7 @@ func (g agentGuide) writeText(w io.Writer) {
 	}
 	p("MCP SERVER")
 	p("  '%s %s' is read-only unless you add flags. Token: %s.", g.MCP.Command, strings.Join(g.MCP.Args, " "), g.MCP.Token)
+	p("  %s.", g.MCP.SignIn)
 	for _, c := range g.MCP.Clients {
 		head := c.Name + ":"
 		if c.File != "" {
@@ -277,6 +285,7 @@ func (g agentGuide) writeText(w io.Writer) {
 		p("  %-15s %s", f.Flag, f.Effect)
 	}
 	p("  Add --allow-write or --allow-delete only when the person asks for it.")
+	p("  '%s' prints the command, link or settings for one client (claude-code, claude-desktop, cursor, vscode, copilot, codex, windsurf, cline, zed, opencode, kilo, json).", g.MCP.ConfigCommand)
 	p("")
 	p("SKILL")
 	p("  %s   writes %s/SKILL.md", g.Skill.Install, g.Skill.DefaultDir)

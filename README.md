@@ -18,6 +18,9 @@ xverctl server create --hostname web-01 --plan g-2vcpu-8gb --image ubuntu-24-04-
 xverctl server list -o json | jq -r '.data[].id'
 ```
 
+Using an AI coding agent? In Claude Code: `claude plugin marketplace add xver-cloud/xverctl` and
+`claude plugin install xver@xver`; for Cursor, VS Code, Codex and others see [AI agents](#ai-agents).
+
 ## Contents
 
 - [Install](#install)
@@ -59,10 +62,9 @@ brew install xver-cloud/tap/xverctl
 **Windows**
 
 ```powershell
-winget install XVerCloud.xverctl
-# or
 scoop bucket add xver https://github.com/xver-cloud/scoop-bucket
 scoop install xver/xverctl
+# winget install XVerCloud.xverctl works once the package is accepted in microsoft/winget-pkgs
 ```
 
 Or download `xverctl_<version>_windows_<arch>.zip` from the
@@ -180,7 +182,7 @@ xverctl
 ├─ token      show | create --name N [--storage read|write] [--bucket B]... [--scope S]... | list | revoke
 ├─ plan list · image list · pricing · balance
 ├─ api        <METHOD> <path> [-f k=v] [-F k=v] [--input file]
-├─ mcp        [--allow-write] [--allow-delete] [--toolsets servers,volumes,...]
+├─ mcp        [--allow-write] [--allow-delete] [--toolsets servers,volumes,...] · config [client]
 ├─ skill      install [--dir DIR]
 ├─ agents     [--json] [--full]   (same as help agents)
 └─ completion bash|zsh|fish|powershell · version [--check] · help [--json] · help agents
@@ -292,43 +294,97 @@ doing it twice. Pass your own key in CI (for example `"$CI_JOB_ID-web-01"`).
 
 ## AI agents
 
-`xverctl help agents` is a short guide written for AI agents (Claude Code, Codex, Cursor and others):
-signing in without prompts, `-o json`, exit codes, dry runs, retries, what needs a person, how to
-set up the MCP server, and the prices, token scopes and usual tasks of Reserved IPs and Object
-Storage. It is inside the binary and needs no network; `--json` prints it as JSON and
-`--full` prints every command, flag, JSON shape and example (the same text as the xverctl section of
-https://xver.cloud/llms-full.txt). Every `--help` ends with a pointer to it. When xverctl runs
-under an AI agent or with its output going to a program, an error gets one extra line pointing
-there; nothing else changes and xverctl sends nothing anywhere.
+Use XVer Cloud from Claude Code, Cursor, VS Code, Codex and other AI coding agents. The agent gets an
+MCP server that is **read-only unless you turn on changes**, and a skill that teaches it to use
+xverctl safely.
 
-`xverctl skill install` writes `SKILL.md` (default `~/.claude/skills/xverctl`, or `--dir`), which
-tells an agent to check prices with a dry run, never to add `--yes` to a delete without a clear yes
-from you, and what each exit code means. Give agents a token without the delete level unless they
-need it; a read-only token is enough in CI:
+### Claude Code: the plugin
 
 ```sh
-XVER_TOKEN="$XVER_READ_TOKEN" xverctl server list -o json
+claude plugin marketplace add xver-cloud/xverctl
+claude plugin install xver@xver
 ```
 
-`xverctl mcp` is an MCP server over stdio with the token of the profile:
+(Inside Claude Code: `/plugin marketplace add xver-cloud/xverctl`, then `/plugin install xver@xver`.)
+
+- It brings the MCP server and the `xverctl` skill. xverctl does not have to be installed: when it
+  is missing, the plugin downloads the latest release once (checked against `checksums.txt`, and
+  against its signature when cosign is installed) into its data folder and refreshes it weekly.
+- Sign in once with `xverctl auth login`, or paste a token into the plugin's settings:
+  `/plugin configure xver@xver` → **XVer API token** (kept in your system keychain). Not signed in
+  yet? Just ask for something; the server starts anyway and tells the agent how you sign in.
+- Changes and deletes stay off until you turn them on in `/plugin configure xver@xver`:
+  **Allow changes** (create, start, stop, resize, deploy) and **Allow deletes**. The token still
+  limits what can happen.
+- Already added `xverctl mcp` by hand with `claude mcp add`? Remove it (`claude mcp remove xver`)
+  so the tools are not there twice.
+- Update: `claude plugin marketplace update xver`. Remove: `claude plugin uninstall xver@xver`.
+
+### Other agents
+
+Install xverctl first ([Install](#install)), then:
+
+| Agent | One command or one click |
+|---|---|
+| Claude Code, MCP server only | `claude mcp add --scope user xver -- xverctl mcp` |
+| Codex | `codex mcp add xver -- xverctl mcp` |
+| GitHub Copilot CLI | `copilot mcp add xver -- xverctl mcp` |
+| VS Code (Copilot) | `code --add-mcp '{"name":"xver","type":"stdio","command":"xverctl","args":["mcp"]}'` or [Install in VS Code](https://vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522xver%2522%252C%2522type%2522%253A%2522stdio%2522%252C%2522command%2522%253A%2522xverctl%2522%252C%2522args%2522%253A%255B%2522mcp%2522%255D%257D) |
+| Cursor | [Add to Cursor](https://cursor.com/install-mcp?name=xver&config=eyJjb21tYW5kIjoieHZlcmN0bCIsImFyZ3MiOlsibWNwIl19) or `~/.cursor/mcp.json` below |
+| Windsurf, Cline, Claude Desktop, JetBrains, Roo Code, Warp and others | the JSON below |
+| Zed | `"context_servers"` instead of `"mcpServers"` |
+| OpenCode, Kilo Code | `"mcp": {"xver": {"type": "local", "command": ["xverctl", "mcp"], "enabled": true}}` |
 
 ```json
 {"mcpServers": {"xver": {"command": "xverctl", "args": ["mcp"]}}}
 ```
 
+`xverctl mcp config <client>` prints the exact command, link or settings for `claude-code`,
+`claude-desktop`, `cursor`, `vscode`, `copilot`, `codex`, `windsurf`, `cline`, `zed`, `opencode`,
+`kilo` or `json`, with the full path of xverctl where an app needs it (Claude Desktop does not see
+the PATH of your shell). It writes nothing.
+
+`xverctl skill install` writes `SKILL.md` (default `~/.claude/skills/xverctl`, or `--dir`, such as
+`.agents/skills/xverctl` in a repository), which tells an agent to check prices with a dry run,
+never to add `--yes` to a delete without a clear yes from you, and what each exit code means.
+
+### The MCP server
+
+`xverctl mcp` is an MCP server over stdio with the token of the profile (or `XVER_TOKEN`).
+
 - It starts **read-only**: 24 tools to read the token, projects, plans, images, prices, credit,
   servers, volumes, backups, SSH keys, operations, Reserved IPs, Object Storage and Container Apps.
-- `--allow-write` adds `server_create`, `server_power`, `server_rename`, `server_resize`,
+- Not signed in, or the token was refused? It still starts, with one tool, `sign_in`, that tells
+  the agent what you have to do (make a token, `xverctl auth login --with-token`). It never asks for
+  the token in the chat. Once you have signed in, `sign_in` loads the other tools without a restart.
+- `--allow-write` (or `XVER_MCP_ALLOW_WRITE=1`) adds `server_create`, `server_power`, `server_rename`, `server_resize`,
   `volume_create`, `volume_attach`, `volume_detach`, `backup_create`, `reserved_ip_attach`,
   `reserved_ip_move`, `reserved_ip_detach`, `bucket_create`, `container_deploy`, `container_update`, `container_set_env` and `container_redeploy`, for the kinds the token may manage. Create, resize and backup tools only dry-run unless called with `dry_run=false`;
   shutdown, reboot and resize need `confirm=true`.
-- `--allow-delete` adds `server_delete`, `volume_delete`, `backup_delete`, `backup_restore` and `container_delete`, only
+- `--allow-delete` (or `XVER_MCP_ALLOW_DELETE=1`) adds `server_delete`, `volume_delete`, `backup_delete`, `backup_restore` and `container_delete`, only
   for the kinds the token has the delete level of. Each takes one item, its current name in
   `expect_name` and `confirm=true`; nothing is sent when the name differs.
+- `--toolsets servers,catalog,...` (or `XVER_MCP_TOOLSETS`) keeps only some toolsets.
 - `--allow-write` never adds delete tools and `--allow-delete` never adds write tools. No flag adds a
   tool to turn termination protection off, see a password, add an SSH key, make a token or call the
   API freely.
 - Results are at most 50 items and 64 KiB. Asking you before a tool runs is up to the MCP client.
+
+### Guide for agents
+
+`xverctl help agents` is a short guide written for AI agents: signing in without prompts, `-o json`,
+exit codes, dry runs, retries, what needs a person, how to set up the MCP server, and the prices,
+token scopes and usual tasks of Reserved IPs and Object Storage. It is inside the binary and needs
+no network; `--json` prints it as JSON and `--full` prints every command, flag, JSON shape and
+example (the same text as the xverctl section of https://xver.cloud/llms-full.txt). Every `--help`
+ends with a pointer to it. When xverctl runs under an AI agent or with its output going to a
+program, an error gets one extra line pointing there; nothing else changes and xverctl sends nothing
+anywhere. Give agents a token without the delete level unless they need it; a read-only token is
+enough in CI:
+
+```sh
+XVER_TOKEN="$XVER_READ_TOKEN" xverctl server list -o json
+```
 
 ## Output
 

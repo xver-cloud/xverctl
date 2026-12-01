@@ -308,36 +308,44 @@
     ],
     "read_only_by_default": true,
     "token": "the signed-in profile, or XVER_TOKEN in the environment of the server",
+    "sign_in": "Without a usable token the server still starts, with one tool, sign_in, that returns the steps for the person; once they have signed in, sign_in loads the other tools without a restart",
     "flags": [
       {
         "flag": "--allow-write",
-        "effect": "adds the tools that create and change things"
+        "effect": "adds the tools that create and change things (or XVER_MCP_ALLOW_WRITE=1)"
       },
       {
         "flag": "--allow-delete",
-        "effect": "adds the tools that delete or overwrite data, one item at a time"
+        "effect": "adds the tools that delete or overwrite data, one item at a time (or XVER_MCP_ALLOW_DELETE=1)"
       },
       {
         "flag": "--toolsets",
-        "effect": "keeps only the toolsets named, for example servers,operations,catalog"
+        "effect": "keeps only the toolsets named, for example servers,operations,catalog (or XVER_MCP_TOOLSETS)"
       }
     ],
     "clients": [
       {
-        "name": "Claude Code",
-        "config": "claude mcp add xver -- xverctl mcp"
+        "name": "Claude Code, the plugin (MCP server and skill; it downloads xverctl when it is missing)",
+        "config": "claude plugin marketplace add xver-cloud/xverctl\nclaude plugin install xver@xver"
+      },
+      {
+        "name": "Claude Code, the MCP server alone",
+        "config": "claude mcp add --scope user xver -- xverctl mcp"
       },
       {
         "name": "Codex",
-        "file": "~/.codex/config.toml",
-        "config": "[mcp_servers.xver]\ncommand = \"xverctl\"\nargs = [\"mcp\"]"
+        "config": "codex mcp add xver -- xverctl mcp"
       },
       {
-        "name": "Cursor and other MCP clients",
-        "file": ".cursor/mcp.json",
+        "name": "VS Code (GitHub Copilot)",
+        "config": "code --add-mcp '{\"name\":\"xver\",\"type\":\"stdio\",\"command\":\"xverctl\",\"args\":[\"mcp\"]}'"
+      },
+      {
+        "name": "Cursor (~/.cursor/mcp.json), Windsurf, Cline, Claude Desktop and other MCP clients",
         "config": "{\"mcpServers\": {\"xver\": {\"command\": \"xverctl\", \"args\": [\"mcp\"]}}}"
       }
-    ]
+    ],
+    "config_command": "xverctl mcp config \u003cclient\u003e"
   },
   "skill": {
     "install": "xverctl skill install",

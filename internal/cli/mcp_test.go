@@ -3,14 +3,19 @@ package cli
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"sort"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/xver-cloud/xverctl/internal/exitcode"
 )
 
 func tokenWith(scopes ...string) string {
@@ -218,5 +223,119 @@ func TestLimitJSONBytes(t *testing.T) {
 	out := limitJSON([]byte(`{"data":[` + strings.Join(items, ",") + `],"next_cursor":null}`))
 	if len(out) > 64<<10 || !bytes.Contains(out, []byte(`"truncated":true`)) {
 		t.Fatalf("%d bytes", len(out))
+	}
+}
+
+func TestMCPSignInWhenNoToken(t *testing.T) {
+	f := newFakeAPI(t)
+	f.json("GET /v2/token", 200, tokenWith("servers:read"))
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	var mu sync.Mutex
+	env := map[string]string{"XVER_API_URL": f.srv.URL + "/v2", "XVER_CREDENTIAL_STORE": "file"}
+	a := &app{Env: Env{Err: &bytes.Buffer{}, Getenv: func(k string) string { mu.Lock(); defer mu.Unlock(); return env[k] }}}
+	if err := a.loadConfig(); err != nil {
+		t.Fatal(err)
+	}
+	server, err := a.newMCPServer(context.Background(), mcpOptions{})
+	if err != nil {
+		t.Fatalf("the server should start without a token: %v", err)
+	}
+	st, ct := mcp.NewInMemoryTransports()
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	go server.Run(ctx, st)
+	changed := make(chan struct{}, 4)
+	cs, err := mcp.NewClient(&mcp.Implementation{Name: "test"}, &mcp.ClientOptions{ToolListChangedHandler: func(context.Context, *mcp.ToolListChangedRequest) { changed <- struct{}{} }}).Connect(ctx, ct, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { cs.Close() })
+	if init := cs.InitializeResult(); !strings.Contains(init.Instructions, "sign_in") {
+		t.Errorf("instructions = %q", init.Instructions)
+	}
+	if got := toolNames(t, cs); fmt.Sprint(got) != "[sign_in]" {
+		t.Fatalf("tools = %v", got)
+	}
+	text, isErr := callTool(t, cs, "sign_in", nil)
+	if isErr || !strings.Contains(text, "/account/api-tokens") || !strings.Contains(text, "auth login --with-token") || !strings.Contains(text, "Never ask the person to paste the token") {
+		t.Fatalf("steps = %q", text)
+	}
+	if len(f.sent("")) != 0 {
+		t.Fatalf("nothing should be sent without a token: %v", f.sent(""))
+	}
+
+	mu.Lock()
+	env["XVER_TOKEN"] = testToken
+	mu.Unlock()
+	text, isErr = callTool(t, cs, "sign_in", nil)
+	if isErr || !strings.Contains(text, "Signed in") || !strings.Contains(text, "server_list") {
+		t.Fatalf("after sign-in = %q", text)
+	}
+	select {
+	case <-changed:
+	case <-time.After(5 * time.Second):
+		t.Fatal("no tools/list_changed notification")
+	}
+	got := toolNames(t, cs)
+	if contains(got, "sign_in") || !contains(got, "server_list") || contains(got, "server_create") {
+		t.Fatalf("tools after sign-in = %v", got)
+	}
+}
+
+func TestMCPSignInWhenTokenRefused(t *testing.T) {
+	f := newFakeAPI(t)
+	f.json("GET /v2/token", 401, `{"type":"about:blank","title":"Unauthorized","status":401,"code":"unauthorized","detail":"The token is not valid."}`)
+	cs, _ := startMCP(t, f, mcpOptions{})
+	if got := toolNames(t, cs); fmt.Sprint(got) != "[sign_in]" {
+		t.Fatalf("tools = %v", got)
+	}
+	if text, _ := callTool(t, cs, "sign_in", nil); !strings.Contains(text, "refused") {
+		t.Fatalf("steps = %q", text)
+	}
+}
+
+func TestMCPEnvOptions(t *testing.T) {
+	env := map[string]string{"XVER_MCP_ALLOW_WRITE": "1", "XVER_MCP_ALLOW_DELETE": "false", "XVER_MCP_TOOLSETS": "servers, catalog"}
+	a := &app{Env: Env{Getenv: func(k string) string { return env[k] }}}
+	var o mcpOptions
+	a.mcpEnvOptions(&o)
+	if !o.allowWrite || o.allowDelete || fmt.Sprint(o.toolsets) != "[servers catalog]" {
+		t.Fatalf("options = %+v", o)
+	}
+	o = mcpOptions{allowDelete: true, toolsets: []string{"volumes"}}
+	a.mcpEnvOptions(&o)
+	if !o.allowDelete || fmt.Sprint(o.toolsets) != "[volumes]" {
+		t.Fatalf("flags must win over XVER_MCP_TOOLSETS and keep what they turned on: %+v", o)
+	}
+}
+
+func TestMCPConfigPrintsEachClient(t *testing.T) {
+	f := newFakeAPI(t)
+	for _, id := range mcpClientIDs() {
+		r := f.run(t, runOpts{}, "mcp", "config", id, "--allow-write")
+		if r.code != 0 || !strings.Contains(r.stdout, "--allow-write") || !strings.Contains(r.stdout, "mcp") {
+			t.Errorf("%s: code %d, output %q", id, r.code, r.stdout)
+		}
+	}
+	r := f.run(t, runOpts{}, "mcp", "config", "cursor")
+	i := strings.Index(r.stdout, "config=")
+	if i < 0 {
+		t.Fatalf("no Cursor link: %q", r.stdout)
+	}
+	enc := strings.Fields(r.stdout[i+len("config="):])[0]
+	enc = strings.ReplaceAll(enc, "%3D", "=")
+	raw, err := base64.StdEncoding.DecodeString(enc)
+	var server stdioServer
+	if err != nil || json.Unmarshal(raw, &server) != nil || fmt.Sprint(server.Args) != "[mcp]" || server.Command == "" {
+		t.Fatalf("Cursor link config %q: %v", raw, err)
+	}
+	if r := f.run(t, runOpts{}, "mcp", "config", "nope"); r.code != exitcode.Usage {
+		t.Fatalf("unknown client: code %d", r.code)
+	}
+	if r := f.run(t, runOpts{}, "mcp", "config"); r.code != 0 || !strings.Contains(r.stdout, "claude-desktop") {
+		t.Fatalf("list: %q", r.stdout)
+	}
+	if len(f.sent("")) != 0 {
+		t.Fatal("mcp config must not call the API")
 	}
 }

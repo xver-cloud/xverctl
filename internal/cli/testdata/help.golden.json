@@ -1064,6 +1064,28 @@
           "default": "[]",
           "usage": "only these toolsets: token,projects,catalog,billing,servers,volumes,backups,ssh_keys,operations,reserved_ips,storage,containers"
         }
+      ],
+      "commands": [
+        {
+          "name": "config",
+          "path": "xverctl mcp config",
+          "use": "config [client]",
+          "short": "Print how to add the MCP server to an AI agent (Claude Code, Cursor, VS Code, Codex and more)",
+          "flags": [
+            {
+              "name": "allow-delete",
+              "type": "bool",
+              "default": "false",
+              "usage": "add --allow-delete to the server"
+            },
+            {
+              "name": "allow-write",
+              "type": "bool",
+              "default": "false",
+              "usage": "add --allow-write to the server"
+            }
+          ]
+        }
       ]
     },
     {

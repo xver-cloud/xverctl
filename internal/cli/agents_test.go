@@ -131,14 +131,17 @@ func TestAgentGuideJSON(t *testing.T) {
 	if !g.MCP.ReadOnly || g.MCP.Command != "xverctl" || len(g.MCP.Args) != 1 || g.MCP.Args[0] != "mcp" {
 		t.Errorf("mcp %+v", g.MCP)
 	}
-	names := map[string]bool{}
-	for _, c := range g.MCP.Clients {
-		names[c.Name] = c.Config != ""
-	}
-	for _, n := range []string{"Claude Code", "Codex", "Cursor and other MCP clients"} {
-		if !names[n] {
+	for _, n := range []string{"Claude Code, the plugin", "Claude Code, the MCP server alone", "Codex", "VS Code", "Cursor"} {
+		found := false
+		for _, c := range g.MCP.Clients {
+			found = found || (strings.HasPrefix(c.Name, n) && c.Config != "")
+		}
+		if !found {
 			t.Errorf("no MCP setup for %s", n)
 		}
+	}
+	if g.MCP.ConfigCommand != "xverctl mcp config <client>" || !strings.Contains(g.MCP.SignIn, "sign_in") {
+		t.Errorf("mcp %+v", g.MCP)
 	}
 	// Every MCP flag the guide names exists.
 	mcp, _, _ := (&app{Env: Env{Getenv: func(string) string { return "" }}}).rootCmd().Find([]string{"mcp"})
@@ -251,7 +254,7 @@ func TestAgentsFullIsCurrent(t *testing.T) {
 		t.Fatal("the reference marker must appear once")
 	}
 	summary, _, _ := strings.Cut(got, ReferenceMarker)
-	for _, want := range []string{"### Install", "### Sign in without prompts", "### Rules for AI agents", "### MCP server", "### Examples", "claude mcp add xver -- xverctl mcp", "[mcp_servers.xver]", ".cursor/mcp.json", "xverctl help agents --full"} {
+	for _, want := range []string{"### Install", "### Sign in without prompts", "### Rules for AI agents", "### MCP server", "### Examples", "claude plugin marketplace add xver-cloud/xverctl", "claude plugin install xver@xver", "claude mcp add --scope user xver -- xverctl mcp", "codex mcp add xver -- xverctl mcp", "code --add-mcp", ".cursor/mcp.json", "xverctl mcp config <client>", "sign_in", "xverctl help agents --full"} {
 		if !strings.Contains(summary, want) {
 			t.Errorf("summary lacks %q", want)
 		}

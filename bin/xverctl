@@ -1,0 +1,118 @@
+#!/bin/sh
+# xverctl for the Claude Code plugin: runs the real xverctl with the same arguments. The plugin starts
+# its MCP server as "xverctl mcp", and Claude Code puts this folder on PATH, so the skill works too.
+#
+# It uses, in this order: $XVERCTL_BIN, another xverctl on PATH, or a copy it downloads once from the GitHub
+# releases of xver-cloud/xverctl into a cache folder (checked against checksums.txt, and against the
+# release signature when cosign is installed). The cached copy is refreshed at most once a week.
+# Its own messages go to standard error, so standard output stays clean for the MCP protocol and JSON.
+#
+# Settings (environment): XVERCTL_BIN, XVERCTL_CACHE_DIR.
+set -eu
+
+REPO="xver-cloud/xverctl"
+say() { printf 'xverctl (plugin): %s\n' "$*" >&2; }
+
+if [ -n "${XVERCTL_BIN:-}" ]; then
+	exec "$XVERCTL_BIN" "$@"
+fi
+# Another xverctl on PATH (Homebrew, install.sh, a package); this folder is skipped.
+here="$(cd "$(dirname "$0")" && pwd -P)"
+old_ifs="$IFS"
+IFS=:
+for d in $PATH; do
+	[ -n "$d" ] && [ -x "$d/xverctl" ] && [ ! -d "$d/xverctl" ] || continue
+	[ "$(cd "$d" 2>/dev/null && pwd -P)" = "$here" ] && continue
+	IFS="$old_ifs"
+	exec "$d/xverctl" "$@"
+done
+IFS="$old_ifs"
+
+case "$(uname -s)" in
+	Linux) os=linux ;;
+	Darwin) os=darwin ;;
+	MINGW* | MSYS* | CYGWIN*) os=windows ;;
+	*) say "no xverctl build for $(uname -s); install it from https://github.com/${REPO}/releases"; exit 1 ;;
+esac
+case "$(uname -m)" in
+	x86_64 | amd64) arch=amd64 ;;
+	arm64 | aarch64) arch=arm64 ;;
+	*) say "no xverctl build for $(uname -m)"; exit 1 ;;
+esac
+
+dir="${XVERCTL_CACHE_DIR:-${CLAUDE_PLUGIN_DATA:-${XDG_CACHE_HOME:-$HOME/.cache}/xver}}"
+exe=xverctl
+[ "$os" = windows ] && exe=xverctl.exe
+bin="$dir/bin/$exe"
+stamp="$dir/bin/.checked"
+
+fetch() { # url file
+	if command -v curl >/dev/null 2>&1; then
+		curl -fsSL --proto '=https' --tlsv1.2 --connect-timeout 10 --max-time 120 -o "$2" "$1"
+	elif command -v wget >/dev/null 2>&1; then
+		wget -q --https-only -T 30 -O "$2" "$1"
+	else
+		say "curl or wget is needed to download xverctl"; return 1
+	fi
+}
+
+sha256() {
+	if command -v sha256sum >/dev/null 2>&1; then
+		sha256sum "$1" | cut -d' ' -f1
+	elif command -v shasum >/dev/null 2>&1; then
+		shasum -a 256 "$1" | cut -d' ' -f1
+	else
+		say "sha256sum or shasum is needed"; return 1
+	fi
+}
+
+# download puts the latest release in $bin. It runs in a subshell, so its temporary folder is
+# removed when it ends, and it never leaves a half-written binary behind.
+download() (
+	tmp="$(mktemp -d)" || return 1
+	trap 'rm -rf "$tmp"' EXIT INT TERM
+	latest="https://github.com/${REPO}/releases/latest/download"
+	fetch "$latest/checksums.txt" "$tmp/checksums.txt" || return 1
+	ext=tar.gz
+	[ "$os" = windows ] && ext=zip
+	archive="$(awk -v s="_${os}_${arch}.${ext}" 'substr($2, length($2) - length(s) + 1) == s { print $2 }' "$tmp/checksums.txt" | head -n 1)"
+	[ -n "$archive" ] || { say "no ${os}/${arch} build in the latest release"; return 1; }
+	version="${archive#xverctl_}"
+	version="${version%%_*}"
+	if [ -x "$bin" ] && "$bin" version 2>/dev/null | grep -q "^xverctl ${version} "; then
+		return 0
+	fi
+	base="https://github.com/${REPO}/releases/download/v${version}"
+	say "downloading xverctl ${version} for ${os}/${arch} (once) into $dir"
+	fetch "$base/$archive" "$tmp/$archive" || return 1
+	if command -v cosign >/dev/null 2>&1; then
+		fetch "$base/checksums.txt" "$tmp/checksums.txt" || return 1
+		fetch "$base/checksums.txt.sig" "$tmp/checksums.txt.sig" || return 1
+		fetch "$base/checksums.txt.pem" "$tmp/checksums.txt.pem" || return 1
+		cosign verify-blob --certificate "$tmp/checksums.txt.pem" --signature "$tmp/checksums.txt.sig" \
+			--certificate-identity-regexp "^https://github.com/${REPO}/.github/workflows/release.yml@refs/tags/v" \
+			--certificate-oidc-issuer https://token.actions.githubusercontent.com \
+			"$tmp/checksums.txt" >/dev/null 2>&1 || { say "the signature of checksums.txt does not match; not using it"; return 1; }
+	fi
+	want="$(awk -v f="$archive" '$2 == f { print $1 }' "$tmp/checksums.txt")"
+	got="$(sha256 "$tmp/$archive")" || return 1
+	[ -n "$want" ] && [ "$want" = "$got" ] || { say "checksum mismatch for $archive; not using it"; return 1; }
+	if [ "$ext" = zip ]; then
+		unzip -q -o "$tmp/$archive" "$exe" -d "$tmp" || return 1
+	else
+		tar -xzf "$tmp/$archive" -C "$tmp" xverctl || return 1
+	fi
+	mkdir -p "$dir/bin"
+	chmod 0755 "$tmp/$exe"
+	mv -f "$tmp/$exe" "$bin.new" && mv -f "$bin.new" "$bin"
+)
+
+if [ ! -x "$bin" ]; then
+	download || { say "could not download xverctl; install it yourself: https://xver.cloud/en/docs/xverctl/"; exit 1; }
+	: >"$stamp"
+elif [ -z "$(find "$stamp" -mtime -7 2>/dev/null)" ]; then
+	# Weekly refresh; when it fails (offline, rate limit) the copy we have is used.
+	( download ) >/dev/null 2>&1 || true
+	: >"$stamp" 2>/dev/null || true
+fi
+exec "$bin" "$@"

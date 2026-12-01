@@ -5,7 +5,8 @@
 ### Install
 
 - macOS and Linux: `brew install xver-cloud/tap/xverctl`, or `curl -fsSL https://github.com/xver-cloud/xverctl/releases/latest/download/install.sh | sh`
-- Windows: `winget install XVerCloud.xverctl`
+- Windows: `scoop bucket add xver https://github.com/xver-cloud/scoop-bucket` and `scoop install xver/xverctl`, or the zip on the releases page
+- Claude Code, with nothing installed: `claude plugin marketplace add xver-cloud/xverctl` and `claude plugin install xver@xver` (the MCP server and this skill; the plugin downloads xverctl)
 - Packages and checksums: https://github.com/xver-cloud/xverctl/releases
 - Check: `xverctl version` and `xverctl auth status -o json`
 
@@ -47,28 +48,41 @@ Needs a person:
 
 ### MCP server
 
-`xverctl mcp` serves tools over standard input and output. It is read-only unless you add flags. Token: the signed-in profile, or XVER_TOKEN in the environment of the server.
+`xverctl mcp` serves tools over standard input and output. It is read-only unless you add flags. Token: the signed-in profile, or XVER_TOKEN in the environment of the server. Without a usable token the server still starts, with one tool, sign_in, that returns the steps for the person; once they have signed in, sign_in loads the other tools without a restart.
 
-- `--allow-write` adds the tools that create and change things.
-- `--allow-delete` adds the tools that delete or overwrite data, one item at a time.
-- `--toolsets` keeps only the toolsets named, for example servers,operations,catalog.
+- `--allow-write` adds the tools that create and change things (or XVER_MCP_ALLOW_WRITE=1).
+- `--allow-delete` adds the tools that delete or overwrite data, one item at a time (or XVER_MCP_ALLOW_DELETE=1).
+- `--toolsets` keeps only the toolsets named, for example servers,operations,catalog (or XVER_MCP_TOOLSETS).
 - Add `--allow-write` or `--allow-delete` only when the person asks for it.
 
-Claude Code:
+`xverctl mcp config <client>` prints the command, one-click link or settings for one client: claude-code, claude-desktop, cursor, vscode, copilot, codex, windsurf, cline, zed, opencode, kilo or json. It writes nothing.
+
+Claude Code, the plugin (MCP server and skill; it downloads xverctl when it is missing):
 
 ```sh
-claude mcp add xver -- xverctl mcp
+claude plugin marketplace add xver-cloud/xverctl
+claude plugin install xver@xver
 ```
 
-Codex (`~/.codex/config.toml`):
+Claude Code, the MCP server alone:
 
-```toml
-[mcp_servers.xver]
-command = "xverctl"
-args = ["mcp"]
+```sh
+claude mcp add --scope user xver -- xverctl mcp
 ```
 
-Cursor and other MCP clients (`.cursor/mcp.json`):
+Codex:
+
+```sh
+codex mcp add xver -- xverctl mcp
+```
+
+VS Code (GitHub Copilot):
+
+```sh
+code --add-mcp '{"name":"xver","type":"stdio","command":"xverctl","args":["mcp"]}'
+```
+
+Cursor (~/.cursor/mcp.json), Windsurf, Cline, Claude Desktop and other MCP clients:
 
 ```json
 {"mcpServers": {"xver": {"command": "xverctl", "args": ["mcp"]}}}
@@ -381,6 +395,9 @@ Servers, volumes, SSH keys and projects can be named by ID or by name; a name th
   - `--allow-delete`: add the tools that delete or overwrite data (one item at a time)
   - `--allow-write`: add the tools that create and change things
   - `--toolsets stringSlice`: only these toolsets: token,projects,catalog,billing,servers,volumes,backups,ssh_keys,operations,reserved_ips,storage,containers
+- `xverctl mcp config [client]`: Print how to add the MCP server to an AI agent (Claude Code, Cursor, VS Code, Codex and more)
+  - `--allow-delete`: add --allow-delete to the server
+  - `--allow-write`: add --allow-write to the server
 - `xverctl operation get <operation-id>`: Show an operation
 - `xverctl operation list` (also `ls`): List the operations this token started
   - `--all`: fetch every page

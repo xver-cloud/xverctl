@@ -1,0 +1,19 @@
+{
+  "name": "xver",
+  "owner": {
+    "name": "XVer Cloud",
+    "email": "support@xver.cloud"
+  },
+  "metadata": {
+    "description": "XVer Cloud for Claude Code: manage servers, volumes, backups, Object Storage and Container Apps from your agent."
+  },
+  "plugins": [
+    {
+      "name": "xver",
+      "source": "./",
+      "description": "XVer Cloud MCP server (read-only unless you turn on changes) and the xverctl skill. Downloads xverctl by itself when it is not installed.",
+      "category": "cloud",
+      "homepage": "https://xver.cloud/en/docs/xverctl/agents/"
+    }
+  ]
+}

@@ -8,8 +8,11 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"os"
+	"os/exec"
 	"sort"
 	"strings"
+	"sync"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/spf13/cobra"
@@ -49,11 +52,22 @@ expect_name and confirm=true. --allow-write does not turn on delete tools and --
 not turn on write tools. There is never a tool to turn termination protection off, to see a
 password, to add an SSH key, to make a token or to call the API freely.
 
+When there is no token yet, or the token is refused, the server still starts, with one tool,
+sign_in, that tells the agent what the person has to do. Once the person has signed in
+('xverctl auth login') or the token is set, calling sign_in again loads the XVer Cloud tools
+without a restart.
+
+The flags can also come from the environment of the server, which is handy in the configuration of
+an MCP client: XVER_MCP_ALLOW_WRITE=1, XVER_MCP_ALLOW_DELETE=1 and XVER_MCP_TOOLSETS=a,b. A flag
+or a variable turns a setting on; neither can turn off one the other turned on.
+
 Asking a person before a tool runs is up to the MCP client.`,
 		Example: `  xverctl mcp
-  xverctl mcp --allow-write --toolsets servers,operations,catalog`,
+  xverctl mcp --allow-write --toolsets servers,operations,catalog
+  XVER_MCP_ALLOW_WRITE=1 xverctl mcp`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			a.mcpEnvOptions(&o)
 			for _, t := range o.toolsets {
 				if !contains(mcpToolsets, t) {
 					return fail(exitcode.Usage, "usage_error", "unknown toolset %q (use %s)", t, strings.Join(mcpToolsets, ", "))
@@ -66,10 +80,24 @@ Asking a person before a tool runs is up to the MCP client.`,
 			return server.Run(cmd.Context(), &mcp.IOTransport{Reader: io.NopCloser(a.In), Writer: nopWriteCloser{a.Out}})
 		},
 	}
+	cmd.AddCommand(a.mcpConfigCmd())
 	cmd.Flags().BoolVar(&o.allowWrite, "allow-write", false, "add the tools that create and change things")
 	cmd.Flags().BoolVar(&o.allowDelete, "allow-delete", false, "add the tools that delete or overwrite data (one item at a time)")
 	cmd.Flags().StringSliceVar(&o.toolsets, "toolsets", nil, "only these toolsets: "+strings.Join(mcpToolsets, ","))
 	return cmd
+}
+
+// mcpEnvOptions adds the settings of XVER_MCP_ALLOW_WRITE, XVER_MCP_ALLOW_DELETE and XVER_MCP_TOOLSETS.
+func (a *app) mcpEnvOptions(o *mcpOptions) {
+	o.allowWrite = o.allowWrite || truthy(a.Getenv("XVER_MCP_ALLOW_WRITE"))
+	o.allowDelete = o.allowDelete || truthy(a.Getenv("XVER_MCP_ALLOW_DELETE"))
+	if len(o.toolsets) == 0 {
+		for _, t := range strings.Split(a.Getenv("XVER_MCP_TOOLSETS"), ",") {
+			if t = strings.TrimSpace(t); t != "" {
+				o.toolsets = append(o.toolsets, t)
+			}
+		}
+	}
 }
 
 type nopWriteCloser struct{ io.Writer }
@@ -109,8 +137,55 @@ type mcpServer struct {
 	tools  []string
 }
 
-// newMCPServer checks the token and registers the tools it allows.
+// newMCPServer checks the token and registers the tools it allows. Without a usable token it serves
+// only sign_in, which explains how to sign in and loads the tools once that is done.
 func (a *app) newMCPServer(ctx context.Context, o mcpOptions) (*mcp.Server, error) {
+	impl := &mcp.Implementation{Name: "xverctl", Version: version.Version}
+	s, err := a.connectMCP(ctx, o)
+	if err == nil {
+		server := mcp.NewServer(impl, nil)
+		s.register(server)
+		a.note("xverctl MCP server: %d tools (%s)", len(s.tools), strings.Join(s.tools, ", "))
+		return server, nil
+	}
+	reason, ok := signInReason(err)
+	if !ok {
+		return nil, err
+	}
+	server := mcp.NewServer(impl, &mcp.ServerOptions{Instructions: "XVer Cloud: " + reason + ". Call the sign_in tool to see what the person has to do; the XVer Cloud tools appear after that."})
+	var mu sync.Mutex
+	signedIn := false
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "sign_in",
+		Description: "XVer Cloud is not signed in yet, so its tools are not loaded. Call this to get the steps to give the person, and again once they say they have signed in: it then loads the XVer Cloud tools (servers, volumes, backups, prices and more)." + dataNote,
+		Annotations: readOnly,
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, _ noInput) (*mcp.CallToolResult, any, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		if signedIn {
+			return textResult([]byte("Already signed in; use the XVer Cloud tools.")), nil, nil
+		}
+		s, err := a.connectMCP(ctx, o)
+		if err != nil {
+			why, ok := signInReason(err)
+			if !ok {
+				return toolError(err), nil, nil
+			}
+			return textResult([]byte(a.signInSteps(why))), nil, nil
+		}
+		s.register(server)
+		server.RemoveTools("sign_in")
+		signedIn = true
+		a.note("xverctl MCP server: signed in; %d tools (%s)", len(s.tools), strings.Join(s.tools, ", "))
+		return textResult([]byte(fmt.Sprintf("Signed in to XVer Cloud. %d tools are loaded: %s. If your client does not show them yet, reconnect the MCP server (in Claude Code: /mcp).",
+			len(s.tools), strings.Join(s.tools, ", ")))), nil, nil
+	})
+	a.note("xverctl MCP server: %s. Serving only the sign_in tool until you sign in: run 'xverctl auth login', or set XVER_TOKEN.", reason)
+	return server, nil
+}
+
+// connectMCP reads the token, asks the API what it may do and prepares the tools.
+func (a *app) connectMCP(ctx context.Context, o mcpOptions) (*mcpServer, error) {
 	tok, _, err := a.tokenSource()
 	if err != nil {
 		return nil, err
@@ -132,11 +207,50 @@ func (a *app) newMCPServer(ctx context.Context, o mcpOptions) (*mcp.Server, erro
 	if contains(info.Scopes, "servers:password") {
 		a.note("Warning: this token can see server passwords. The MCP server has no tool for that, but the token itself can; prefer a token without servers:password for agents.")
 	}
-	s := &mcpServer{a: a, c: c, opts: o, levels: levelsOf(info.Scopes)}
-	server := mcp.NewServer(&mcp.Implementation{Name: "xverctl", Version: version.Version}, nil)
-	s.register(server)
-	a.note("xverctl MCP server: %d tools (%s)", len(s.tools), strings.Join(s.tools, ", "))
-	return server, nil
+	return &mcpServer{a: a, c: c, opts: o, levels: levelsOf(info.Scopes)}, nil
+}
+
+// signInReason says why a person has to sign in, when that is what err means.
+func signInReason(err error) (string, bool) {
+	var pe *api.ProblemError
+	var ee *exitError
+	switch {
+	case errors.As(err, &pe) && pe.Status == http.StatusUnauthorized:
+		return "the token was refused (it may have expired or been revoked)", true
+	case errors.As(err, &ee) && ee.code == exitcode.Unauthorized:
+		return "not signed in", true
+	}
+	return "", false
+}
+
+// signInSteps tells the agent what to ask of the person.
+func (a *app) signInSteps(reason string) string {
+	cmd := "xverctl"
+	if exe, err := os.Executable(); err == nil {
+		if onPath, err := exec.LookPath("xverctl"); err != nil || !sameFile(onPath, exe) {
+			cmd = exe
+			if strings.ContainsAny(cmd, " \t") {
+				cmd = `"` + cmd + `"`
+			}
+		}
+	}
+	alt := "   (Instead, the token can be put in XVER_TOKEN in the settings of this MCP server.)\n"
+	if a.Getenv("CLAUDE_PLUGIN_ROOT") != "" {
+		alt = "   (Or, in Claude Code, without a terminal: /plugin configure xver@xver and paste it into \"XVer API token\"; it is kept in the keychain.)\n"
+	}
+	return "XVer Cloud: " + reason + ". Tell the person, in their language:\n\n" +
+		"1. Make an API token at " + ConsoleURL + "/account/api-tokens. Read access is enough to look around; add more only for what the agent should do.\n" +
+		"2. In a terminal, run: " + cmd + " auth login --with-token\n" +
+		"   and paste the token when asked. It is kept in the system keychain.\n" +
+		alt +
+		"3. Say when it is done; then call sign_in again and the XVer Cloud tools load without a restart.\n\n" +
+		"Never ask the person to paste the token into this conversation, and never run the sign-in for them."
+}
+
+func sameFile(a, b string) bool {
+	fa, errA := os.Stat(a)
+	fb, errB := os.Stat(b)
+	return errA == nil && errB == nil && os.SameFile(fa, fb)
 }
 
 func (s *mcpServer) toolset(name string) bool {

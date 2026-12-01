@@ -142,18 +142,23 @@ OBJECT STORAGE (BETA)
 
 MCP SERVER
   'xverctl mcp' is read-only unless you add flags. Token: the signed-in profile, or XVER_TOKEN in the environment of the server.
-  Claude Code:
-    claude mcp add xver -- xverctl mcp
-  Codex: ~/.codex/config.toml
-    [mcp_servers.xver]
-    command = "xverctl"
-    args = ["mcp"]
-  Cursor and other MCP clients: .cursor/mcp.json
+  Without a usable token the server still starts, with one tool, sign_in, that returns the steps for the person; once they have signed in, sign_in loads the other tools without a restart.
+  Claude Code, the plugin (MCP server and skill; it downloads xverctl when it is missing):
+    claude plugin marketplace add xver-cloud/xverctl
+    claude plugin install xver@xver
+  Claude Code, the MCP server alone:
+    claude mcp add --scope user xver -- xverctl mcp
+  Codex:
+    codex mcp add xver -- xverctl mcp
+  VS Code (GitHub Copilot):
+    code --add-mcp '{"name":"xver","type":"stdio","command":"xverctl","args":["mcp"]}'
+  Cursor (~/.cursor/mcp.json), Windsurf, Cline, Claude Desktop and other MCP clients:
     {"mcpServers": {"xver": {"command": "xverctl", "args": ["mcp"]}}}
-  --allow-write   adds the tools that create and change things
-  --allow-delete  adds the tools that delete or overwrite data, one item at a time
-  --toolsets      keeps only the toolsets named, for example servers,operations,catalog
+  --allow-write   adds the tools that create and change things (or XVER_MCP_ALLOW_WRITE=1)
+  --allow-delete  adds the tools that delete or overwrite data, one item at a time (or XVER_MCP_ALLOW_DELETE=1)
+  --toolsets      keeps only the toolsets named, for example servers,operations,catalog (or XVER_MCP_TOOLSETS)
   Add --allow-write or --allow-delete only when the person asks for it.
+  'xverctl mcp config <client>' prints the command, link or settings for one client (claude-code, claude-desktop, cursor, vscode, copilot, codex, windsurf, cline, zed, opencode, kilo, json).
 
 SKILL
   xverctl skill install   writes ~/.claude/skills/xverctl/SKILL.md

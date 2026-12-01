@@ -1,0 +1,48 @@
+{
+  "name": "xver",
+  "description": "XVer Cloud from Claude Code: an MCP server that reads your servers, volumes, backups, prices and more (read-only unless you turn on changes), and the xverctl skill.",
+  "author": {
+    "name": "XVer Cloud",
+    "email": "support@xver.cloud",
+    "url": "https://xver.cloud"
+  },
+  "homepage": "https://xver.cloud/en/docs/xverctl/agents/",
+  "repository": "https://github.com/xver-cloud/xverctl",
+  "license": "Apache-2.0",
+  "keywords": ["xver", "cloud", "mcp", "vps", "thailand", "xverctl"],
+  "mcpServers": {
+    "xver": {
+      "command": "${CLAUDE_PLUGIN_ROOT}/bin/xverctl",
+      "args": ["mcp"],
+      "env": {
+        "XVER_TOKEN": "${user_config.api_token}",
+        "XVER_MCP_ALLOW_WRITE": "${user_config.allow_write}",
+        "XVER_MCP_ALLOW_DELETE": "${user_config.allow_delete}"
+      }
+    }
+  },
+  "userConfig": {
+    "api_token": {
+      "type": "string",
+      "title": "XVer API token (optional)",
+      "description": "Leave empty to use the token you signed in with (xverctl auth login). Make one at https://my.xver.cloud/account/api-tokens. Kept in your system keychain.",
+      "sensitive": true,
+      "required": false,
+      "default": ""
+    },
+    "allow_write": {
+      "type": "boolean",
+      "title": "Allow changes",
+      "description": "Add tools that create, start, stop, resize and deploy (create and resize dry-run first). Off: read-only.",
+      "required": false,
+      "default": false
+    },
+    "allow_delete": {
+      "type": "boolean",
+      "title": "Allow deletes",
+      "description": "Add tools that delete or restore over data, one item at a time with its name typed back. Only for kinds your token may delete.",
+      "required": false,
+      "default": false
+    }
+  }
+}

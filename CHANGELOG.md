@@ -2,6 +2,29 @@
 
 Every 1.x works with API v2. Dates are UTC.
 
+## 1.2.0 (2026-12-01)
+
+### Added
+
+- A Claude Code plugin in this repository: `claude plugin marketplace add xver-cloud/xverctl`, then
+  `claude plugin install xver@xver`. It brings the MCP server and the xverctl skill, and works
+  without xverctl installed: `bin/xverctl` runs the xverctl on PATH or downloads the latest release
+  once (checked against `checksums.txt`, and its signature when cosign is installed) into the
+  plugin's data folder, refreshed weekly; `bin/xverctl.cmd` does the same on Windows. Its settings
+  (`/plugin configure xver@xver`): an optional API token, kept in the keychain, and **Allow
+  changes** / **Allow deletes**, both off.
+- `xverctl mcp` starts without a token, or with a refused one, and serves one tool, `sign_in`, that
+  gives the agent the steps for the person (make a token, `xverctl auth login --with-token`, never
+  paste it in the chat). Once they have signed in, `sign_in` loads the other tools and the client is
+  told the list changed; no restart.
+- `XVER_MCP_ALLOW_WRITE`, `XVER_MCP_ALLOW_DELETE` and `XVER_MCP_TOOLSETS`: the flags of `xverctl mcp`
+  from the environment, for the settings of MCP clients. They only turn things on.
+- `xverctl mcp config [client]` prints how to add the MCP server to `claude-code`,
+  `claude-desktop`, `cursor` (with the one-click link), `vscode` (`code --add-mcp` and the link),
+  `copilot`, `codex`, `windsurf`, `cline`, `zed`, `opencode`, `kilo` or any client (`json`), with
+  the full path of xverctl where the app needs it. It writes nothing.
+- The README, `xverctl help agents` and the agent guide have the install for each agent.
+
 ## 1.1.4 (2026-12-01)
 
 ### Added
