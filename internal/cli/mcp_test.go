@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"sort"
 	"strings"
 	"sync"
@@ -323,7 +324,10 @@ func TestMCPConfigPrintsEachClient(t *testing.T) {
 		t.Fatalf("no Cursor link: %q", r.stdout)
 	}
 	enc := strings.Fields(r.stdout[i+len("config="):])[0]
-	enc = strings.ReplaceAll(enc, "%3D", "=")
+	enc, err := url.QueryUnescape(enc)
+	if err != nil {
+		t.Fatal(err)
+	}
 	raw, err := base64.StdEncoding.DecodeString(enc)
 	var server stdioServer
 	if err != nil || json.Unmarshal(raw, &server) != nil || fmt.Sprint(server.Args) != "[mcp]" || server.Command == "" {
