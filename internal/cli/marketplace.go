@@ -952,6 +952,22 @@ func (a *app) installUninstallCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			// An app installed as a Container App goes with its Container App.
+			if res, err := c.Do(ctx, api.Request{Method: http.MethodGet, Path: "/marketplace/installs/" + seg(id)}); err == nil {
+				var v struct {
+					Target    string `json:"target"`
+					Container *struct {
+						Name string `json:"name"`
+					} `json:"container"`
+				}
+				if json.Unmarshal(res.Body, &v) == nil && v.Target == "container_app" {
+					name := "<name>"
+					if v.Container != nil && v.Container.Name != "" {
+						name = output.Clean(v.Container.Name)
+					}
+					return fail(exitcode.Forbidden, "action_not_allowed", "this app is a Container App: remove it with 'xverctl container delete %s'", name)
+				}
+			}
 			path, what := "/marketplace/installs/"+seg(id), "uninstall every app of"
 			if len(args) == 2 {
 				path, what = path+"/apps/"+seg(args[1]), "uninstall "+output.Clean(args[1])+" of"

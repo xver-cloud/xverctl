@@ -112,6 +112,11 @@ func TestInstallFailsAndUninstall(t *testing.T) {
 	if r := f.run(t, runOpts{}, "install", "uninstall", instID, "--yes"); r.code != 0 {
 		t.Fatalf("uninstall: exit %d %s", r.code, r.stderr)
 	}
+	cont := strings.Replace(installJSON("succeeded", "installed"), `"target":"cloud_server"`, `"target":"container_app","container":{"id":"01M8","name":"vaultwarden-x","url":"","status":"succeeded"}`, 1)
+	f.json("GET /v2/marketplace/installs/"+instID, 200, cont)
+	if r := f.run(t, runOpts{}, "install", "uninstall", instID, "--yes"); r.code != exitcode.Forbidden || !strings.Contains(r.stderr, "container delete vaultwarden-x") {
+		t.Fatalf("a Container App: exit %d %s", r.code, r.stderr)
+	}
 	f.json("GET /v2/marketplace/installs", 200, `{"data":[`+installJSON("succeeded", "installed")+`],"next_cursor":null}`)
 	f.json("POST /v2/marketplace/installs/"+instID+"/cancel", 200, installJSON("running", "skipped"))
 	if r := f.run(t, runOpts{}, "install", "cancel", "6d1c1d5e"); r.code != 0 {

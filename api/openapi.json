@@ -1065,7 +1065,7 @@
             "type": "string"
           },
           "box": {
-            "description": "<terms>...</terms> marks the words that link to terms.url.",
+            "description": "\u003cterms\u003e...\u003c/terms\u003e marks the words that link to terms.url.",
             "type": "string"
           },
           "full": {
@@ -7247,7 +7247,7 @@
     },
     "/marketplace/installs/{install_id}": {
       "delete": {
-        "description": "The server stays (deleteServer removes it). The data of the apps is deleted. A Container App is deleted.",
+        "description": "The server stays (deleteServer removes it). The data of the apps is deleted. An app installed as a Container App is removed by deleteContainer instead: action_not_allowed here.",
         "operationId": "uninstallInstall",
         "parameters": [
           {

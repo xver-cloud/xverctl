@@ -273,7 +273,7 @@ xverctl install uninstall <install> --dry-run -o json             # then --yes a
 - An install ends `succeeded`, `partial`, `failed`, `server_failed` or `released`; `--wait` and
   `xverctl install wait` poll until then (exit 9 on timeout). `xverctl install retry` tries the
   failed apps again. Uninstalling removes the apps and their data; the server stays and is billed
-  until `xverctl server delete`.
+  until `xverctl server delete`. An app installed as a Container App goes with `xverctl container delete`.
 - Secrets are sealed on the server to a key xverctl makes for the request; never put them in a log.
 
 ## 13. What xverctl cannot do

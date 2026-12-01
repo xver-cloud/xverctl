@@ -273,7 +273,8 @@ The Marketplace installs apps on a new server, on a server whose XVer agent is c
 as a Container App; the apps cost nothing more than what they run on. Installing accepts the terms of
 each app's owner: `--accept-terms` sends the version `xverctl app terms` shows, and the proof of
 consent records the token. A secret is sealed on the server to a key xverctl makes for the request,
-so the API never sees it. Tokens need `marketplace:read|manage|delete` (and `servers:manage` for a new
+so the API never sees it. An app installed as a Container App is removed with `xverctl container
+delete`. Tokens need `marketplace:read|manage|delete` (and `servers:manage` for a new
 server, `containers:manage` for a Container App) and `marketplace:secrets` for secrets.
 
 ### Marketplace app updates (beta)
