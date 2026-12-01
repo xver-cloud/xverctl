@@ -513,12 +513,16 @@ exists and nothing was installed or removed since. It asks you to type the serve
 				return fail(exitcode.NotFound, "resource_not_found", "no update run %s on server %s: see 'xverctl server apps %s'", output.Clean(args[1]), args[0], args[0])
 			}
 			if !run.Rollback.Available {
-				why := "it cannot be rolled back"
-				code := "rollback_unavailable"
-				if b := run.Rollback.BlockedBy; b != nil {
-					why, code = output.Clean(b.Detail), b.Code
+				why := "only the latest update with its snapshot can be (rollback_unavailable)"
+				switch b := run.Rollback.BlockedBy; {
+				case b != nil:
+					why = fmt.Sprintf("%s (%s)", output.Clean(b.Detail), b.Code)
+				case run.Rollback.Status == "done":
+					why = "it was rolled back already"
+				case run.Rollback.Status == "rolling_back":
+					why = "it is being rolled back now"
 				}
-				return fail(exitcode.Conflict, "rollback_unavailable", "update run %s cannot be rolled back: %s (%s)", run.ID, why, code)
+				return fail(exitcode.Conflict, "rollback_unavailable", "update run %s cannot be rolled back: %s", run.ID, why)
 			}
 			if !g.yes {
 				taken := "its snapshot"
