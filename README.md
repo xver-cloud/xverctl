@@ -457,7 +457,7 @@ need no server.
 A tag `v*` runs `.github/workflows/release.yml`: builds for Linux, macOS and Windows on amd64 and
 arm64, `.deb` and `.rpm`, SHA-256 checksums of every file, an SBOM, a keyless cosign signature of
 `checksums.txt` and build provenance. The Homebrew formula, the Scoop manifest and the winget
-manifests are written to `dist/` (copies in `packaging/`) and published by hand; `.deb` and
+manifests are written to `dist/` (copies in `packaging/`) and published by hand (the GitHub release itself is published by the workflow once every file is uploaded); `.deb` and
 `.rpm` are attached to the release (no package repository yet). Versions follow
 semver; every 1.x works with API v2.
 

@@ -39,3 +39,9 @@ jobs:
             dist/*.zip
             dist/*.deb
             dist/*.rpm
+      # GoReleaser makes a draft so nobody downloads a half-uploaded release; once every file and the
+      # provenance are in, publish it as the latest (install.sh, Homebrew and the Claude Code plugin read "latest").
+      - name: publish the release
+        run: gh release edit "$GITHUB_REF_NAME" --draft=false --latest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
