@@ -180,6 +180,61 @@
       ]
     },
     {
+      "name": "Marketplace",
+      "commands": "xverctl app list|get|terms|bundles|check|install; install list|get|wait|retry|cancel|release|dismiss|web|remote|secret|uninstall",
+      "when": "The person wants an app ready to use without setting it up: an AI agent (Claude Code, Codex, OpenClaw...), n8n, Open WebUI, Vaultwarden, WordPress, or a database (PostgreSQL, MySQL, Redis...), on a new server, on a server they have, or as a Container App.",
+      "beta": "Installing as a Container App (--container) is open to some accounts first; elsewhere it is action_not_allowed. On a server and on a new server it is open to everyone.",
+      "price": "The apps cost nothing more: a new server is billed as any server ('xverctl app install ... --dry-run' shows its price), a Container App by what it uses.",
+      "scopes": [
+        "marketplace:read to look at installs (the catalog needs no token)",
+        "marketplace:manage to install, retry, cancel and change web or remote access; servers:manage too for a new server, containers:manage for a Container App",
+        "marketplace:delete to uninstall",
+        "marketplace:secrets to read an app's secrets, such as its admin password (and the right to see server passwords in the project)"
+      ],
+      "workflows": [
+        {
+          "goal": "Install on a new server",
+          "steps": [
+            "xverctl app list -o json, then xverctl app terms \u003capp\u003e: tell the person whose terms they accept (a vendor's app uses their own account with the vendor).",
+            "xverctl app install \u003capp\u003e --accept-terms --dry-run -o json: tell the person the plan and the price.",
+            "After a yes: xverctl app install \u003capp\u003e --accept-terms --idempotency-key \u003ctask\u003e-install --wait -o json. It prints the install when it ends; server_id is the new server, apps[].web.url the address of a web app.",
+            "The admin password: xverctl install secret \u003cinstall\u003e \u003capp\u003e (print it only when the person asks, never in a log)."
+          ]
+        },
+        {
+          "goal": "Install on a server they have",
+          "steps": [
+            "xverctl app install \u003capp\u003e --server \u003cserver\u003e --accept-terms --wait -o json. The server's XVer agent must be connected (agent_offline, exit code 8, otherwise)."
+          ]
+        },
+        {
+          "goal": "Install as a Container App",
+          "steps": [
+            "xverctl app get \u003capp\u003e -o json: targets must have container_app. Then xverctl app install \u003capp\u003e --container --accept-terms --wait -o json; container.url is its address."
+          ]
+        },
+        {
+          "goal": "Open a web app or a database",
+          "steps": [
+            "A domain: xverctl install web \u003cinstall\u003e \u003capp\u003e --domain \u003cdomain\u003e --wait, after the person points an A record at the server's IPv4.",
+            "A database from outside: xverctl install remote \u003cinstall\u003e \u003capp\u003e --allow \u003caddress/32\u003e --wait; never 0.0.0.0/0 unless the person asks for it."
+          ]
+        },
+        {
+          "goal": "Remove",
+          "steps": [
+            "xverctl install uninstall \u003cinstall\u003e [app] --dry-run -o json, tell the person the data of the apps is deleted, and only after a clear yes run it with --yes. The server stays and is billed: xverctl server delete removes it."
+          ]
+        }
+      ],
+      "notes": [
+        "Installing accepts each app's terms: never pass --accept-terms without the person's yes to the terms 'xverctl app terms' shows. The proof of consent records the token.",
+        "An install ends succeeded, partial, failed, server_failed or released; --wait (45 minutes by default, then exit code 9) and 'install wait' poll until then. 'install retry' tries the failed apps again.",
+        "install sends an Idempotency-Key (--idempotency-key to choose it): a retry with the same key never makes a second server.",
+        "Secrets are sealed on the server to a key xverctl makes for the request: the API never sees them. Never paste them into a log or a file others read."
+      ]
+    },
+    {
       "name": "Reserved IPs (beta)",
       "commands": "xverctl reserved-ip list|get|features|create|delete|attach|move|detach|activity; server delete --keep-ip; server create --reserved-ip",
       "when": "The person wants a public IPv4 address that stays the same when a server is replaced, moves to another server without a reboot (fail-over, blue-green), or outlives the server it is on.",

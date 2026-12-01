@@ -30,7 +30,7 @@ const (
 )
 
 // Toolsets of the MCP server.
-var mcpToolsets = []string{"token", "projects", "catalog", "billing", "servers", "volumes", "backups", "ssh_keys", "operations", "reserved_ips", "storage", "containers"}
+var mcpToolsets = []string{"token", "projects", "catalog", "billing", "servers", "volumes", "backups", "ssh_keys", "operations", "reserved_ips", "storage", "containers", "marketplace"}
 
 type mcpOptions struct {
 	allowWrite  bool
@@ -476,6 +476,7 @@ func (s *mcpServer) register(server *mcp.Server) {
 	add(s, server, "storage", "bucket_list", "List the Object Storage buckets of the account, with size, object count and, for a public bucket, its public_url (https://<bucket>.bkk1.xverstorage.com).", readOnly, get("/storage/buckets"))
 	add(s, server, "storage", "storage_key_list", "List the legacy Object Storage access keys of the account, made before 2026-11-30, and the buckets each may use (never their secrets). S3 credentials now come with API tokens.", readOnly, get("/storage/keys"))
 	s.registerContainerTools(server)
+	s.registerMarketplaceTools(server)
 	if s.opts.allowWrite {
 		s.registerWrites(server)
 	}

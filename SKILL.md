@@ -1,6 +1,6 @@
 ---
 name: xverctl
-description: Manage XVer Cloud servers, volumes, backups, SSH keys, Reserved IPs, Object Storage and Container Apps with the xverctl command-line tool. Use when the person asks to list, create, start, stop, resize, back up or delete XVer Cloud resources, keep or move an IP address, work with S3 buckets and access keys, deploy a container image or GitHub repository at a public URL, update the Marketplace apps of a server or roll an update back, or to check prices, credit or what a token did.
+description: Manage XVer Cloud servers, volumes, backups, SSH keys, Reserved IPs, Object Storage, Container Apps and Marketplace apps with the xverctl command-line tool. Use when the person asks to list, create, start, stop, resize, back up or delete XVer Cloud resources, keep or move an IP address, work with S3 buckets and access keys, deploy a container image or GitHub repository at a public URL, install an app from the Marketplace (an AI agent such as Claude Code or OpenClaw, n8n, a database) and read its admin password, update the Marketplace apps of a server or roll an update back, or to check prices, credit or what a token did.
 ---
 
 # xverctl
@@ -8,7 +8,8 @@ description: Manage XVer Cloud servers, volumes, backups, SSH keys, Reserved IPs
 ## 1. When to use
 
 Use `xverctl` for XVer Cloud: Cloud Servers, Block Storage volumes, backups, SSH keys, Reserved IPs
-(`xverctl reserved-ip`), Object Storage (`xverctl storage`), projects, plans, images, prices, credit,
+(`xverctl reserved-ip`), Object Storage (`xverctl storage`), Container Apps (`xverctl container`),
+Marketplace apps (`xverctl app`, `xverctl install`), projects, plans, images, prices, credit,
 operations and the history of a token. Add `-o json` to every command
 and read the JSON; never parse tables.
 
@@ -248,12 +249,39 @@ xverctl server apps rollback web-01 <run-id> --yes -o json    # after a clear ye
 - Only the latest run can be rolled back (`runs[0].rollback.available`; `blocked_by` says why not).
   It overwrites the whole server like a backup restore and the server restarts.
 
-## 12. What xverctl cannot do
+## 12. Marketplace apps
+
+- `xverctl app list|get|terms` read the catalog (no token needed). An app installs on a new server
+  (default, billed as any server), on a server whose XVer agent is connected (`--server`), or as a
+  Container App (`--container`, where `targets` has `container_app`). The apps cost nothing more.
+- Installing accepts each app's terms: show the person `xverctl app terms <app>` (a vendor's app
+  uses their own account with the vendor) and pass `--accept-terms` only after their yes. The proof
+  of consent records the token.
+- Token scopes: `marketplace:read`, `marketplace:manage` (install, retry, cancel, web, remote; plus
+  `servers:manage` for a new server or `containers:manage` for a Container App),
+  `marketplace:delete` (uninstall), `marketplace:secrets` (read an app's secrets).
+
+```sh
+xverctl app install n8n --accept-terms --dry-run -o json        # plan and price of the new server
+xverctl app install n8n --accept-terms --idempotency-key <task>-n8n --wait -o json   # server_id, apps[].web.url
+xverctl app install postgresql --server db-01 --remote-allow 203.0.113.10/32 --accept-terms --wait -o json
+xverctl install secret <install> n8n                              # the admin password; only when asked
+xverctl install web <install> n8n --domain n8n.example.com --wait  # after an A record to the server
+xverctl install uninstall <install> --dry-run -o json             # then --yes after a clear yes
+```
+
+- An install ends `succeeded`, `partial`, `failed`, `server_failed` or `released`; `--wait` and
+  `xverctl install wait` poll until then (exit 9 on timeout). `xverctl install retry` tries the
+  failed apps again. Uninstalling removes the apps and their data; the server stays and is billed
+  until `xverctl server delete`.
+- Secrets are sealed on the server to a key xverctl makes for the request; never put them in a log.
+
+## 13. What xverctl cannot do
 
 Top up credit, change the account, invite or remove project members, make a token wider than the one in use, turn termination
 protection off, join a beta (the person asks in a support ticket in the console). Send the person to the console at https://my.xver.cloud for those.
 
-## 13. When the outcome is unknown
+## 14. When the outcome is unknown
 
 If a write ended without an answer, xverctl prints its idempotency key. Run the same command again
 with `--idempotency-key <that key>`, or look with `xverctl operation list -o json`. Never run it

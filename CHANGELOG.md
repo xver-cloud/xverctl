@@ -2,6 +2,29 @@
 
 Every 1.x works with API v2. Dates are UTC.
 
+## 1.3.0 (2026-12-01)
+
+### Added
+
+- Marketplace: `xverctl app list|get|terms|bundles|check|install` installs apps (AI agents, n8n, Open
+  WebUI, databases...) on a new server, on a server you have (`--server`) or as a Container App
+  (`--container`), with `--dry-run` (plan and price), `--wait` and `-o json`. Installing accepts each
+  app's terms: `--accept-terms` (the version `app terms` shows) or `--terms app=text_id`; on a
+  terminal it asks.
+- `xverctl install list|get|wait|retry|cancel|release|dismiss|web|remote|secret|uninstall` looks after
+  the installs. `install secret` reads an app's secret (its admin password): the server seals it to a
+  key made for the request and xverctl opens it, so the API never sees it.
+- The MCP server has a `marketplace` toolset: `marketplace_app_list`, `marketplace_app_get`,
+  `install_list` and `install_get` (read only).
+- New token scopes `marketplace:read|manage|delete` and `marketplace:secrets`.
+- `xverctl server apps` (beta): the Marketplace apps of a server, their releases and advisories;
+  `update`, `auto`, `window`, `skip`, `keep` and `rollback` of app updates.
+
+### Changed
+
+- `xverctl app` is the Marketplace now: it is no longer another name of `xverctl container` (use
+  `xverctl container`, or `containers`).
+
 ## 1.2.1 (2026-12-01)
 
 ### Fixed

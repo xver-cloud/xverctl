@@ -92,6 +92,234 @@
       ]
     },
     {
+      "name": "app",
+      "path": "xverctl app",
+      "use": "app",
+      "aliases": [
+        "apps",
+        "marketplace"
+      ],
+      "short": "Marketplace: install apps (AI agents, n8n, databases...) on a new server, a server you have, or as a Container App",
+      "commands": [
+        {
+          "name": "bundles",
+          "path": "xverctl app bundles",
+          "use": "bundles",
+          "short": "List bundles: apps installed together on one server (install them with --bundle)"
+        },
+        {
+          "name": "check",
+          "path": "xverctl app check",
+          "use": "check \u003capp\u003e...",
+          "short": "Check an install: every gate (credit, quota, plan, agent...), the plan it needs and the price",
+          "flags": [
+            {
+              "name": "bundle",
+              "type": "string",
+              "default": "",
+              "usage": "install a bundle of the catalog (its apps, without naming them)"
+            },
+            {
+              "name": "container",
+              "type": "bool",
+              "default": "false",
+              "usage": "install the app as a Container App of the project"
+            },
+            {
+              "name": "domain",
+              "type": "string",
+              "default": "",
+              "usage": "a web app opens at this domain (an A record to the server) instead of the server's IP"
+            },
+            {
+              "name": "hostname",
+              "type": "string",
+              "default": "",
+              "usage": "hostname of the new server (named after the apps when left out)"
+            },
+            {
+              "name": "plan",
+              "type": "string",
+              "default": "",
+              "usage": "plan of the new server (the smallest the apps fit on when left out)"
+            },
+            {
+              "name": "private",
+              "type": "bool",
+              "default": "false",
+              "usage": "do not open a web app from the internet"
+            },
+            {
+              "name": "remote-allow",
+              "type": "stringArray",
+              "default": "[]",
+              "usage": "a database takes connections from this address or CIDR (repeatable)"
+            },
+            {
+              "name": "server",
+              "type": "string",
+              "default": "",
+              "usage": "install on this server (ID or hostname) instead of a new one; its XVer agent must be connected"
+            },
+            {
+              "name": "ssh-key",
+              "type": "stringArray",
+              "default": "[]",
+              "usage": "SSH key (ID or name) for the new server (repeatable)"
+            },
+            {
+              "name": "timezone",
+              "type": "string",
+              "default": "",
+              "usage": "time zone of the new server (Asia/Bangkok)"
+            },
+            {
+              "name": "web-allow",
+              "type": "stringArray",
+              "default": "[]",
+              "usage": "only this address or CIDR may open the web app (repeatable)"
+            }
+          ]
+        },
+        {
+          "name": "get",
+          "path": "xverctl app get",
+          "use": "get \u003capp\u003e",
+          "short": "Show an app: what it needs, what it brings, its terms and how to use it once installed"
+        },
+        {
+          "name": "install",
+          "path": "xverctl app install",
+          "use": "install \u003capp\u003e...",
+          "short": "Install apps on a new server (the default), on a server you have (--server) or as a Container App (--container)",
+          "flags": [
+            {
+              "name": "accept-terms",
+              "type": "bool",
+              "default": "false",
+              "usage": "accept the current terms of every app ('xverctl app terms \u003capp\u003e' shows them)"
+            },
+            {
+              "name": "bundle",
+              "type": "string",
+              "default": "",
+              "usage": "install a bundle of the catalog (its apps, without naming them)"
+            },
+            {
+              "name": "container",
+              "type": "bool",
+              "default": "false",
+              "usage": "install the app as a Container App of the project"
+            },
+            {
+              "name": "domain",
+              "type": "string",
+              "default": "",
+              "usage": "a web app opens at this domain (an A record to the server) instead of the server's IP"
+            },
+            {
+              "name": "dry-run",
+              "type": "bool",
+              "default": "false",
+              "usage": "check everything and show the price, installing nothing"
+            },
+            {
+              "name": "hostname",
+              "type": "string",
+              "default": "",
+              "usage": "hostname of the new server (named after the apps when left out)"
+            },
+            {
+              "name": "idempotency-key",
+              "type": "string",
+              "default": "",
+              "usage": "key that makes retrying this request safe (random when not given)"
+            },
+            {
+              "name": "plan",
+              "type": "string",
+              "default": "",
+              "usage": "plan of the new server (the smallest the apps fit on when left out)"
+            },
+            {
+              "name": "private",
+              "type": "bool",
+              "default": "false",
+              "usage": "do not open a web app from the internet"
+            },
+            {
+              "name": "remote-allow",
+              "type": "stringArray",
+              "default": "[]",
+              "usage": "a database takes connections from this address or CIDR (repeatable)"
+            },
+            {
+              "name": "server",
+              "type": "string",
+              "default": "",
+              "usage": "install on this server (ID or hostname) instead of a new one; its XVer agent must be connected"
+            },
+            {
+              "name": "ssh-key",
+              "type": "stringArray",
+              "default": "[]",
+              "usage": "SSH key (ID or name) for the new server (repeatable)"
+            },
+            {
+              "name": "terms",
+              "type": "stringArray",
+              "default": "[]",
+              "usage": "app=text_id: accept that version of an app's terms only (repeatable)"
+            },
+            {
+              "name": "timeout",
+              "type": "duration",
+              "default": "30m0s",
+              "usage": "how long --wait waits"
+            },
+            {
+              "name": "timezone",
+              "type": "string",
+              "default": "",
+              "usage": "time zone of the new server (Asia/Bangkok)"
+            },
+            {
+              "name": "wait",
+              "type": "bool",
+              "default": "false",
+              "usage": "wait until the operation finishes"
+            },
+            {
+              "name": "web-allow",
+              "type": "stringArray",
+              "default": "[]",
+              "usage": "only this address or CIDR may open the web app (repeatable)"
+            }
+          ]
+        },
+        {
+          "name": "list",
+          "path": "xverctl app list",
+          "use": "list",
+          "short": "List the apps of the Marketplace with their smallest plan and its price",
+          "flags": [
+            {
+              "name": "category",
+              "type": "string",
+              "default": "",
+              "usage": "only apps of this category (ai-agents, coding-agents, databases...)"
+            }
+          ]
+        },
+        {
+          "name": "terms",
+          "path": "xverctl app terms",
+          "use": "terms \u003capp\u003e",
+          "short": "Show the terms an install of the app accepts, and their version (text_id)"
+        }
+      ]
+    },
+    {
       "name": "audit",
       "path": "xverctl audit",
       "use": "audit",
@@ -499,9 +727,7 @@
       "path": "xverctl container",
       "use": "container",
       "aliases": [
-        "containers",
-        "app",
-        "apps"
+        "containers"
       ],
       "short": "Container Apps: run an image or a GitHub repository at a public URL, scaled by its requests",
       "commands": [
@@ -1041,6 +1267,222 @@
       ]
     },
     {
+      "name": "install",
+      "path": "xverctl install",
+      "use": "install",
+      "aliases": [
+        "installs"
+      ],
+      "short": "Marketplace installs: look, wait, retry, cancel, open to the internet, read app secrets, uninstall",
+      "commands": [
+        {
+          "name": "cancel",
+          "path": "xverctl install cancel",
+          "use": "cancel \u003cinstall\u003e",
+          "short": "Cancel an install: the apps not started are skipped (the server stays)"
+        },
+        {
+          "name": "dismiss",
+          "path": "xverctl install dismiss",
+          "use": "dismiss \u003cinstall\u003e \u003capp\u003e",
+          "short": "Stop showing an app that failed; nothing is removed from the server"
+        },
+        {
+          "name": "get",
+          "path": "xverctl install get",
+          "use": "get \u003cinstall\u003e",
+          "short": "Show an install: its status, server, and each app with its address, secrets and what may be done"
+        },
+        {
+          "name": "list",
+          "path": "xverctl install list",
+          "use": "list",
+          "short": "List the installs of the project, or of one server, newest first",
+          "flags": [
+            {
+              "name": "all",
+              "type": "bool",
+              "default": "false",
+              "usage": "fetch every page"
+            },
+            {
+              "name": "cursor",
+              "type": "string",
+              "default": "",
+              "usage": "the next_cursor of the previous page"
+            },
+            {
+              "name": "server",
+              "type": "string",
+              "default": "",
+              "usage": "only the installs of this server (ID or hostname)"
+            }
+          ]
+        },
+        {
+          "name": "release",
+          "path": "xverctl install release",
+          "use": "release \u003cinstall\u003e",
+          "short": "Keep the server of a failed install as a plain server"
+        },
+        {
+          "name": "remote",
+          "path": "xverctl install remote",
+          "use": "remote \u003cinstall\u003e \u003capp\u003e",
+          "short": "Open a database to connections from these addresses only (--allow), or close it (--disable)",
+          "flags": [
+            {
+              "name": "allow",
+              "type": "stringArray",
+              "default": "[]",
+              "usage": "an IPv4 address or CIDR that may connect (repeatable)"
+            },
+            {
+              "name": "disable",
+              "type": "bool",
+              "default": "false",
+              "usage": "close it to connections from outside"
+            },
+            {
+              "name": "timeout",
+              "type": "duration",
+              "default": "45m0s",
+              "usage": "how long --wait waits"
+            },
+            {
+              "name": "wait",
+              "type": "bool",
+              "default": "false",
+              "usage": "wait until the install ends"
+            }
+          ]
+        },
+        {
+          "name": "retry",
+          "path": "xverctl install retry",
+          "use": "retry \u003cinstall\u003e",
+          "short": "Try the apps that failed again, or one app (--app)",
+          "flags": [
+            {
+              "name": "app",
+              "type": "string",
+              "default": "",
+              "usage": "only this app"
+            },
+            {
+              "name": "terms",
+              "type": "stringArray",
+              "default": "[]",
+              "usage": "app=text_id: accept the new terms of an app that changed since the install (repeatable)"
+            },
+            {
+              "name": "timeout",
+              "type": "duration",
+              "default": "45m0s",
+              "usage": "how long --wait waits"
+            },
+            {
+              "name": "wait",
+              "type": "bool",
+              "default": "false",
+              "usage": "wait until the install ends"
+            }
+          ]
+        },
+        {
+          "name": "secret",
+          "path": "xverctl install secret",
+          "use": "secret \u003cinstall\u003e \u003capp\u003e [key]",
+          "short": "Show a secret of an installed app, such as its admin password (marketplace:secrets)"
+        },
+        {
+          "name": "uninstall",
+          "path": "xverctl install uninstall",
+          "use": "uninstall \u003cinstall\u003e [app]",
+          "short": "Remove the apps of an install (or one app) and their data from the server; the server stays",
+          "flags": [
+            {
+              "name": "dry-run",
+              "type": "bool",
+              "default": "false",
+              "usage": "show what would be removed, removing nothing"
+            },
+            {
+              "name": "timeout",
+              "type": "duration",
+              "default": "45m0s",
+              "usage": "how long --wait waits"
+            },
+            {
+              "name": "wait",
+              "type": "bool",
+              "default": "false",
+              "usage": "wait until the install ends"
+            },
+            {
+              "name": "yes",
+              "shorthand": "y",
+              "type": "bool",
+              "default": "false",
+              "usage": "do not ask for confirmation"
+            }
+          ]
+        },
+        {
+          "name": "wait",
+          "path": "xverctl install wait",
+          "use": "wait \u003cinstall\u003e",
+          "short": "Wait until an install (or its removal) ends, then show it",
+          "flags": [
+            {
+              "name": "timeout",
+              "type": "duration",
+              "default": "45m0s",
+              "usage": "how long to wait"
+            }
+          ]
+        },
+        {
+          "name": "web",
+          "path": "xverctl install web",
+          "use": "web \u003cinstall\u003e \u003capp\u003e",
+          "short": "Open a web app from the internet over HTTPS at a domain or the server's IP, or close it (--private)",
+          "flags": [
+            {
+              "name": "allow",
+              "type": "stringArray",
+              "default": "[]",
+              "usage": "only this address or CIDR may open it (repeatable)"
+            },
+            {
+              "name": "domain",
+              "type": "string",
+              "default": "",
+              "usage": "a domain that points at the server (an A record); empty: the server's IP"
+            },
+            {
+              "name": "private",
+              "type": "bool",
+              "default": "false",
+              "usage": "close it to the internet"
+            },
+            {
+              "name": "timeout",
+              "type": "duration",
+              "default": "45m0s",
+              "usage": "how long --wait waits"
+            },
+            {
+              "name": "wait",
+              "type": "bool",
+              "default": "false",
+              "usage": "wait until the install ends"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "mcp",
       "path": "xverctl mcp",
       "use": "mcp",
@@ -1062,7 +1504,7 @@
           "name": "toolsets",
           "type": "stringSlice",
           "default": "[]",
-          "usage": "only these toolsets: token,projects,catalog,billing,servers,volumes,backups,ssh_keys,operations,reserved_ips,storage,containers"
+          "usage": "only these toolsets: token,projects,catalog,billing,servers,volumes,backups,ssh_keys,operations,reserved_ips,storage,containers,marketplace"
         }
       ],
       "commands": [

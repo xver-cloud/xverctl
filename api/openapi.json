@@ -42,6 +42,467 @@
         ],
         "type": "object"
       },
+      "AppAdvisory": {
+        "additionalProperties": true,
+        "properties": {
+          "aliases": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "fixed_in": {
+            "description": "The first release without it; null when none is known.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "score": {
+            "description": "CVSS; 0 when unknown.",
+            "format": "double",
+            "type": "number"
+          },
+          "severity": {
+            "enum": [
+              "critical",
+              "high",
+              "medium",
+              "low"
+            ],
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "aliases",
+          "summary",
+          "severity",
+          "score",
+          "url",
+          "fixed_in"
+        ],
+        "type": "object"
+      },
+      "AppAutoUpdateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "auto_update": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "auto_update"
+        ],
+        "type": "object"
+      },
+      "AppRelease": {
+        "additionalProperties": true,
+        "properties": {
+          "consent_required": {
+            "description": "The terms of the app changed: a person accepts them in the console before this release is installed.",
+            "type": "boolean"
+          },
+          "kind": {
+            "description": "minor: installed in the server's window when automatic updates are on. security: at once when they are on. major: only when asked.",
+            "enum": [
+              "minor",
+              "major",
+              "security"
+            ],
+            "type": "string"
+          },
+          "terms_url": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "kind",
+          "consent_required",
+          "terms_url"
+        ],
+        "type": "object"
+      },
+      "AppSecret": {
+        "additionalProperties": true,
+        "properties": {
+          "changed_at": {
+            "type": "string"
+          },
+          "install_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "item_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "job_id": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "sealed": {
+            "description": "An app on a server: base64, sealed to reply_key (see the description of AppSecret).",
+            "type": "string"
+          },
+          "value": {
+            "description": "A Container App: the value itself.",
+            "format": "password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "install_id",
+          "item_id",
+          "key"
+        ],
+        "type": "object"
+      },
+      "AppUpdateReason": {
+        "additionalProperties": true,
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "detail"
+        ],
+        "type": "object"
+      },
+      "AppUpdateRollback": {
+        "additionalProperties": true,
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "available": {
+            "description": "Only the latest run of the server, with its snapshot, and nothing installed or removed since.",
+            "type": "boolean"
+          },
+          "blocked_by": {
+            "description": "Why it cannot be rolled back; null when it can.",
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AppUpdateReason"
+              }
+            ]
+          },
+          "code": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "none",
+              "rolling_back",
+              "done",
+              "failed"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "code",
+          "at",
+          "available",
+          "blocked_by"
+        ],
+        "type": "object"
+      },
+      "AppUpdateRun": {
+        "additionalProperties": true,
+        "properties": {
+          "actions": {
+            "description": "What this token may do now: skip, rollback, keep, unkeep.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "code": {
+            "type": "string"
+          },
+          "due_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "finished_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AppUpdateRunItem"
+            },
+            "type": "array"
+          },
+          "kind": {
+            "enum": [
+              "scheduled",
+              "emergency",
+              "manual"
+            ],
+            "type": "string"
+          },
+          "reason": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AppUpdateReason"
+              }
+            ]
+          },
+          "rollback": {
+            "$ref": "#/components/schemas/AppUpdateRollback"
+          },
+          "snapshot": {
+            "$ref": "#/components/schemas/AppUpdateSnapshot"
+          },
+          "started_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "enum": [
+              "scheduled",
+              "snapshotting",
+              "updating",
+              "succeeded",
+              "partial",
+              "failed",
+              "skipped",
+              "cancelled"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "status",
+          "code",
+          "reason",
+          "due_at",
+          "started_at",
+          "finished_at",
+          "snapshot",
+          "rollback",
+          "items",
+          "actions"
+        ],
+        "type": "object"
+      },
+      "AppUpdateRunItem": {
+        "additionalProperties": true,
+        "properties": {
+          "app": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          },
+          "item_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "minor",
+              "major",
+              "security"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "waiting",
+              "updating",
+              "updated",
+              "failed",
+              "skipped"
+            ],
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "item_id",
+          "app",
+          "name",
+          "from",
+          "to",
+          "reason",
+          "status",
+          "code"
+        ],
+        "type": "object"
+      },
+      "AppUpdateSnapshot": {
+        "additionalProperties": true,
+        "properties": {
+          "backup_id": {
+            "description": "The backup of the whole server taken before the run, billed as a backup; null when there is none.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expires_at": {
+            "description": "When it is deleted by itself; null once kept.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kept": {
+            "type": "boolean"
+          },
+          "status": {
+            "description": "skipped_credit: a security release went on without one for want of credit.",
+            "enum": [
+              "none",
+              "taking",
+              "ready",
+              "failed",
+              "skipped_credit",
+              "deleted"
+            ],
+            "type": "string"
+          },
+          "taken_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "backup_id",
+          "taken_at",
+          "expires_at",
+          "kept"
+        ],
+        "type": "object"
+      },
+      "AppUpdateWindow": {
+        "additionalProperties": true,
+        "properties": {
+          "hour": {
+            "format": "int64",
+            "maximum": 23,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "next_at": {
+            "description": "When the window opens next.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "timezone": {
+            "description": "Always Asia/Bangkok: weekday and hour are its local time.",
+            "type": "string"
+          },
+          "weekday": {
+            "enum": [
+              "mon",
+              "tue",
+              "wed",
+              "thu",
+              "fri",
+              "sat",
+              "sun"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "weekday",
+          "hour",
+          "timezone",
+          "next_at"
+        ],
+        "type": "object"
+      },
+      "AppUpdateWindowRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "hour": {
+            "description": "Asia/Bangkok",
+            "format": "int64",
+            "maximum": 23,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "weekday": {
+            "enum": [
+              "mon",
+              "tue",
+              "wed",
+              "thu",
+              "fri",
+              "sat",
+              "sun"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "weekday",
+          "hour"
+        ],
+        "type": "object"
+      },
       "AuditEvent": {
         "additionalProperties": true,
         "properties": {
@@ -453,7 +914,11 @@
               "containers_not_enabled",
               "marketplace_unavailable",
               "agent_offline",
-              "consent_required"
+              "consent_required",
+              "app_updates_not_enabled",
+              "app_update_in_progress",
+              "no_update",
+              "rollback_unavailable"
             ],
             "type": "string"
           },
@@ -590,6 +1055,36 @@
         "required": [
           "allowed_origins",
           "allowed_methods"
+        ],
+        "type": "object"
+      },
+      "ConsentLines": {
+        "additionalProperties": true,
+        "properties": {
+          "access": {
+            "type": "string"
+          },
+          "box": {
+            "description": "\u003cterms\u003e...\u003c/terms\u003e marks the words that link to terms.url.",
+            "type": "string"
+          },
+          "full": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "statement": {
+            "type": "string"
+          },
+          "warning": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "box",
+          "statement",
+          "full"
         ],
         "type": "object"
       },
@@ -851,6 +1346,14 @@
           "request_timeout_seconds": {
             "format": "int64",
             "type": "integer"
+          },
+          "run_as_user": {
+            "description": "The user id the app runs as; null: the image's own user.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
           }
         },
         "required": [
@@ -861,7 +1364,8 @@
           "concurrency",
           "command",
           "args",
-          "env_names"
+          "env_names",
+          "run_as_user"
         ],
         "type": "object"
       },
@@ -1330,11 +1834,85 @@
             "maximum": 3600,
             "minimum": 1,
             "type": "integer"
+          },
+          "run_as_user": {
+            "description": "Run the app as this user id instead of the image's user. 0 (root) lets an image that runs as a user write to a new volume, which belongs to root.",
+            "format": "int64",
+            "maximum": 2147483647,
+            "minimum": 0,
+            "type": "integer"
           }
         },
         "required": [
           "project_id",
           "name"
+        ],
+        "type": "object"
+      },
+      "CreateInstallRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "apps": {
+            "description": "The apps, each with accept_terms. On a new server XVer adds what they need (installed first).",
+            "items": {
+              "$ref": "#/components/schemas/InstallAppRequest"
+            },
+            "maxItems": 12,
+            "minItems": 1,
+            "type": "array"
+          },
+          "bundle": {
+            "description": "A bundle of the catalog: apps are then its apps.",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "type": "string"
+          },
+          "hostname": {
+            "description": "Of a new server; left out: named after its apps.",
+            "pattern": "^[a-zA-Z0-9_-]{4,20}$",
+            "type": "string"
+          },
+          "plan": {
+            "description": "Of a new server: a plan the apps fit on (price_from.plan of the catalog is the smallest).",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "type": "string"
+          },
+          "project_id": {
+            "description": "Of a new server or Container App; may be left out when the token has one project.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "server_id": {
+            "description": "Install on this server, whose XVer agent is connected, instead of a new one.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "ssh_key_ids": {
+            "description": "Of a new server.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 10,
+            "type": "array",
+            "uniqueItems": true
+          },
+          "target": {
+            "default": "cloud_server",
+            "description": "container_app: one app as a Container App of the project (targets of the catalog).",
+            "enum": [
+              "cloud_server",
+              "container_app"
+            ],
+            "type": "string"
+          },
+          "timezone": {
+            "description": "Of a new server (Asia/Bangkok).",
+            "maxLength": 40,
+            "type": "string"
+          }
+        },
+        "required": [
+          "apps"
         ],
         "type": "object"
       },
@@ -1711,6 +2289,1160 @@
         ],
         "type": "object"
       },
+      "Install": {
+        "additionalProperties": true,
+        "properties": {
+          "actions": {
+            "description": "What may be asked of the install now: retry, cancel, release, uninstall.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "apps": {
+            "items": {
+              "$ref": "#/components/schemas/InstallApp"
+            },
+            "type": "array"
+          },
+          "bundle": {
+            "$ref": "#/components/schemas/InstallBundle"
+          },
+          "container": {
+            "$ref": "#/components/schemas/InstallContainer",
+            "description": "The Container App of a container_app install; null for a server."
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "error": {
+            "$ref": "#/components/schemas/InstallError"
+          },
+          "eta": {
+            "$ref": "#/components/schemas/InstallETA",
+            "description": "Time left while it runs, null once it does not."
+          },
+          "finished_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hostname": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "ipv4": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "plan": {
+            "type": "string"
+          },
+          "project_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "ref": {
+            "description": "A short code to give support.",
+            "type": "string"
+          },
+          "restored": {
+            "description": "The server was restored from a backup since: check the apps again.",
+            "type": "boolean"
+          },
+          "server_id": {
+            "description": "The server (getServer); null for a Container App.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "server_ready_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "server_status": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "description": "creating, connecting, running; then succeeded, partial, failed, server_failed or released; uninstalling, then uninstalled or uninstall_failed.",
+            "type": "string"
+          },
+          "target": {
+            "enum": [
+              "cloud_server",
+              "container_app"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "ref",
+          "status",
+          "target",
+          "error",
+          "project_id",
+          "server_id",
+          "server_status",
+          "hostname",
+          "plan",
+          "ipv4",
+          "container",
+          "bundle",
+          "eta",
+          "restored",
+          "apps",
+          "actions",
+          "created_at",
+          "server_ready_at",
+          "finished_at"
+        ],
+        "type": "object"
+      },
+      "InstallAccessRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "description": "loopback: only the server itself; my-servers: also these servers of the account, over the private network.",
+            "enum": [
+              "loopback",
+              "my-servers"
+            ],
+            "type": "string"
+          },
+          "server_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 20,
+            "type": "array",
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "mode"
+        ],
+        "type": "object"
+      },
+      "InstallApp": {
+        "additionalProperties": true,
+        "properties": {
+          "actions": {
+            "description": "What may be asked of it now: retry, dismiss, web, remote, uninstall, secret.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "app": {
+            "description": "Its slug in the catalog.",
+            "type": "string"
+          },
+          "error": {
+            "$ref": "#/components/schemas/InstallError"
+          },
+          "finished_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "first_use": {},
+          "id": {
+            "description": "The app on the server (item).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "kept_shared": {
+            "description": "Packages its removal left because other software uses them.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "remote": {
+            "$ref": "#/components/schemas/InstallAppRemote",
+            "description": "A database: whether and from where it takes connections from outside; null for others."
+          },
+          "retry_left": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "secrets": {
+            "description": "Its secrets (never their values): revealMarketplaceSecret.",
+            "items": {
+              "$ref": "#/components/schemas/InstallAppSecret"
+            },
+            "type": "array"
+          },
+          "started_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "description": "waiting, installing, verifying; then installed, unverified, failed, skipped or dismissed.",
+            "type": "string"
+          },
+          "step": {
+            "type": "string"
+          },
+          "uninstall": {
+            "$ref": "#/components/schemas/InstallAppUninstall",
+            "description": "Its removal, once asked."
+          },
+          "version": {
+            "description": "The release installed, null before.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version_wanted": {
+            "type": "string"
+          },
+          "web": {
+            "$ref": "#/components/schemas/InstallAppWeb",
+            "description": "A web app: whether and where it is open from the internet; null for others."
+          }
+        },
+        "required": [
+          "id",
+          "app",
+          "name",
+          "status",
+          "step",
+          "error",
+          "version",
+          "version_wanted",
+          "retry_left",
+          "web",
+          "remote",
+          "secrets",
+          "uninstall",
+          "started_at",
+          "finished_at",
+          "actions"
+        ],
+        "type": "object"
+      },
+      "InstallAppRemote": {
+        "additionalProperties": true,
+        "properties": {
+          "allow": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "host": {
+            "type": "string"
+          },
+          "ports": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "tls": {
+            "type": "boolean"
+          },
+          "url": {
+            "description": "The connection string, without the password.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "enabled",
+          "allow",
+          "host",
+          "ports",
+          "tls",
+          "url"
+        ],
+        "type": "object"
+      },
+      "InstallAppRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "accept_terms": {
+            "description": "consent.text_id of getMarketplaceApp: you accept the terms of the app's owner in the words of that text_id. Needed by every app (consent_required without it); one the words have moved on from is conflict.",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "access": {
+            "$ref": "#/components/schemas/InstallAccessRequest",
+            "description": "A database: which of the account's servers may reach it."
+          },
+          "app": {
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "type": "string"
+          },
+          "remote": {
+            "$ref": "#/components/schemas/InstallRemoteRequest",
+            "description": "A database (remote of the catalog): take connections from these addresses."
+          },
+          "web": {
+            "$ref": "#/components/schemas/InstallWebRequest",
+            "description": "A web app (web of the catalog): open it from the internet. Left out: its public_default, at the server's IP."
+          }
+        },
+        "required": [
+          "app"
+        ],
+        "type": "object"
+      },
+      "InstallAppSecret": {
+        "additionalProperties": true,
+        "properties": {
+          "advanced": {
+            "type": "boolean"
+          },
+          "key": {
+            "description": "revealMarketplaceSecret reads it.",
+            "type": "string"
+          },
+          "label": {
+            "$ref": "#/components/schemas/LocalizedText"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "advanced"
+        ],
+        "type": "object"
+      },
+      "InstallAppUninstall": {
+        "additionalProperties": true,
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/InstallError"
+          },
+          "status": {
+            "type": "string"
+          },
+          "uninstalled_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "error",
+          "uninstalled_at"
+        ],
+        "type": "object"
+      },
+      "InstallAppWeb": {
+        "additionalProperties": true,
+        "properties": {
+          "allow": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "domain": {
+            "type": "string"
+          },
+          "public": {
+            "type": "boolean"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "public",
+          "domain",
+          "url",
+          "allow"
+        ],
+        "type": "object"
+      },
+      "InstallBundle": {
+        "additionalProperties": false,
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "version": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "slug",
+          "version"
+        ],
+        "type": "object"
+      },
+      "InstallCheck": {
+        "additionalProperties": true,
+        "properties": {
+          "can_install": {
+            "type": "boolean"
+          },
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/InstallCheckGate"
+            },
+            "type": "array"
+          },
+          "days_of_credit": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "install_order": {
+            "description": "Every app that goes on, what the apps need first.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "min_plan": {
+            "$ref": "#/components/schemas/InstallCheckPlan"
+          },
+          "price": {
+            "description": "Of the new server; null on a server the customer has and for a Container App (billed by use).",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Price"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "seconds": {
+            "description": "About how long the install takes.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "can_install",
+          "checks",
+          "install_order",
+          "min_plan",
+          "warnings",
+          "seconds",
+          "price",
+          "days_of_credit"
+        ],
+        "type": "object"
+      },
+      "InstallCheckGate": {
+        "additionalProperties": true,
+        "properties": {
+          "apps": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "code": {
+            "description": "kyc_required, email_not_verified, insufficient_credit, no_permission, quota_exceeded, capacity_unavailable, app_unavailable, plan_too_small, agent_unavailable, app_changed.",
+            "type": "string"
+          },
+          "missing": {
+            "description": "insufficient_credit: what is missing.",
+            "pattern": "^-?[0-9]+(\\.[0-9]{1,6})?$",
+            "type": "string"
+          },
+          "ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "code",
+          "ok"
+        ],
+        "type": "object"
+      },
+      "InstallCheckPlan": {
+        "additionalProperties": false,
+        "properties": {
+          "disk_gb": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "memory_mb": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "plan": {
+            "type": "string"
+          },
+          "vcpu": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "plan",
+          "vcpu",
+          "memory_mb",
+          "disk_gb"
+        ],
+        "type": "object"
+      },
+      "InstallContainer": {
+        "additionalProperties": true,
+        "properties": {
+          "id": {
+            "description": "The container app (getContainer).",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "url",
+          "status"
+        ],
+        "type": "object"
+      },
+      "InstallETA": {
+        "additionalProperties": false,
+        "properties": {
+          "max_seconds": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "min_seconds": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "min_seconds",
+          "max_seconds"
+        ],
+        "type": "object"
+      },
+      "InstallError": {
+        "additionalProperties": true,
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "fix": {
+            "description": "What fixes it, as a short code.",
+            "type": "string"
+          },
+          "message": {
+            "description": "English, or Thai with Accept-Language: th.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "type": "object"
+      },
+      "InstallList": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/Install"
+            },
+            "type": "array"
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "data",
+          "next_cursor"
+        ],
+        "type": "object"
+      },
+      "InstallRemoteRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "allow": {
+            "description": "IPv4 addresses or CIDRs that may connect (0.0.0.0/0: every address).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 16,
+            "type": "array"
+          }
+        },
+        "required": [
+          "allow"
+        ],
+        "type": "object"
+      },
+      "InstallWebRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "allow": {
+            "description": "Only these addresses or CIDRs may open it; empty: everyone.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 16,
+            "type": "array"
+          },
+          "domain": {
+            "description": "A domain that points at the server (an A record); empty: the server's IP.",
+            "maxLength": 253,
+            "type": "string"
+          },
+          "public": {
+            "description": "Open the app from the internet over HTTPS; false closes it.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "public"
+        ],
+        "type": "object"
+      },
+      "KeepSnapshotRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "keep": {
+            "description": "true: kept until deleted on the Backups page. false: deleted seven days after it was taken.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "keep"
+        ],
+        "type": "object"
+      },
+      "LocalizedText": {
+        "additionalProperties": false,
+        "properties": {
+          "en": {
+            "type": "string"
+          },
+          "th": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "th",
+          "en"
+        ],
+        "type": "object"
+      },
+      "MarketplaceApp": {
+        "additionalProperties": true,
+        "properties": {
+          "account_needed": {
+            "description": "The app needs an account of the customer's own with its vendor.",
+            "type": "boolean"
+          },
+          "category": {
+            "type": "string"
+          },
+          "commands": {
+            "description": "Commands it adds to the server.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "full_access": {
+            "description": "An AI agent that gets full access to the server (sudo, Docker, the internet).",
+            "type": "boolean"
+          },
+          "installable": {
+            "type": "boolean"
+          },
+          "license": {
+            "description": "open-source, source-available, proprietary...",
+            "type": "string"
+          },
+          "min_plan": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "needs_reboot": {
+            "description": "The install reboots the server once.",
+            "type": "boolean"
+          },
+          "price_from": {
+            "$ref": "#/components/schemas/MarketplacePrice",
+            "description": "The cheapest plan of a new server it fits on; null when no plan on sale fits."
+          },
+          "public_ports": {
+            "description": "Ports it listens on for every address.",
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "recipe_version": {
+            "type": "string"
+          },
+          "remote": {
+            "$ref": "#/components/schemas/MarketplaceAppRemote",
+            "description": "A database that can be opened to connections from outside (remote of createInstall); null for others."
+          },
+          "slug": {
+            "type": "string"
+          },
+          "tagline": {
+            "$ref": "#/components/schemas/LocalizedText"
+          },
+          "targets": {
+            "description": "cloud_server, container_app: where it can be installed.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "vendor": {
+            "description": "Whose app it is; empty for an open-source project without one.",
+            "type": "string"
+          },
+          "web": {
+            "$ref": "#/components/schemas/MarketplaceAppWeb",
+            "description": "A web app that can be opened from the internet (web of createInstall); null for others."
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "category",
+          "tagline",
+          "vendor",
+          "license",
+          "account_needed",
+          "targets",
+          "installable",
+          "recipe_version",
+          "min_plan",
+          "price_from",
+          "needs_reboot",
+          "full_access",
+          "public_ports",
+          "commands",
+          "web",
+          "remote"
+        ],
+        "type": "object"
+      },
+      "MarketplaceAppDetail": {
+        "additionalProperties": true,
+        "properties": {
+          "account_needed": {
+            "description": "The app needs an account of the customer's own with its vendor.",
+            "type": "boolean"
+          },
+          "app_version": {
+            "description": "The release of the app the install puts on.",
+            "type": "string"
+          },
+          "brings": {
+            "description": "What the install brings along besides the app, and why.",
+            "items": {
+              "$ref": "#/components/schemas/MarketplaceBrought"
+            },
+            "type": "array"
+          },
+          "category": {
+            "type": "string"
+          },
+          "commands": {
+            "description": "Commands it adds to the server.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "connect": {
+            "description": "How to reach it once installed (its port, path, user and the key of its secret); null for apps used in a terminal."
+          },
+          "consent": {
+            "$ref": "#/components/schemas/MarketplaceConsent"
+          },
+          "first_use": {
+            "description": "How to start using it once installed."
+          },
+          "full_access": {
+            "description": "An AI agent that gets full access to the server (sudo, Docker, the internet).",
+            "type": "boolean"
+          },
+          "installable": {
+            "type": "boolean"
+          },
+          "license": {
+            "description": "open-source, source-available, proprietary...",
+            "type": "string"
+          },
+          "min_plan": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "needs_reboot": {
+            "description": "The install reboots the server once.",
+            "type": "boolean"
+          },
+          "price_from": {
+            "$ref": "#/components/schemas/MarketplacePrice",
+            "description": "The cheapest plan of a new server it fits on; null when no plan on sale fits."
+          },
+          "public_ports": {
+            "description": "Ports it listens on for every address.",
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "recipe_version": {
+            "type": "string"
+          },
+          "remote": {
+            "$ref": "#/components/schemas/MarketplaceAppRemote",
+            "description": "A database that can be opened to connections from outside (remote of createInstall); null for others."
+          },
+          "slug": {
+            "type": "string"
+          },
+          "tagline": {
+            "$ref": "#/components/schemas/LocalizedText"
+          },
+          "targets": {
+            "description": "cloud_server, container_app: where it can be installed.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "terms": {
+            "$ref": "#/components/schemas/MarketplaceTerms"
+          },
+          "vendor": {
+            "description": "Whose app it is; empty for an open-source project without one.",
+            "type": "string"
+          },
+          "web": {
+            "$ref": "#/components/schemas/MarketplaceAppWeb",
+            "description": "A web app that can be opened from the internet (web of createInstall); null for others."
+          }
+        },
+        "required": [
+          "app_version",
+          "terms",
+          "consent",
+          "brings",
+          "first_use",
+          "connect",
+          "slug",
+          "name",
+          "category",
+          "tagline",
+          "vendor",
+          "license",
+          "account_needed",
+          "targets",
+          "installable",
+          "recipe_version",
+          "min_plan",
+          "price_from",
+          "needs_reboot",
+          "full_access",
+          "public_ports",
+          "commands",
+          "web",
+          "remote"
+        ],
+        "type": "object"
+      },
+      "MarketplaceAppList": {
+        "additionalProperties": false,
+        "properties": {
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/MarketplaceCategory"
+            },
+            "type": "array"
+          },
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/MarketplaceApp"
+            },
+            "type": "array"
+          },
+          "max_apps": {
+            "description": "Most apps on one server.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "data",
+          "categories",
+          "max_apps"
+        ],
+        "type": "object"
+      },
+      "MarketplaceAppRemote": {
+        "additionalProperties": true,
+        "properties": {
+          "ports": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "tls": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ports",
+          "tls"
+        ],
+        "type": "object"
+      },
+      "MarketplaceAppWeb": {
+        "additionalProperties": true,
+        "properties": {
+          "port": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "public_default": {
+            "description": "Opened from the internet at install unless web.public is false.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "public_default",
+          "port"
+        ],
+        "type": "object"
+      },
+      "MarketplaceBrought": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/LocalizedText"
+          }
+        },
+        "required": [
+          "name",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "MarketplaceBundle": {
+        "additionalProperties": true,
+        "properties": {
+          "apps": {
+            "description": "Its apps, as slugs: send them in apps of createInstall with bundle.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "name": {
+            "$ref": "#/components/schemas/LocalizedText"
+          },
+          "price_from": {
+            "$ref": "#/components/schemas/MarketplacePrice"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "version": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "version",
+          "apps",
+          "price_from"
+        ],
+        "type": "object"
+      },
+      "MarketplaceBundleList": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/MarketplaceBundle"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "MarketplaceCategory": {
+        "additionalProperties": true,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "$ref": "#/components/schemas/LocalizedText"
+          }
+        },
+        "required": [
+          "id",
+          "label"
+        ],
+        "type": "object"
+      },
+      "MarketplaceConsent": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "description": "vendor: the app is a vendor's product used with the customer's own account; model: the customer's own model provider; empty for others.",
+            "type": "string"
+          },
+          "text": {
+            "$ref": "#/components/schemas/MarketplaceConsentTextStruct",
+            "description": "The words accepted, as the console shows them beside its box."
+          },
+          "text_id": {
+            "description": "Send it as accept_terms of the app to accept these words. It changes whenever they change.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text_id",
+          "kind",
+          "text"
+        ],
+        "type": "object"
+      },
+      "MarketplaceConsentTextStruct": {
+        "additionalProperties": false,
+        "properties": {
+          "en": {
+            "$ref": "#/components/schemas/ConsentLines"
+          },
+          "th": {
+            "$ref": "#/components/schemas/ConsentLines"
+          }
+        },
+        "required": [
+          "th",
+          "en"
+        ],
+        "type": "object"
+      },
+      "MarketplacePrice": {
+        "additionalProperties": false,
+        "properties": {
+          "currency": {
+            "const": "THB",
+            "type": "string"
+          },
+          "monthly": {
+            "description": "THB as decimal text. Do not parse it into a float.",
+            "pattern": "^-?[0-9]+(\\.[0-9]{1,6})?$",
+            "type": "string"
+          },
+          "plan": {
+            "description": "The smallest plan the app fits on.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plan",
+          "monthly",
+          "currency"
+        ],
+        "type": "object"
+      },
+      "MarketplaceTerms": {
+        "additionalProperties": true,
+        "properties": {
+          "checked": {
+            "description": "When XVer last read them (a date).",
+            "type": "string"
+          },
+          "privacy": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "privacy",
+          "checked"
+        ],
+        "type": "object"
+      },
       "MintRequest": {
         "additionalProperties": false,
         "properties": {
@@ -1771,7 +3503,11 @@
                 "containers:delete",
                 "registry:read",
                 "registry:manage",
-                "registry:delete"
+                "registry:delete",
+                "marketplace:read",
+                "marketplace:manage",
+                "marketplace:delete",
+                "marketplace:secrets"
               ],
               "type": "string"
             },
@@ -1930,7 +3666,11 @@
                 "containers:delete",
                 "registry:read",
                 "registry:manage",
-                "registry:delete"
+                "registry:delete",
+                "marketplace:read",
+                "marketplace:manage",
+                "marketplace:delete",
+                "marketplace:secrets"
               ],
               "type": "string"
             },
@@ -2161,7 +3901,11 @@
               "containers_not_enabled",
               "marketplace_unavailable",
               "agent_offline",
-              "consent_required"
+              "consent_required",
+              "app_updates_not_enabled",
+              "app_update_in_progress",
+              "no_update",
+              "rollback_unavailable"
             ],
             "type": "string"
           },
@@ -2450,7 +4194,11 @@
               "containers_not_enabled",
               "marketplace_unavailable",
               "agent_offline",
-              "consent_required"
+              "consent_required",
+              "app_updates_not_enabled",
+              "app_update_in_progress",
+              "no_update",
+              "rollback_unavailable"
             ],
             "type": "string"
           },
@@ -2469,7 +4217,7 @@
             "type": "integer"
           },
           "reason": {
-            "description": "server_cannot_attach: not_found, other_project, installing, ended or full.",
+            "description": "server_cannot_attach: not_found, other_project, installing, ended or full. rollback_unavailable: why the run cannot be rolled back.",
             "type": "string"
           },
           "request_id": {
@@ -2557,6 +4305,18 @@
               "delete"
             ],
             "type": "string"
+          },
+          "marketplace": {
+            "enum": [
+              "none",
+              "read",
+              "manage",
+              "delete"
+            ],
+            "type": "string"
+          },
+          "marketplace_secrets": {
+            "type": "boolean"
           },
           "reserved_ips": {
             "enum": [
@@ -2966,6 +4726,35 @@
         ],
         "type": "object"
       },
+      "RetryInstallRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "accept_terms": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "app slug: consent.text_id, for an app whose terms changed since the install.",
+            "type": "object"
+          },
+          "app": {
+            "description": "Only this app; left out: every app that failed.",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "RevealSecretRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "reply_key": {
+            "description": "Of an app on a server: the base64 of a new X25519 public key (32 bytes), for this request only.",
+            "maxLength": 64,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "Server": {
         "additionalProperties": true,
         "properties": {
@@ -3145,6 +4934,120 @@
         ],
         "type": "object"
       },
+      "ServerApp": {
+        "additionalProperties": true,
+        "properties": {
+          "actions": {
+            "description": "What this token may do now: update, auto.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "advisories": {
+            "description": "Known vulnerabilities of the release installed.",
+            "items": {
+              "$ref": "#/components/schemas/AppAdvisory"
+            },
+            "type": "array"
+          },
+          "app": {
+            "description": "The slug of the app in the Marketplace.",
+            "type": "string"
+          },
+          "auto_update": {
+            "type": "boolean"
+          },
+          "available": {
+            "description": "The newer release, null when there is none.",
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AppRelease"
+              }
+            ]
+          },
+          "install_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "item_id": {
+            "description": "The app on this server.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "managed": {
+            "description": "self: the app updates itself; XVer only tells of its advisories.",
+            "enum": [
+              "xver",
+              "self"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "skipped_version": {
+            "description": "A release that failed or was rolled back: not installed on its own again.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "description": "The release installed; empty when unknown.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "item_id",
+          "install_id",
+          "app",
+          "name",
+          "version",
+          "managed",
+          "auto_update",
+          "available",
+          "advisories",
+          "skipped_version",
+          "actions"
+        ],
+        "type": "object"
+      },
+      "ServerApps": {
+        "additionalProperties": true,
+        "properties": {
+          "apps": {
+            "items": {
+              "$ref": "#/components/schemas/ServerApp"
+            },
+            "type": "array"
+          },
+          "invite": {
+            "description": "Some apps were installed before automatic updates existed and have them off: turn them on per app.",
+            "type": "boolean"
+          },
+          "runs": {
+            "description": "Newest first, at most 10.",
+            "items": {
+              "$ref": "#/components/schemas/AppUpdateRun"
+            },
+            "type": "array"
+          },
+          "window": {
+            "$ref": "#/components/schemas/AppUpdateWindow"
+          }
+        },
+        "required": [
+          "window",
+          "invite",
+          "apps",
+          "runs"
+        ],
+        "type": "object"
+      },
       "ServerList": {
         "additionalProperties": true,
         "properties": {
@@ -3182,6 +5085,27 @@
         "required": [
           "username",
           "password"
+        ],
+        "type": "object"
+      },
+      "SetRemoteRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "allow": {
+            "description": "IPv4 addresses or CIDRs that may connect; empty with enabled: the address of this request.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 16,
+            "type": "array"
+          },
+          "enabled": {
+            "description": "false closes it to connections from outside.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
         ],
         "type": "object"
       },
@@ -3238,6 +5162,25 @@
         "required": [
           "data",
           "next_cursor"
+        ],
+        "type": "object"
+      },
+      "StartAppUpdatesRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "apps": {
+            "description": "item_id or slug of each app to update to its newer release, major ones too.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 16,
+            "minItems": 1,
+            "type": "array",
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "apps"
         ],
         "type": "object"
       },
@@ -3654,7 +5597,11 @@
                 "containers:delete",
                 "registry:read",
                 "registry:manage",
-                "registry:delete"
+                "registry:delete",
+                "marketplace:read",
+                "marketplace:manage",
+                "marketplace:delete",
+                "marketplace:secrets"
               ],
               "type": "string"
             },
@@ -3895,6 +5842,13 @@
             "format": "int64",
             "maximum": 3600,
             "minimum": 1,
+            "type": "integer"
+          },
+          "run_as_user": {
+            "description": "Run the app as this user id (0 = root); -1 goes back to the image's user.",
+            "format": "int64",
+            "maximum": 2147483647,
+            "minimum": -1,
             "type": "integer"
           }
         },
@@ -4951,6 +6905,809 @@
         ]
       }
     },
+    "/marketplace/apps": {
+      "get": {
+        "description": "Every app that may be installed now, with its starting price.",
+        "operationId": "listMarketplaceApps",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketplaceAppList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "security": [],
+        "summary": "List the apps of the Marketplace",
+        "tags": [
+          "marketplace"
+        ]
+      }
+    },
+    "/marketplace/apps/{slug}": {
+      "get": {
+        "description": "consent.text_id is what createInstall takes as accept_terms.",
+        "operationId": "getMarketplaceApp",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketplaceAppDetail"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "security": [],
+        "summary": "Get an app of the Marketplace with its terms",
+        "tags": [
+          "marketplace"
+        ]
+      }
+    },
+    "/marketplace/bundles": {
+      "get": {
+        "operationId": "listMarketplaceBundles",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketplaceBundleList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "security": [],
+        "summary": "List the bundles of the Marketplace: apps installed together",
+        "tags": [
+          "marketplace"
+        ]
+      }
+    },
+    "/marketplace/installs": {
+      "get": {
+        "operationId": "listInstalls",
+        "parameters": [
+          {
+            "description": "May be left out when the token has one project; with more it is project_required.",
+            "explode": false,
+            "in": "query",
+            "name": "project_id",
+            "schema": {
+              "description": "May be left out when the token has one project; with more it is project_required.",
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only the installs of this server, all of them in one page (project_id is then its project).",
+            "explode": false,
+            "in": "query",
+            "name": "server_id",
+            "schema": {
+              "description": "Only the installs of this server, all of them in one page (project_id is then its project).",
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "next_cursor of the page before. Do not build or parse it.",
+            "explode": false,
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "description": "next_cursor of the page before. Do not build or parse it.",
+              "maxLength": 512,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstallList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "List the installs of a project, or of a server, newest first",
+        "tags": [
+          "marketplace"
+        ],
+        "x-required-scope": "marketplace:read"
+      },
+      "post": {
+        "description": "On a new server it needs servers:manage too, as a Container App containers:manage. The install runs in the background: poll getInstall until its status is installed (or failed). Every app needs accept_terms: the consent.text_id of getMarketplaceApp, recorded with this token as the proof of consent.",
+        "operationId": "createInstall",
+        "parameters": [
+          {
+            "description": "Random, such as a UUID. Needed by every request that starts work, not by a dry run. The same key with the same request gets the same answer for 24 hours; with another request it is idempotency_mismatch.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "description": "Random, such as a UUID. Needed by every request that starts work, not by a dry run. The same key with the same request gets the same answer for 24 hours; with another request it is idempotency_mismatch.",
+              "maxLength": 100,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Check everything and say what it would cost, changing nothing.",
+            "explode": false,
+            "in": "query",
+            "name": "dry_run",
+            "schema": {
+              "default": false,
+              "description": "Check everything and say what it would cost, changing nothing.",
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateInstallRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DryRun"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Install"
+                }
+              }
+            },
+            "description": "Created",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "description": "The operation.",
+                  "format": "uri-reference",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Install apps of the Marketplace on a new server, on a server, or as a Container App",
+        "tags": [
+          "marketplace"
+        ],
+        "x-required-scope": "marketplace:manage"
+      }
+    },
+    "/marketplace/installs/check": {
+      "post": {
+        "description": "The body of createInstall. accept_terms is not needed here.",
+        "operationId": "checkInstall",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateInstallRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstallCheck"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Check an install: every gate, the plan it needs and the price, changing nothing",
+        "tags": [
+          "marketplace"
+        ],
+        "x-required-scope": "marketplace:read"
+      }
+    },
+    "/marketplace/installs/{install_id}": {
+      "delete": {
+        "description": "The server stays (deleteServer removes it). The data of the apps is deleted. A Container App is deleted.",
+        "operationId": "uninstallInstall",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "install_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Say what would be removed, changing nothing.",
+            "explode": false,
+            "in": "query",
+            "name": "dry_run",
+            "schema": {
+              "default": false,
+              "description": "Say what would be removed, changing nothing.",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DryRun"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Install"
+                }
+              }
+            },
+            "description": "Accepted",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "description": "The operation.",
+                  "format": "uri-reference",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Remove every app of an install from its server",
+        "tags": [
+          "marketplace"
+        ],
+        "x-destructive": true,
+        "x-required-scope": "marketplace:delete"
+      },
+      "get": {
+        "operationId": "getInstall",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "install_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Install"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Get an install with its apps",
+        "tags": [
+          "marketplace"
+        ],
+        "x-required-scope": "marketplace:read"
+      }
+    },
+    "/marketplace/installs/{install_id}/apps/{app}": {
+      "delete": {
+        "description": "conflict while another app on the server needs it. Its data is deleted.",
+        "operationId": "uninstallInstallApp",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "install_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The slug of the app.",
+            "in": "path",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "description": "The slug of the app.",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Say what would be removed, changing nothing.",
+            "explode": false,
+            "in": "query",
+            "name": "dry_run",
+            "schema": {
+              "default": false,
+              "description": "Say what would be removed, changing nothing.",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DryRun"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Install"
+                }
+              }
+            },
+            "description": "Accepted",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "description": "The operation.",
+                  "format": "uri-reference",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Remove one app of an install from its server",
+        "tags": [
+          "marketplace"
+        ],
+        "x-destructive": true,
+        "x-required-scope": "marketplace:delete"
+      }
+    },
+    "/marketplace/installs/{install_id}/apps/{app}/dismiss": {
+      "post": {
+        "operationId": "dismissInstallApp",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "install_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The slug of the app.",
+            "in": "path",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "description": "The slug of the app.",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Install"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Stop showing an app that failed; nothing is removed from the server",
+        "tags": [
+          "marketplace"
+        ],
+        "x-required-scope": "marketplace:manage"
+      }
+    },
+    "/marketplace/installs/{install_id}/apps/{app}/remote": {
+      "put": {
+        "description": "Only who may connect changes at once; opening or closing runs its install again.",
+        "operationId": "setInstallAppRemote",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "install_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The slug of the app.",
+            "in": "path",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "description": "The slug of the app.",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetRemoteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Install"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Open a database to connections from these addresses only, or close it",
+        "tags": [
+          "marketplace"
+        ],
+        "x-required-scope": "marketplace:manage"
+      }
+    },
+    "/marketplace/installs/{install_id}/apps/{app}/secrets/{key}/reveal": {
+      "post": {
+        "description": "It needs marketplace:secrets and the right to see server passwords in the project; every reveal is recorded. On a server the value is sealed to reply_key on the server itself (sealed, see the schema): XVer never sees it. A Container App answers value.",
+        "operationId": "revealMarketplaceSecret",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "install_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The slug of the app.",
+            "in": "path",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "description": "The slug of the app.",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "pattern": "^[a-z0-9][a-z0-9_-]*$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevealSecretRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppSecret"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "enum": [
+                    "no-store"
+                  ],
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Reveal a secret of an installed app, such as its admin password",
+        "tags": [
+          "marketplace"
+        ],
+        "x-required-scope": "marketplace:secrets"
+      }
+    },
+    "/marketplace/installs/{install_id}/apps/{app}/web": {
+      "put": {
+        "description": "Its install runs again on the server; poll getInstall.",
+        "operationId": "setInstallAppWeb",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "install_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The slug of the app.",
+            "in": "path",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "description": "The slug of the app.",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InstallWebRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Install"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Open a web app from the internet at a domain or the server's IP, or close it",
+        "tags": [
+          "marketplace"
+        ],
+        "x-required-scope": "marketplace:manage"
+      }
+    },
+    "/marketplace/installs/{install_id}/cancel": {
+      "post": {
+        "description": "The server stays (deleteServer removes it).",
+        "operationId": "cancelInstall",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "install_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Install"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Cancel an install: the apps not started are skipped",
+        "tags": [
+          "marketplace"
+        ],
+        "x-required-scope": "marketplace:manage"
+      }
+    },
+    "/marketplace/installs/{install_id}/release": {
+      "post": {
+        "operationId": "releaseInstall",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "install_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Install"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Keep the server of a failed install as a plain server",
+        "tags": [
+          "marketplace"
+        ],
+        "x-required-scope": "marketplace:manage"
+      }
+    },
+    "/marketplace/installs/{install_id}/retry": {
+      "post": {
+        "description": "An app whose terms changed since needs accept_terms again.",
+        "operationId": "retryInstall",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "install_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RetryInstallRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Install"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Try the apps that failed again, or one app",
+        "tags": [
+          "marketplace"
+        ],
+        "x-required-scope": "marketplace:manage"
+      }
+    },
     "/operations": {
       "get": {
         "operationId": "listOperations",
@@ -5973,6 +8730,360 @@
         "summary": "Rename a server or turn on its deletion protection",
         "tags": [
           "servers"
+        ],
+        "x-required-scope": "servers:manage"
+      }
+    },
+    "/servers/{server_id}/app-update-window": {
+      "put": {
+        "operationId": "setAppUpdateWindow",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "server_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppUpdateWindowRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppUpdateWindow"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Set the weekly hour in which a server's apps are updated (Asia/Bangkok)",
+        "tags": [
+          "marketplace"
+        ],
+        "x-required-scope": "servers:manage"
+      }
+    },
+    "/servers/{server_id}/app-updates": {
+      "post": {
+        "description": "A run: a snapshot of the whole server (billed as a backup, kept seven days), then each app in turn. Poll listServerApps for its end. A release whose terms changed is consent_required: a person accepts them on the page in action_url.",
+        "operationId": "startAppUpdates",
+        "parameters": [
+          {
+            "description": "Random, such as a UUID. Needed by every request that starts work, not by a dry run. The same key with the same request gets the same answer for 24 hours; with another request it is idempotency_mismatch.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "description": "Random, such as a UUID. Needed by every request that starts work, not by a dry run. The same key with the same request gets the same answer for 24 hours; with another request it is idempotency_mismatch.",
+              "maxLength": 100,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "server_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartAppUpdatesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppUpdateRun"
+                }
+              }
+            },
+            "description": "Accepted",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "description": "The operation.",
+                  "format": "uri-reference",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Update apps of a server now",
+        "tags": [
+          "marketplace"
+        ],
+        "x-required-scope": "servers:manage"
+      }
+    },
+    "/servers/{server_id}/app-updates/{run_id}/rollback": {
+      "post": {
+        "description": "The whole server goes back to the snapshot and restarts: what was written since is lost. Only the latest run of the server, with nothing installed or removed since; else rollback_unavailable with the reason.",
+        "operationId": "rollbackAppUpdate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "server_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppUpdateRun"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Roll a server back to the snapshot taken before an update run",
+        "tags": [
+          "marketplace"
+        ],
+        "x-destructive": true,
+        "x-required-scope": "servers:delete"
+      }
+    },
+    "/servers/{server_id}/app-updates/{run_id}/skip": {
+      "post": {
+        "operationId": "skipAppUpdate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "server_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppUpdateRun"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Skip a run that waits for the server's window",
+        "tags": [
+          "marketplace"
+        ],
+        "x-required-scope": "servers:manage"
+      }
+    },
+    "/servers/{server_id}/app-updates/{run_id}/snapshot": {
+      "put": {
+        "operationId": "keepAppUpdateSnapshot",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "server_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KeepSnapshotRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppUpdateRun"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Keep the snapshot of a run, or let it be deleted at seven days",
+        "tags": [
+          "marketplace"
+        ],
+        "x-required-scope": "servers:manage"
+      }
+    },
+    "/servers/{server_id}/apps": {
+      "get": {
+        "description": "app_updates_not_enabled while app updates are not open to the account.",
+        "operationId": "listServerApps",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "server_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServerApps"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "List the Marketplace apps of a server, their newer releases and advisories, its update window and runs",
+        "tags": [
+          "marketplace"
+        ],
+        "x-required-scope": "servers:read"
+      }
+    },
+    "/servers/{server_id}/apps/{item_id}": {
+      "patch": {
+        "description": "On: minor releases in the server's window, security releases at once, each after a snapshot of the whole server billed as a backup. Major releases are never installed on their own.",
+        "operationId": "updateServerApp",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "server_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppAutoUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServerApp"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Turn automatic updates of an app on or off",
+        "tags": [
+          "marketplace"
         ],
         "x-required-scope": "servers:manage"
       }

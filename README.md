@@ -254,6 +254,28 @@ requests it uses, with a free allowance every month. Environment variable values
 project's owner enables Container Apps once (`xverctl container enable`); before that the commands fail
 with `containers_not_enabled` (exit code 8). Tokens need `containers:read|manage|delete`.
 
+### Marketplace apps
+
+```sh
+xverctl app list                                            # the catalog (no token needed)
+xverctl app terms claude-code                               # the terms an install accepts
+xverctl app install n8n --accept-terms --dry-run            # the plan and price of the new server
+xverctl app install n8n --accept-terms --wait               # a new server with n8n
+xverctl app install postgresql --server db-01 --remote-allow 203.0.113.10/32 --accept-terms --wait
+xverctl app install vaultwarden --container --accept-terms --wait
+xverctl install list
+xverctl install secret <install> n8n                        # its admin password, opened here
+xverctl install web <install> n8n --domain n8n.example.com --wait
+xverctl install uninstall <install> --yes                   # the apps and their data; the server stays
+```
+
+The Marketplace installs apps on a new server, on a server whose XVer agent is connected, or (one app)
+as a Container App; the apps cost nothing more than what they run on. Installing accepts the terms of
+each app's owner: `--accept-terms` sends the version `xverctl app terms` shows, and the proof of
+consent records the token. A secret is sealed on the server to a key xverctl makes for the request,
+so the API never sees it. Tokens need `marketplace:read|manage|delete` (and `servers:manage` for a new
+server, `containers:manage` for a Container App) and `marketplace:secrets` for secrets.
+
 ### Marketplace app updates (beta)
 
 ```sh
@@ -376,7 +398,7 @@ never to add `--yes` to a delete without a clear yes from you, and what each exi
 `xverctl mcp` is an MCP server over stdio with the token of the profile (or `XVER_TOKEN`).
 
 - It starts **read-only**: 24 tools to read the token, projects, plans, images, prices, credit,
-  servers, volumes, backups, SSH keys, operations, Reserved IPs, Object Storage and Container Apps.
+  servers, volumes, backups, SSH keys, operations, Reserved IPs, Object Storage, Container Apps and the Marketplace (its catalog and installs).
 - Not signed in, or the token was refused? It still starts, with one tool, `sign_in`, that tells
   the agent what you have to do (make a token, `xverctl auth login --with-token`). It never asks for
   the token in the chat. Once you have signed in, `sign_in` loads the other tools without a restart.

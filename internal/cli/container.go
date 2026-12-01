@@ -31,7 +31,7 @@ var (
 func (a *app) containerCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:     "container",
-		Aliases: []string{"containers", "app", "apps"},
+		Aliases: []string{"containers"},
 		Short:   "Container Apps: run an image or a GitHub repository at a public URL, scaled by its requests",
 		Long: `A container app runs an image (nginx, ghcr.io/org/app:1.2) or a repository of the account's connected
 GitHub, built from its Dockerfile, as a service with a public https URL. It scales with its requests,
