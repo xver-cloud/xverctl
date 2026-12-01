@@ -36,6 +36,7 @@ func (a *app) serverCmd() *cobra.Command {
 		a.serverDeleteCmd(),
 		a.serverProtectCmd(),
 		a.serverPasswordCmd(),
+		a.serverAppsCmd(),
 	)
 	return cmd
 }

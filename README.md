@@ -168,6 +168,7 @@ xverctl
 ├─ project    list | get | use
 ├─ server     list | get | create [--reserved-ip IP] | start | shutdown (stop) | reboot | rename | resize
 │             | resize-options | delete [--keep-ip] | protect on | password
+│             | apps <server> | apps update|auto|window|rollback|skip|keep       (beta)
 ├─ volume     list | get | create | rename | resize | attach | detach | delete
 ├─ backup     list --server X | get | create --server X | restore | delete | policy get|set --server X
 ├─ ssh-key    list | get | add --name N --file ~/.ssh/id_ed25519.pub | delete
@@ -253,6 +254,26 @@ requests it uses, with a free allowance every month. Environment variable values
 project's owner enables Container Apps once (`xverctl container enable`); before that the commands fail
 with `containers_not_enabled` (exit code 8). Tokens need `containers:read|manage|delete`.
 
+### Marketplace app updates (beta)
+
+```sh
+xverctl server apps web-01                          # apps, versions, newer releases, advisories, window, latest run
+xverctl server apps update web-01 --wait            # every app with a newer release (or name apps)
+xverctl server apps auto web-01 n8n on              # minor releases in the window, security releases at once
+xverctl server apps window web-01 --day sun --hour 3
+xverctl server apps keep web-01 <run-id>            # keep the snapshot past seven days (--off: let it go)
+xverctl server apps skip web-01 <run-id>            # skip a run that waits for the window
+xverctl server apps rollback web-01 <run-id>        # the whole server back to the run's snapshot
+```
+
+Every update run first takes a snapshot of the whole server, billed as a backup and deleted after
+seven days unless kept. Major releases are only installed when asked. A release whose terms changed
+is accepted by a person in the console (`consent_required`, with the page to open). `rollback` puts
+the whole server back to the snapshot of the server's latest run: what was written since is lost.
+It asks for the hostname to be typed (`--yes` skips it) and needs `servers:delete`; the rest needs
+`servers:read` or `servers:manage`. Outside the beta the commands fail with `app_updates_not_enabled`
+(exit code 3).
+
 ### Artifact Registry (docker login)
 
 ```sh
@@ -271,7 +292,7 @@ the login. The same username and token work as a registry credential of Containe
 ### Things that cost money or delete data
 
 - `--dry-run` checks everything and shows the price and what would be lost, without doing it.
-- `delete` (every kind) and `backup restore` ask you to type the name; `server shutdown`, `reboot`
+- `delete` (every kind), `backup restore` and `server apps rollback` ask you to type the name; `server shutdown`, `reboot`
   and `resize` ask yes or no. Before asking, xverctl shows the name, ID, project, price and what
   will be lost. `--yes` skips the question.
 - **Without a terminal and without `--yes`, these commands stop at once with exit code 6 and send

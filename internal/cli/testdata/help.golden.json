@@ -1507,6 +1507,109 @@
       "short": "Manage Cloud Servers",
       "commands": [
         {
+          "name": "apps",
+          "path": "xverctl server apps",
+          "use": "apps \u003cserver\u003e",
+          "short": "List the Marketplace apps of a server: versions, newer releases, advisories, update window and runs",
+          "commands": [
+            {
+              "name": "auto",
+              "path": "xverctl server apps auto",
+              "use": "auto \u003cserver\u003e \u003capp\u003e on|off",
+              "short": "Turn automatic updates of an app on or off"
+            },
+            {
+              "name": "keep",
+              "path": "xverctl server apps keep",
+              "use": "keep \u003cserver\u003e \u003crun-id\u003e",
+              "short": "Keep the snapshot of an update run until deleted (--off: delete it at seven days again)",
+              "flags": [
+                {
+                  "name": "off",
+                  "type": "bool",
+                  "default": "false",
+                  "usage": "stop keeping it: deleted seven days after it was taken"
+                }
+              ]
+            },
+            {
+              "name": "rollback",
+              "path": "xverctl server apps rollback",
+              "use": "rollback \u003cserver\u003e \u003crun-id\u003e",
+              "short": "Roll a server back to the snapshot taken before an update run (data written since is lost)",
+              "flags": [
+                {
+                  "name": "idempotency-key",
+                  "type": "string",
+                  "default": "",
+                  "usage": "key that makes retrying this request safe (random when not given)"
+                },
+                {
+                  "name": "yes",
+                  "shorthand": "y",
+                  "type": "bool",
+                  "default": "false",
+                  "usage": "do not ask for confirmation"
+                }
+              ]
+            },
+            {
+              "name": "skip",
+              "path": "xverctl server apps skip",
+              "use": "skip \u003cserver\u003e \u003crun-id\u003e",
+              "short": "Skip an update run that waits for the server's window"
+            },
+            {
+              "name": "update",
+              "path": "xverctl server apps update",
+              "use": "update \u003cserver\u003e [app...]",
+              "short": "Update apps of a server now (without apps: every app with a newer release)",
+              "flags": [
+                {
+                  "name": "idempotency-key",
+                  "type": "string",
+                  "default": "",
+                  "usage": "key that makes retrying this request safe (random when not given)"
+                },
+                {
+                  "name": "timeout",
+                  "type": "duration",
+                  "default": "30m0s",
+                  "usage": "how long --wait waits"
+                },
+                {
+                  "name": "wait",
+                  "type": "bool",
+                  "default": "false",
+                  "usage": "wait until the run ends"
+                }
+              ]
+            },
+            {
+              "name": "window",
+              "path": "xverctl server apps window",
+              "use": "window \u003cserver\u003e --day \u003cday\u003e --hour \u003chour\u003e",
+              "short": "Set the weekly hour in which a server's apps are updated (Asia/Bangkok)",
+              "flags": [
+                {
+                  "name": "day",
+                  "type": "string",
+                  "default": "",
+                  "usage": "day of the week: sun, mon, tue, wed, thu, fri or sat (required)",
+                  "required": true
+                },
+                {
+                  "name": "hour",
+                  "type": "int",
+                  "default": "0",
+                  "usage": "hour of the day, 0-23, Asia/Bangkok (required)",
+                  "required": true
+                }
+              ]
+            }
+          ]
+        },
+        {
           "name": "create",
           "path": "xverctl server create",
           "use": "create",

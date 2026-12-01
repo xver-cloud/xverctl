@@ -139,4 +139,37 @@ var agentProducts = []agentProduct{
 			"'xverctl storage usage --range 24h|7d|30d|90d' shows what was stored over time; 'storage show' has tenant.month_to_date in THB.",
 		},
 	},
+	{
+		Name:     "Marketplace app updates (beta)",
+		Commands: "xverctl server apps <server>; server apps update|auto|window|rollback|skip|keep",
+		When:     "The person asks whether the Marketplace apps on a server are up to date or have known vulnerabilities, wants them updated, wants automatic updates on or off or at another hour, or wants an update undone.",
+		Beta:     "An account outside the beta gets app_updates_not_enabled (exit code 3) from every 'server apps' command.",
+		Price:    "Every update run first takes a snapshot of the whole server, billed as a backup ('xverctl pricing') and deleted after seven days unless kept ('server apps keep').",
+		Scopes: []string{
+			"servers:read to list the apps, their releases, advisories, the window and the runs",
+			"servers:manage to update now, turn automatic updates on or off, set the window, skip a waiting run and keep a snapshot",
+			"servers:delete to roll a run back (it overwrites the whole server, like a restore)",
+		},
+		Workflows: []agentWorkflow{
+			{"Check and update", []string{
+				"xverctl server apps <server> -o json: apps[].available is the newer release (kind minor, major or security) and apps[].advisories the known vulnerabilities of the release installed.",
+				"Tell the person what would change and that a snapshot is billed as a backup. After a yes: xverctl server apps update <server> [app...] --idempotency-key <task>-update --wait -o json (without apps: every app with a newer release).",
+				"A release with available.consent_required (new terms of the app) fails with consent_required (exit code 2) and action_url: the person accepts the terms in the console. Never try to accept them.",
+			}},
+			{"Automatic updates", []string{
+				"xverctl server apps auto <server> <app> on|off -o json. On: minor releases in the window, security releases at once; major releases only when asked.",
+				"xverctl server apps window <server> --day sun --hour 3 -o json sets the weekly hour (Asia/Bangkok). A waiting run moves with it; xverctl server apps skip <server> <run-id> skips it.",
+			}},
+			{"Undo an update", []string{
+				"xverctl server apps <server> -o json: runs[0].rollback.available says whether the latest run can be rolled back, rollback.blocked_by why not.",
+				"Tell the person the whole server goes back to snapshot.taken_at and everything written since is lost. Only after a clear yes: xverctl server apps rollback <server> <run-id> --yes -o json.",
+			}},
+		},
+		Notes: []string{
+			"An app is named by its slug (app) or its item_id; a run by its id.",
+			"Apps with managed self update themselves: XVer only reports their advisories.",
+			"A release that failed or was rolled back (skipped_version) is not installed on its own again; update names it to install it anyway.",
+			"While a run snapshots or updates, installs and another run are app_update_in_progress (exit code 8): wait for it.",
+		},
+	},
 }

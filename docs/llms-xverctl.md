@@ -214,6 +214,35 @@ Delete:
 - storage_not_enabled (exit code 8): run 'xverctl storage enable' first. storage_limit (exit code 7): as many buckets as the account may have. storage_write_blocked (exit code 7): the credit does not cover the usage, writes stop and reading and deleting still work; storage_suspended (exit code 7): unpaid. The person tops up in the console.
 - 'xverctl storage usage --range 24h|7d|30d|90d' shows what was stored over time; 'storage show' has tenant.month_to_date in THB.
 
+### Marketplace app updates (beta)
+
+- Commands: `xverctl server apps <server>`; `server apps update|auto|window|rollback|skip|keep`
+- When: The person asks whether the Marketplace apps on a server are up to date or have known vulnerabilities, wants them updated, wants automatic updates on or off or at another hour, or wants an update undone.
+- Beta: An account outside the beta gets app_updates_not_enabled (exit code 3) from every 'server apps' command.
+- Price: Every update run first takes a snapshot of the whole server, billed as a backup ('xverctl pricing') and deleted after seven days unless kept ('server apps keep').
+- Token scopes: servers:read to list the apps, their releases, advisories, the window and the runs; servers:manage to update now, turn automatic updates on or off, set the window, skip a waiting run and keep a snapshot; servers:delete to roll a run back (it overwrites the whole server, like a restore).
+
+Check and update:
+
+1. xverctl server apps <server> -o json: apps[].available is the newer release (kind minor, major or security) and apps[].advisories the known vulnerabilities of the release installed.
+2. Tell the person what would change and that a snapshot is billed as a backup. After a yes: xverctl server apps update <server> [app...] --idempotency-key <task>-update --wait -o json (without apps: every app with a newer release).
+3. A release with available.consent_required (new terms of the app) fails with consent_required (exit code 2) and action_url: the person accepts the terms in the console. Never try to accept them.
+
+Automatic updates:
+
+1. xverctl server apps auto <server> <app> on|off -o json. On: minor releases in the window, security releases at once; major releases only when asked.
+2. xverctl server apps window <server> --day sun --hour 3 -o json sets the weekly hour (Asia/Bangkok). A waiting run moves with it; xverctl server apps skip <server> <run-id> skips it.
+
+Undo an update:
+
+1. xverctl server apps <server> -o json: runs[0].rollback.available says whether the latest run can be rolled back, rollback.blocked_by why not.
+2. Tell the person the whole server goes back to snapshot.taken_at and everything written since is lost. Only after a clear yes: xverctl server apps rollback <server> <run-id> --yes -o json.
+
+- An app is named by its slug (app) or its item_id; a run by its id.
+- Apps with managed self update themselves: XVer only reports their advisories.
+- A release that failed or was rolled back (skipped_version) is not installed on its own again; update names it to install it anyway.
+- While a run snapshots or updates, installs and another run are app_update_in_progress (exit code 8): wait for it.
+
 ### Skill
 
 - `xverctl skill install` writes `~/.claude/skills/xverctl/SKILL.md`; `xverctl skill install --dir .agents/skills/xverctl` puts it in a repository.
@@ -449,6 +478,21 @@ Servers, volumes, SSH keys and projects can be named by ID or by name; a name th
   - `--server string`: server ID or hostname (required)
   - `--timeout duration`: how long --wait waits (default 5m0s)
   - `--wait`: wait until it is done
+- `xverctl server apps <server>`: List the Marketplace apps of a server: versions, newer releases, advisories, update window and runs
+- `xverctl server apps auto <server> <app> on|off`: Turn automatic updates of an app on or off
+- `xverctl server apps keep <server> <run-id>`: Keep the snapshot of an update run until deleted (--off: delete it at seven days again)
+  - `--off`: stop keeping it: deleted seven days after it was taken
+- `xverctl server apps rollback <server> <run-id>`: Roll a server back to the snapshot taken before an update run (data written since is lost)
+  - `--idempotency-key string`: key that makes retrying this request safe (random when not given)
+  - `-y, --yes`: do not ask for confirmation
+- `xverctl server apps skip <server> <run-id>`: Skip an update run that waits for the server's window
+- `xverctl server apps update <server> [app...]`: Update apps of a server now (without apps: every app with a newer release)
+  - `--idempotency-key string`: key that makes retrying this request safe (random when not given)
+  - `--timeout duration`: how long --wait waits (default 30m0s)
+  - `--wait`: wait until the run ends
+- `xverctl server apps window <server> --day <day> --hour <hour>`: Set the weekly hour in which a server's apps are updated (Asia/Bangkok)
+  - `--day string`: day of the week: sun, mon, tue, wed, thu, fri or sat (required)
+  - `--hour int`: hour of the day, 0-23, Asia/Bangkok (required)
 - `xverctl server create`: Create a server
   - `--backup`: turn on automatic backups
   - `--disk-addition-gb int`: extra disk in GB

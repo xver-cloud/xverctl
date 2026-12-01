@@ -401,6 +401,15 @@ func (s *mcpServer) register(server *mcp.Server) {
 		}
 		return s.call(ctx, http.MethodGet, "/servers/"+seg(id), nil, nil)
 	})
+	add(s, server, "servers", "server_apps", "List the Marketplace apps of a server: the release each runs, a newer one (minor, major or security), "+
+		"automatic updates, known vulnerabilities, the server's weekly update window and its update runs with their snapshots.", readOnly,
+		func(ctx context.Context, in serverInput) (*mcp.CallToolResult, error) {
+			id, err := s.a.resolveServer(ctx, s.c, in.Server)
+			if err != nil {
+				return nil, err
+			}
+			return s.call(ctx, http.MethodGet, appsPath(id), nil, nil)
+		})
 	add(s, server, "volumes", "volume_list", "List the Block Storage volumes of a project.", readOnly, func(ctx context.Context, in projectInput) (*mcp.CallToolResult, error) {
 		return s.call(ctx, http.MethodGet, "/volumes", query("project_id", in.Project), nil)
 	})

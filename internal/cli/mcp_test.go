@@ -78,7 +78,7 @@ func callTool(t *testing.T, cs *mcp.ClientSession, name string, args map[string]
 }
 
 var readTools = []string{"backup_list", "backup_policy_get", "balance_get", "image_list", "operation_list", "operation_get", "plan_list", "pricing_get",
-	"project_list", "server_get", "server_list", "ssh_key_list", "token_info", "volume_get", "volume_list",
+	"project_list", "server_apps", "server_get", "server_list", "ssh_key_list", "token_info", "volume_get", "volume_list",
 	"reserved_ip_list", "reserved_ip_get", "reserved_ip_activity", "storage_get", "bucket_list", "storage_key_list", "container_list", "container_get", "container_logs"}
 
 func TestMCPToolsFollowFlagsAndScopes(t *testing.T) {
@@ -101,7 +101,7 @@ func TestMCPToolsFollowFlagsAndScopes(t *testing.T) {
 		{"restore needs servers:delete", []string{"backups:delete", "servers:manage"}, mcpOptions{allowDelete: true}, append(append([]string{}, readTools...), "backup_delete")},
 		{"Reserved IP and bucket writes need their manage scopes", []string{"servers:manage", "reserved_ips:manage", "storage:manage"}, mcpOptions{allowWrite: true},
 			append(append(append([]string{}, readTools...), "server_create", "server_power", "server_rename", "server_resize"), productWrites...)},
-		{"toolsets", all, mcpOptions{allowWrite: true, toolsets: []string{"servers", "operations"}}, []string{"operation_get", "operation_list", "server_create", "server_get", "server_list", "server_power", "server_rename", "server_resize"}},
+		{"toolsets", all, mcpOptions{allowWrite: true, toolsets: []string{"servers", "operations"}}, []string{"operation_get", "operation_list", "server_apps", "server_create", "server_get", "server_list", "server_power", "server_rename", "server_resize"}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
