@@ -271,3 +271,69 @@ func TestStorageKeyConfigGivenSecret(t *testing.T) {
 		t.Fatalf("show from token: exit %d\n%s", r.code, r.stdout)
 	}
 }
+
+const tokRegistryUser = "robot$xvt-3f9c1a7d2b6e4c08"
+
+func tokenWithRegistry(registry string) string {
+	return strings.Replace(tokenWithS3("null", `"registry:manage"`), `"s3":null`, `"s3":null,"registry":`+registry, 1)
+}
+
+// A token with a registry permission is a docker login: the username in the answer, the token the password.
+func TestTokenRegistry(t *testing.T) {
+	f := newFakeAPI(t)
+	reg := `{"username":"` + tokRegistryUser + `","access":"push","all_registries":false,"registries":["my-app"],"active":true}`
+	created := strings.Replace(tokenWithRegistry(reg), `"id":`, `"token":"`+otherToken+`","id":`, 1)
+	f.json("POST /v2/tokens", 201, created)
+
+	r := f.run(t, runOpts{}, "token", "create", "--name", "ci-push", "--registry-access", "push", "--registry", "my-app")
+	if r.code != 0 {
+		t.Fatalf("exit %d %s", r.code, r.stderr)
+	}
+	for _, want := range []string{"Artifact Registry (docker login artifact.xver.cloud)", "Username:          " + tokRegistryUser,
+		"Password:          the token above", "Access:            pull and push, registries: my-app",
+		`Log in:            echo "$XVER_TOKEN" | docker login artifact.xver.cloud -u '` + tokRegistryUser + `' --password-stdin`} {
+		if !strings.Contains(r.stdout, want) {
+			t.Errorf("stdout lacks %q\n%s", want, r.stdout)
+		}
+	}
+	if strings.Contains(r.stdout, "S3 credentials") {
+		t.Errorf("no S3 key, yet S3 credentials:\n%s", r.stdout)
+	}
+	var body map[string]any
+	json.Unmarshal(f.sent("POST")[0].Body, &body)
+	if b, _ := json.Marshal(body); string(b) != `{"expires_in_days":30,"name":"ci-push","registries":["my-app"],"scopes":["registry:manage"],"storage_buckets":null}` {
+		t.Fatalf("sent %s", b)
+	}
+	// Without --registry the field is not sent: every registry, and an API without it still answers.
+	if r := f.run(t, runOpts{}, "token", "create", "--name", "pull", "--registry-access", "pull", "-o", "json"); r.code != 0 {
+		t.Fatalf("pull: exit %d %s", r.code, r.stderr)
+	}
+	body = nil
+	json.Unmarshal(f.sent("POST")[1].Body, &body)
+	if b, _ := json.Marshal(body); string(b) != `{"expires_in_days":30,"name":"pull","scopes":["registry:read"],"storage_buckets":null}` {
+		t.Fatalf("sent %s", b)
+	}
+	for _, args := range [][]string{
+		{"--name", "x", "--scope", "servers:read", "--registry", "my-app"}, // --registry without --registry-access
+		{"--name", "x", "--registry-access", "write"},
+	} {
+		if r := f.run(t, runOpts{}, append([]string{"token", "create"}, args...)...); r.code != exitcode.Usage {
+			t.Errorf("%v: exit %d", args, r.code)
+		}
+	}
+	if n := len(f.sent("POST")); n != 2 {
+		t.Fatalf("%d creates sent", n)
+	}
+
+	f.json("GET /v2/token", 200, tokenWithRegistry(strings.Replace(reg, `"active":true`, `"active":false`, 1)))
+	r = f.run(t, runOpts{}, "token", "show")
+	if r.code != 0 || !strings.Contains(r.stdout, "Registry:    pull and push, registries: my-app") ||
+		!strings.Contains(r.stdout, "Docker user: "+tokRegistryUser+" (not active, password: the token)") {
+		t.Fatalf("show: exit %d\n%s", r.code, r.stdout)
+	}
+	// An API without registry access in tokens: no Registry line.
+	f.json("GET /v2/token", 200, tokenWithS3(tokS3JSON, `"storage:manage"`))
+	if r := f.run(t, runOpts{}, "token", "show"); r.code != 0 || strings.Contains(r.stdout, "Registry:") {
+		t.Fatalf("old API: exit %d\n%s", r.code, r.stdout)
+	}
+}

@@ -251,6 +251,21 @@ requests it uses, with a free allowance every month. Environment variable values
 project's owner enables Container Apps once (`xverctl container enable`); before that the commands fail
 with `containers_not_enabled` (exit code 8). Tokens need `containers:read|manage|delete`.
 
+### Artifact Registry (docker login)
+
+```sh
+(umask 077; xverctl token create --name ci-push --registry-access push --registry my-app -o json > ci-token.json)
+jq -r .token ci-token.json | docker login artifact.xver.cloud -u "$(jq -r .registry.username ci-token.json)" --password-stdin
+docker push artifact.xver.cloud/my-app/web:1.0
+```
+
+A token with a registry permission is also a docker login of `artifact.xver.cloud`, like a Docker Hub
+access token: the username is in `registry.username` (`robot$...`; keep it in single quotes in a
+shell) and the token is the password. `--registry-access pull` gives `registry:read`, `push`
+`registry:manage`, `delete` `registry:delete`; `--registry` limits it to some registries (repeatable),
+without it every registry of the account, also those made later. Revoking or expiring the token ends
+the login. The same username and token work as a registry credential of Container Apps.
+
 ### Things that cost money or delete data
 
 - `--dry-run` checks everything and shows the price and what would be lost, without doing it.

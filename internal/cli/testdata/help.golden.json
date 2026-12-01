@@ -2288,12 +2288,12 @@
       "aliases": [
         "tokens"
       ],
-      "short": "Show the token in use and make narrower tokens, with S3 credentials",
+      "short": "Show the token in use and make narrower tokens, with S3 and registry credentials",
       "commands": [
         {
           "name": "create",
           "path": "xverctl token create",
-          "use": "create --name \u003cname\u003e [--storage read|write] [--bucket \u003cbucket\u003e]... [--scope \u003cscope\u003e]...",
+          "use": "create --name \u003cname\u003e [--storage read|write] [--bucket \u003cbucket\u003e]... [--registry-access pull|push|delete] [--registry \u003cregistry\u003e]... [--scope \u003cscope\u003e]...",
           "short": "Make a narrower token from the token in use; with --storage it is also an S3 key",
           "flags": [
             {
@@ -2314,6 +2314,18 @@
               "default": "",
               "usage": "name of the token, up to 64 characters (required)",
               "required": true
+            },
+            {
+              "name": "registry",
+              "type": "stringSlice",
+              "default": "[]",
+              "usage": "registry the token may use (repeatable; needs --registry-access; default every registry)"
+            },
+            {
+              "name": "registry-access",
+              "type": "string",
+              "default": "",
+              "usage": "Artifact Registry permission, also its docker login: pull, push or delete"
             },
             {
               "name": "scope",
@@ -2362,7 +2374,7 @@
           "name": "revoke",
           "path": "xverctl token revoke",
           "use": "revoke \u003ctoken-id\u003e",
-          "short": "Revoke a token the token in use made; it and its S3 key stop working at once",
+          "short": "Revoke a token the token in use made; it, its S3 key and its docker login stop working at once",
           "flags": [
             {
               "name": "yes",

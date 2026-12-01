@@ -29,7 +29,7 @@ Available Commands:
   skill       Install the skill that teaches AI agents to use xverctl safely
   ssh-key     Manage the SSH keys of your account (they belong to you, not to a project)
   storage     Object Storage (S3): buckets, S3 configuration and usage
-  token       Show the token in use and make narrower tokens, with S3 credentials
+  token       Show the token in use and make narrower tokens, with S3 and registry credentials
   version     Show the version of xverctl
   volume      Manage Block Storage volumes
 

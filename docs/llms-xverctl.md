@@ -88,6 +88,12 @@ Deploy an image:
 2. After a yes: xverctl container deploy <name> --image <image> --port <port> --idempotency-key <task>-deploy --wait -o json. It prints the app when it runs; endpoint.url is its public address.
 3. If it ends failed: xverctl container logs <name> --tail 200 shows why (a wrong --port is the usual cause).
 
+Push an image to Artifact Registry and deploy it:
+
+1. (umask 077; xverctl token create --name <job> --registry-access push --registry <registry> -o json > <job>-token.json): a token whose registry permission is also a docker login of artifact.xver.cloud; registry.username is the username (robot$..., keep it in single quotes in a shell) and the token is the password. --registry-access pull for a job that only pulls; without --registry it reaches every registry of the account.
+2. jq -r .token <job>-token.json | docker login artifact.xver.cloud -u "$(jq -r .registry.username <job>-token.json)" --password-stdin, then docker tag and docker push artifact.xver.cloud/<registry>/<image>:<tag>.
+3. Deploy it with --image artifact.xver.cloud/<registry>/<image> --tag <tag>. Revoking the token (xverctl token revoke) ends the docker login at once.
+
 Change an app:
 
 1. A new image tag: xverctl container redeploy <app> --tag <tag> --wait -o json (no --tag pulls the same tag again).
@@ -227,6 +233,10 @@ rclone --config xver-rclone.conf copy ./backups xver:my-backups/
 # Object Storage: aws-cli with the S3 key of the token in use
 (umask 077; xverctl storage key config --format aws > xver-aws.conf)
 AWS_CONFIG_FILE=xver-aws.conf aws --profile xver s3 cp ./backup.tar.gz s3://my-backups/
+# Artifact Registry: a token that pushes to one registry is also its docker login (the token is the password)
+(umask 077; xverctl token create --name ci-push --registry-access push --registry my-app -o json > ci-token.json)
+jq -r .token ci-token.json | docker login artifact.xver.cloud -u "$(jq -r .registry.username ci-token.json)" --password-stdin
+docker push artifact.xver.cloud/my-app/web:1.0
 ```
 
 <!-- xverctl reference -->
@@ -532,17 +542,19 @@ Servers, volumes, SSH keys and projects can be named by ID or by name; a name th
 - `xverctl storage show` (also `get`, `status`): Show whether Object Storage is enabled, its endpoint, prices, limits and what it holds
 - `xverctl storage usage`: Show what the account stored over time (hourly up to 7 days, then the highest of each day)
   - `--range string`: 24h, 7d, 30d or 90d (default 7d)
-- `xverctl token create --name <name> [--storage read|write] [--bucket <bucket>]... [--scope <scope>]...`: Make a narrower token from the token in use; with --storage it is also an S3 key
+- `xverctl token create --name <name> [--storage read|write] [--bucket <bucket>]... [--registry-access pull|push|delete] [--registry <registry>]... [--scope <scope>]...`: Make a narrower token from the token in use; with --storage it is also an S3 key
   - `--bucket stringSlice`: bucket the token may use (repeatable; needs --storage; default every bucket)
   - `--expires-in-days int`: days until it expires: 7, 30, 90 or 365 (never later than the token in use) (default 30)
   - `--name string`: name of the token, up to 64 characters (required)
+  - `--registry stringSlice`: registry the token may use (repeatable; needs --registry-access; default every registry)
+  - `--registry-access string`: Artifact Registry permission, also its docker login: pull, push or delete
   - `--scope stringSlice`: scope, such as servers:read (repeatable; see 'xverctl token show' for the scopes of the token in use)
   - `--storage string`: Object Storage permission, also of its S3 key: read or write
 - `xverctl token list` (also `ls`): List the tokens the token in use made that still work (never their values)
   - `--all`: fetch every page
   - `--cursor string`: the next_cursor of the previous page
   - `--limit int`: items per page (1-100, the API's default is 25)
-- `xverctl token revoke <token-id>`: Revoke a token the token in use made; it and its S3 key stop working at once
+- `xverctl token revoke <token-id>`: Revoke a token the token in use made; it, its S3 key and its docker login stop working at once
   - `-y, --yes`: do not ask for confirmation
 - `xverctl token show`: Show the token in use (never its value), its storage permission and S3 key
 - `xverctl version`: Show the version of xverctl
@@ -608,6 +620,7 @@ Servers, volumes, SSH keys and projects can be named by ID or by name; a name th
 - Error: `{"type", "title", "status", "code", "detail", "request_id"}`, sometimes with `errors` (per field), `required_scope`, `retry_after`, `action_url`. Errors found before a request have `status: 0`.
 - Reserved IP: `address`, `status` (`unassigned`, `attaching`, `attached`, `detaching`), `billed`, `charged_this_month`, `attachment` (`server_id`, `server_name`, `role` (`primary`, `reserved`), `status`, `guest` (`none`, `configured`, `manual`, `pending`), `reason`, `message`, `manual_setup`) | null, `price`. Attach, move and detach answer at once (the same request again answers the state; another one under way is `reserved_ip_busy`, exit 8); `--wait` polls until done.
 - Object Storage: `storage show` has `enabled`, `endpoint`, `region`, `limits` and `tenant` (`status`, `used_bytes`, `quota`); a bucket has `name`, `public`, `public_url` (https://<bucket>.bkk1.xverstorage.com), `size_bytes`, `object_count`. A token (`token show`, `token list`) has `storage_all_buckets`, `storage_buckets` and `s3` (`access_key_id`, `access` (`none`, `read_only`, `read_write`), `active`, `endpoint`, `region`, `last_used_at`) | null; `token create` answers `token` and `s3.secret_access_key` too, this once. A legacy access key has `access_key_id`, `permission`, `buckets`.
+- Artifact Registry: a token (`token show`, `token list`, `token create`) has `registry` (`username`, `access` (`none`, `pull`, `push`, `delete`), `all_registries`, `registries`, `active`) | null; docker logs in to artifact.xver.cloud with `registry.username` and the token as the password.
 - Money is a decimal string in THB; never parse it into a float. Times are RFC 3339 in UTC.
 - Fields may be added; none is removed or changes type in 1.x.
 

@@ -258,6 +258,10 @@ var agentExamples = []string{
 	"# Object Storage: aws-cli with the S3 key of the token in use",
 	"(umask 077; xverctl storage key config --format aws > xver-aws.conf)",
 	"AWS_CONFIG_FILE=xver-aws.conf aws --profile xver s3 cp ./backup.tar.gz s3://my-backups/",
+	"# Artifact Registry: a token that pushes to one registry is also its docker login (the token is the password)",
+	"(umask 077; xverctl token create --name ci-push --registry-access push --registry my-app -o json > ci-token.json)",
+	"jq -r .token ci-token.json | docker login artifact.xver.cloud -u \"$(jq -r .registry.username ci-token.json)\" --password-stdin",
+	"docker push artifact.xver.cloud/my-app/web:1.0",
 }
 
 var jsonShapes = []string{
@@ -269,6 +273,7 @@ var jsonShapes = []string{
 	"Error: `{\"type\", \"title\", \"status\", \"code\", \"detail\", \"request_id\"}`, sometimes with `errors` (per field), `required_scope`, `retry_after`, `action_url`. Errors found before a request have `status: 0`.",
 	"Reserved IP: `address`, `status` (`unassigned`, `attaching`, `attached`, `detaching`), `billed`, `charged_this_month`, `attachment` (`server_id`, `server_name`, `role` (`primary`, `reserved`), `status`, `guest` (`none`, `configured`, `manual`, `pending`), `reason`, `message`, `manual_setup`) | null, `price`. Attach, move and detach answer at once (the same request again answers the state; another one under way is `reserved_ip_busy`, exit 8); `--wait` polls until done.",
 	"Object Storage: `storage show` has `enabled`, `endpoint`, `region`, `limits` and `tenant` (`status`, `used_bytes`, `quota`); a bucket has `name`, `public`, `public_url` (https://<bucket>.bkk1.xverstorage.com), `size_bytes`, `object_count`. A token (`token show`, `token list`) has `storage_all_buckets`, `storage_buckets` and `s3` (`access_key_id`, `access` (`none`, `read_only`, `read_write`), `active`, `endpoint`, `region`, `last_used_at`) | null; `token create` answers `token` and `s3.secret_access_key` too, this once. A legacy access key has `access_key_id`, `permission`, `buckets`.",
+	"Artifact Registry: a token (`token show`, `token list`, `token create`) has `registry` (`username`, `access` (`none`, `pull`, `push`, `delete`), `all_registries`, `registries`, `active`) | null; docker logs in to artifact.xver.cloud with `registry.username` and the token as the password.",
 	"Money is a decimal string in THB; never parse it into a float. Times are RFC 3339 in UTC.",
 	"Fields may be added; none is removed or changes type in 1.x.",
 }

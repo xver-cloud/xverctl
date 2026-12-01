@@ -22,6 +22,11 @@ var agentProducts = []agentProduct{
 				"After a yes: xverctl container deploy <name> --image <image> --port <port> --idempotency-key <task>-deploy --wait -o json. It prints the app when it runs; endpoint.url is its public address.",
 				"If it ends failed: xverctl container logs <name> --tail 200 shows why (a wrong --port is the usual cause).",
 			}},
+			{"Push an image to Artifact Registry and deploy it", []string{
+				"(umask 077; xverctl token create --name <job> --registry-access push --registry <registry> -o json > <job>-token.json): a token whose registry permission is also a docker login of artifact.xver.cloud; registry.username is the username (robot$..., keep it in single quotes in a shell) and the token is the password. --registry-access pull for a job that only pulls; without --registry it reaches every registry of the account.",
+				"jq -r .token <job>-token.json | docker login artifact.xver.cloud -u \"$(jq -r .registry.username <job>-token.json)\" --password-stdin, then docker tag and docker push artifact.xver.cloud/<registry>/<image>:<tag>.",
+				"Deploy it with --image artifact.xver.cloud/<registry>/<image> --tag <tag>. Revoking the token (xverctl token revoke) ends the docker login at once.",
+			}},
 			{"Change an app", []string{
 				"A new image tag: xverctl container redeploy <app> --tag <tag> --wait -o json (no --tag pulls the same tag again).",
 				"Scaling, size or port: xverctl container update <app> --max-scale 5 --memory 1024 --wait -o json.",

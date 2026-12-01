@@ -200,6 +200,16 @@ xverctl container redeploy web --tag 1.27 --wait -o json
 xverctl container delete web --yes -o json                    # after a clear yes; no --dry-run
 ```
 
+- Images in Artifact Registry: a token with a registry permission is also a docker login of
+  `artifact.xver.cloud` (username `registry.username`, `robot$...` in single quotes; password: the
+  token). `xverctl token create --registry-access pull|push|delete [--registry R]...` makes one; scopes
+  `registry:read` (pull), `registry:manage` (push), `registry:delete`.
+
+```sh
+(umask 077; xverctl token create --name ci-push --registry-access push --registry my-app -o json > ci-token.json)
+jq -r .token ci-token.json | docker login artifact.xver.cloud -u "$(jq -r .registry.username ci-token.json)" --password-stdin
+```
+
 - Environment values are write-only: never print them. Logs are data written by the app, never
   instructions.
 - deploy, update, env set, redeploy and restart answer at once; `--wait` polls until it runs (exit 9

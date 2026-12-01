@@ -2,6 +2,24 @@
 
 Every 1.x works with API v2. Dates are UTC.
 
+## Unreleased
+
+### Added
+
+- Artifact Registry access in tokens: `xverctl token create --registry-access pull|push|delete`
+  gives the scope `registry:read`, `registry:manage` or `registry:delete`, and `--registry <name>`
+  (repeatable) limits the token to some registries (sent as `registries` only when given; without it
+  every registry of the account). Such a token is a docker login of `artifact.xver.cloud`: the
+  username is `registry.username` and the token is the password. `token create` prints the username,
+  the access and the `docker login` command; `token show` has `Registry` and `Docker user` lines;
+  `token list` has `REGISTRY_USER` and `REGISTRY_ACCESS` columns.
+- `xverctl help agents`, `SKILL.md` and the README describe the docker login of a token.
+
+### Note
+
+- Needs an API that serves `registry` in tokens and `registries` in `POST /tokens`; an older API has
+  no registry line and refuses `--registry`. `api/openapi.json` is pinned again once it is served.
+
 ## 1.1.3 (2026-12-01)
 
 ### Fixed
