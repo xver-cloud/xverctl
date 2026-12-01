@@ -8,7 +8,7 @@ Every 1.x works with API v2. Dates are UTC.
 
 - A Claude Code plugin in this repository: `claude plugin marketplace add xver-cloud/xverctl`, then
   `claude plugin install xver@xver`. It brings the MCP server and the xverctl skill, and works
-  without xverctl installed: `bin/xverctl` runs the xverctl on PATH or downloads the latest release
+  without xverctl installed: `bin/xverctl` runs the xverctl on PATH when it is 1.2.0 or newer, or downloads the latest release
   once (checked against `checksums.txt`, and its signature when cosign is installed) into
   `~/.cache/xver` (Windows: `%LOCALAPPDATA%\xver`), refreshed weekly; `bin/xverctl.cmd` does the same on Windows. Its settings
   (`/plugin configure xver@xver`): an optional API token, kept in the keychain, and **Allow

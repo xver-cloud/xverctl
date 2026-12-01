@@ -1,10 +1,19 @@
-# Called by xverctl.cmd: makes sure a checked copy of xverctl.exe is in the cache folder and prints
-# its path (the only line on standard output). Messages go to standard error.
+# Called by xverctl.cmd: prints the path of the xverctl.exe to run (the only line on standard output):
+# one on PATH when it is 1.2.0 or newer, else a checked copy in the cache folder, downloaded when
+# missing and refreshed weekly. Messages go to standard error.
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $repo = 'xver-cloud/xverctl'
 function Say($m) { [Console]::Error.WriteLine("xverctl (plugin): $m") }
+
+foreach ($c in @(Get-Command xverctl.exe -All -CommandType Application -ErrorAction SilentlyContinue)) {
+    $v = (& $c.Source version 2>$null | Select-Object -First 1)
+    if ($v -match '^xverctl v?(\d+)\.(\d+)\.' -and ([int]$Matches[1] -gt 1 -or ([int]$Matches[1] -eq 1 -and [int]$Matches[2] -ge 2))) {
+        Write-Output $c.Source
+        exit 0
+    }
+}
 
 $dir = $env:XVERCTL_CACHE_DIR
 if (-not $dir) { $dir = Join-Path $env:LOCALAPPDATA 'xver' }

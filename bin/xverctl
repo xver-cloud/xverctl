@@ -16,13 +16,23 @@ say() { printf 'xverctl (plugin): %s\n' "$*" >&2; }
 if [ -n "${XVERCTL_BIN:-}" ]; then
 	exec "$XVERCTL_BIN" "$@"
 fi
-# Another xverctl on PATH (Homebrew, install.sh, a package); this folder is skipped.
+# recent tells whether an xverctl is 1.2.0 or newer (the plugin's settings and sign_in need that).
+recent() {
+	v="$("$1" version 2>/dev/null | sed -n 's/^xverctl v\{0,1\}\([0-9][0-9]*\)\.\([0-9][0-9]*\)\..*/\1 \2/p' | head -n 1)"
+	[ -n "$v" ] || return 1
+	major="${v%% *}"
+	minor="${v#* }"
+	[ "$major" -gt 1 ] || { [ "$major" -eq 1 ] && [ "$minor" -ge 2 ]; }
+}
+
+# Another xverctl on PATH (Homebrew, install.sh, a package) when it is recent; this folder is skipped.
 here="$(cd "$(dirname "$0")" && pwd -P)"
 old_ifs="$IFS"
 IFS=:
 for d in $PATH; do
 	[ -n "$d" ] && [ -x "$d/xverctl" ] && [ ! -d "$d/xverctl" ] || continue
 	[ "$(cd "$d" 2>/dev/null && pwd -P)" = "$here" ] && continue
+	recent "$d/xverctl" || continue
 	IFS="$old_ifs"
 	exec "$d/xverctl" "$@"
 done
