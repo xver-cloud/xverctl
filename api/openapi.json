@@ -1065,7 +1065,7 @@
             "type": "string"
           },
           "box": {
-            "description": "\u003cterms\u003e...\u003c/terms\u003e marks the words that link to terms.url.",
+            "description": "<terms>...</terms> marks the words that link to terms.url.",
             "type": "string"
           },
           "full": {
@@ -6066,6 +6066,84 @@
       }
     },
     "/backups/{backup_id}": {
+      "delete": {
+        "description": "A backup that is being made is backup_in_progress; one that is being deleted is resource_busy. The operation succeeds once the backup is gone.",
+        "operationId": "deleteBackup",
+        "parameters": [
+          {
+            "description": "Random, such as a UUID. Needed by every request that starts work, not by a dry run. The same key with the same request gets the same answer for 24 hours; with another request it is idempotency_mismatch.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "description": "Random, such as a UUID. Needed by every request that starts work, not by a dry run. The same key with the same request gets the same answer for 24 hours; with another request it is idempotency_mismatch.",
+              "maxLength": 100,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "backup_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Say what would be deleted, changing nothing.",
+            "explode": false,
+            "in": "query",
+            "name": "dry_run",
+            "schema": {
+              "default": false,
+              "description": "Say what would be deleted, changing nothing.",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DryRun"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationEnvelope"
+                }
+              }
+            },
+            "description": "Accepted",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "description": "The operation.",
+                  "format": "uri-reference",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Delete a backup, for good (an operation)",
+        "tags": [
+          "backups"
+        ],
+        "x-destructive": true,
+        "x-required-scope": "backups:delete"
+      },
       "get": {
         "operationId": "getBackup",
         "parameters": [

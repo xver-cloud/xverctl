@@ -19,11 +19,19 @@ Every 1.x works with API v2. Dates are UTC.
 - New token scopes `marketplace:read|manage|delete` and `marketplace:secrets`.
 - `xverctl server apps` (beta): the Marketplace apps of a server, their releases and advisories;
   `update`, `auto`, `window`, `skip`, `keep` and `rollback` of app updates.
+- MCP: `server_apps` (read only), the Marketplace apps of a server and their updates.
 
 ### Changed
 
 - `xverctl app` is the Marketplace now: it is no longer another name of `xverctl container` (use
   `xverctl container`, or `containers`).
+- `api/openapi.json` is the document API v2 serves now, with `deleteBackup` and the operations of
+  app updates; they left `api/pending.json`.
+
+### Fixed
+
+- `xverctl backup delete` works. The API answered `method_not_allowed` until it served
+  `DELETE /backups/{backup_id}`.
 
 ## 1.2.1 (2026-12-01)
 

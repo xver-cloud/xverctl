@@ -17,11 +17,6 @@
       "operation_id": "restoreBackup"
     },
     {
-      "method": "DELETE",
-      "path": "/backups/{backup_id}",
-      "operation_id": "deleteBackup"
-    },
-    {
       "method": "PUT",
       "path": "/servers/{server_id}/backup-policy",
       "operation_id": "setBackupPolicy"
@@ -65,41 +60,6 @@
       "method": "POST",
       "path": "/volumes",
       "operation_id": "createVolume"
-    },
-    {
-      "method": "GET",
-      "path": "/servers/{server_id}/apps",
-      "operation_id": "listServerApps"
-    },
-    {
-      "method": "PATCH",
-      "path": "/servers/{server_id}/apps/{item_id}",
-      "operation_id": "updateServerApp"
-    },
-    {
-      "method": "PUT",
-      "path": "/servers/{server_id}/app-update-window",
-      "operation_id": "setAppUpdateWindow"
-    },
-    {
-      "method": "POST",
-      "path": "/servers/{server_id}/app-updates",
-      "operation_id": "startAppUpdates"
-    },
-    {
-      "method": "POST",
-      "path": "/servers/{server_id}/app-updates/{run_id}/rollback",
-      "operation_id": "rollbackAppUpdate"
-    },
-    {
-      "method": "POST",
-      "path": "/servers/{server_id}/app-updates/{run_id}/skip",
-      "operation_id": "skipAppUpdate"
-    },
-    {
-      "method": "PUT",
-      "path": "/servers/{server_id}/app-updates/{run_id}/snapshot",
-      "operation_id": "keepAppUpdateSnapshot"
     }
   ]
 }
