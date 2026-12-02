@@ -28,6 +28,14 @@ if gh api "repos/$upstream/contents/manifests/x/XVerCloud/xverctl" >/dev/null 2>
 	title="New version: $id version $version"
 else
 	title="New package: $id version $version"
+	# While the first version waits for review, a new package pull request for another version would
+	# be closed as a duplicate: open nothing, and run this again (the packages job) once it is merged.
+	pending=$(gh api -X GET search/issues -f q="repo:$upstream is:pr is:open in:title \"New package: $id version\"" \
+		--jq "[.items[] | select(.title != \"$title\") | .html_url] | first // empty")
+	if [ -n "$pending" ]; then
+		echo "::warning title=winget::$pending (the new package $id) is not merged yet, no pull request for $version; run the packages job again once it is"
+		exit 0
+	fi
 fi
 
 gh api -X POST "repos/$fork/merge-upstream" -f branch=master >/dev/null || die "cannot bring $fork up to date with $upstream"

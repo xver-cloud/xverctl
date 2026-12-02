@@ -2,7 +2,7 @@
 
 Every 1.x works with API v2. Dates are UTC.
 
-## Unreleased
+## 1.4.0 (2026-12-02)
 
 ### Added
 
@@ -13,6 +13,11 @@ Every 1.x works with API v2. Dates are UTC.
 - `xverctl server create --wait` on a new Windows server also waits while it prepares its desktop in
   the browser (`desktop.state` provisioning, a few minutes), so the server is usable from the console
   when the command ends. `--wait-desktop=false` stops at the operation as before.
+
+### Changed
+
+- A release opens no winget pull request while the first one of the package waits for review; its
+  packages job is run again once that one is merged.
 
 ## 1.3.1 (2026-12-02)
 
