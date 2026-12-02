@@ -68,7 +68,12 @@ func (a *app) serverGetCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "get <server>",
 		Short: "Show a server, by ID or hostname",
-		Args:  cobra.ExactArgs(1),
+		Long: `Show a server, by ID or hostname.
+
+On a Windows server, desktop.available says whether its desktop opens in the browser from the console
+(desktop.reason says why not, for example agent_offline or server_not_running), and rdp_internet false
+means Remote Desktop is blocked from the internet.`,
+		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			c, err := a.api()
 			if err != nil {

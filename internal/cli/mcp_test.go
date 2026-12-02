@@ -344,3 +344,22 @@ func TestMCPConfigPrintsEachClient(t *testing.T) {
 		t.Fatal("mcp config must not call the API")
 	}
 }
+
+func TestServerGetShowsDesktop(t *testing.T) {
+	f := newFakeAPI(t)
+	win := strings.Replace(serverJSON, `"has_password":true,`, `"has_password":true,"rdp_internet":false,"desktop":{"available":false,"reason":"agent_offline"},`, 1)
+	f.json("GET /v2/servers", 200, `{"data":[`+win+`],"next_cursor":null}`)
+	f.json("GET /v2/servers/"+srvID, 200, win)
+	r := f.run(t, runOpts{}, "server", "get", srvID)
+	for _, want := range []string{"DESKTOP.AVAILABLE", "DESKTOP.REASON", "agent_offline", "RDP_INTERNET"} {
+		if !strings.Contains(r.stdout, want) {
+			t.Errorf("server get: no %s in\n%s", want, r.stdout)
+		}
+	}
+	f.json("GET /v2/token", 200, tokenWith("servers:read"))
+	cs, _ := startMCP(t, f, mcpOptions{})
+	text, isErr := callTool(t, cs, "server_get", map[string]any{"server": srvID})
+	if isErr || !strings.Contains(text, `"reason":"agent_offline"`) && !strings.Contains(text, `"reason": "agent_offline"`) || !strings.Contains(text, "rdp_internet") {
+		t.Errorf("server_get: %s", text)
+	}
+}

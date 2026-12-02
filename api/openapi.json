@@ -4774,6 +4774,9 @@
             "format": "date-time",
             "type": "string"
           },
+          "desktop": {
+            "$ref": "#/components/schemas/ServerDesktop"
+          },
           "disk_gb": {
             "format": "int64",
             "type": "integer"
@@ -4823,6 +4826,10 @@
           "project_id": {
             "format": "uuid",
             "type": "string"
+          },
+          "rdp_internet": {
+            "description": "false: a system firewall rule blocks Remote Desktop from the internet (Windows); the desktop in the console still opens",
+            "type": "boolean"
           },
           "status": {
             "enum": [
@@ -4875,6 +4882,7 @@
           "has_password",
           "termination_protection",
           "agent",
+          "rdp_internet",
           "price",
           "access",
           "created_at"
@@ -4900,6 +4908,9 @@
       "ServerAgent": {
         "additionalProperties": true,
         "properties": {
+          "clipboard": {
+            "type": "boolean"
+          },
           "last_seen_at": {
             "format": "date-time",
             "type": [
@@ -5045,6 +5056,23 @@
           "invite",
           "apps",
           "runs"
+        ],
+        "type": "object"
+      },
+      "ServerDesktop": {
+        "additionalProperties": true,
+        "properties": {
+          "available": {
+            "type": "boolean"
+          },
+          "reason": {
+            "description": "why not, \"\" when available: desktop_not_windows, server_not_running, server_starting, server_suspended, agent_not_installed, agent_offline, agent_outdated, password_access_denied, desktop_paused, service_paused (more may come)",
+            "type": "string"
+          }
+        },
+        "required": [
+          "available",
+          "reason"
         ],
         "type": "object"
       },
@@ -8779,6 +8807,10 @@
                     "pattern": "^[a-zA-Z0-9_-]{4,20}$",
                     "type": "string"
                   },
+                  "rdp_internet": {
+                    "description": "Windows only. false blocks Remote Desktop from the internet with a system firewall rule (the desktop in the console still opens); true removes the rule. Needs the right to see the server's password.",
+                    "type": "boolean"
+                  },
                   "termination_protection": {
                     "description": "Only true is taken. Deletion protection is turned off by hand on the server page in the console.",
                     "type": "boolean"
@@ -8805,7 +8837,7 @@
             "$ref": "#/components/responses/Problem"
           }
         },
-        "summary": "Rename a server or turn on its deletion protection",
+        "summary": "Rename a server, turn on its deletion protection, or block Remote Desktop from the internet",
         "tags": [
           "servers"
         ],

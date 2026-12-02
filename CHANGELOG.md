@@ -2,6 +2,15 @@
 
 Every 1.x works with API v2. Dates are UTC.
 
+## Unreleased
+
+### Added
+
+- `xverctl server get` and the MCP tool `server_get` explain the web desktop fields the API now returns
+  for Windows servers: `desktop.available` and `desktop.reason` (whether the desktop opens in the
+  browser from the console, and why not) and `rdp_internet` (false: Remote Desktop is blocked from the
+  internet). Both already printed every field the API sends; the v2 document is pinned as served.
+
 ## 1.3.1 (2026-12-02)
 
 Packaging only; the command is the same as 1.3.0.
