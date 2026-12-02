@@ -612,6 +612,7 @@ Servers, volumes, SSH keys and projects can be named by ID or by name; a name th
   - `--tag stringSlice`: tag (repeatable, at most 5)
   - `--termination-protection`: turn on termination protection
   - `--timeout duration`: how long --wait waits (default 30m0s)
+  - `--wait-desktop`: with --wait, also wait until a new Windows server's desktop in the browser is ready (default true)
   - `--wait`: wait until the operation finishes
 - `xverctl server delete <server>`: Delete a server and every backup of it, for good
   - `--dry-run`: check everything and show the price and what would be lost, without doing it

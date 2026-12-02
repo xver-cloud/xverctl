@@ -1,12 +1,14 @@
 package cli
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -71,8 +73,9 @@ func (a *app) serverGetCmd() *cobra.Command {
 		Long: `Show a server, by ID or hostname.
 
 On a Windows server, desktop.available says whether its desktop opens in the browser from the console
-(desktop.reason says why not, for example agent_offline or server_not_running), and rdp_internet false
-means Remote Desktop is blocked from the internet.`,
+(desktop.reason says why not, for example agent_offline or server_not_running), desktop.state is ready,
+provisioning (a new server still preparing it: it becomes ready by itself) or unavailable, and rdp_internet
+false means Remote Desktop is blocked from the internet.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			c, err := a.api()
@@ -102,6 +105,7 @@ func (a *app) serverCreateCmd() *cobra.Command {
 		protect      bool
 		noAgent      bool
 		reservedIP   string
+		waitDesktop  bool
 	)
 	cmd := &cobra.Command{
 		Use:   "create",
@@ -109,6 +113,10 @@ func (a *app) serverCreateCmd() *cobra.Command {
 		Long: `Create one server. It costs money from the moment it is created: check the price with --dry-run first.
 
 The operation succeeds when the server is active, which is before it reboots itself once.
+
+A new Windows server then prepares its desktop in the browser for a few minutes (desktop.state provisioning in
+'xverctl server get'); --wait waits for that too, until the desktop is ready or no longer being prepared, unless
+--wait-desktop=false.
 
 --reserved-ip makes an unassigned Reserved IP of the project the server's primary IPv4 instead of a new
 address; it is free while it is.`,
@@ -170,10 +178,16 @@ address; it is free while it is.`,
 				}
 				body["reserved_ip"] = ip
 			}
+			if waitDesktop {
+				o.afterWait = func(ctx context.Context, op *Operation, left time.Duration) error {
+					return a.waitServerDesktop(ctx, c, op.Resource.ID, left)
+				}
+			}
 			return a.startWork(ctx, c, http.MethodPost, "/servers", body, &o, dryRun)
 		},
 	}
 	f := cmd.Flags()
+	f.BoolVar(&waitDesktop, "wait-desktop", true, "with --wait, also wait until a new Windows server's desktop in the browser is ready")
 	f.StringVar(&hostname, "hostname", "", "hostname, 4-20 letters, digits, '_' or '-' (required)")
 	f.StringVar(&plan, "plan", "", "plan slug, see 'xverctl plan list' (required)")
 	f.StringVar(&image, "image", "", "image slug, see 'xverctl image list' (required)")
@@ -437,4 +451,44 @@ unless --reveal is given.`,
 	}
 	cmd.Flags().BoolVar(&reveal, "reveal", false, "print the password even when the output is not a terminal")
 	return cmd
+}
+
+// waitServerDesktop waits, for at most left, while server id is still preparing its desktop in the browser (a new
+// Windows server: desktop.state provisioning). A server without the desktop field (not Windows, or not offered to
+// the account) or with any other state ends the wait at once.
+func (a *app) waitServerDesktop(ctx context.Context, c *api.Client, id string, left time.Duration) error {
+	if id == "" {
+		return nil
+	}
+	deadline := time.Now().Add(left)
+	noted := false
+	for {
+		var s struct {
+			Desktop *struct {
+				Reason string `json:"reason"`
+				State  string `json:"state"`
+			} `json:"desktop"`
+		}
+		if err := getJSON(ctx, c, "/servers/"+seg(id), nil, &s); err != nil {
+			return err
+		}
+		if s.Desktop == nil || (s.Desktop.State != "provisioning" && s.Desktop.Reason != "agent_provisioning") {
+			if noted && s.Desktop != nil {
+				a.note("Desktop of server %s: %s", id, orDash(s.Desktop.State))
+			}
+			return nil
+		}
+		if !noted {
+			a.note("Server %s is preparing its desktop in the browser (a few minutes)", id)
+			noted = true
+		}
+		wait := 5 * time.Second
+		if time.Now().Add(wait).After(deadline) {
+			return &exitError{code: exitcode.Timeout,
+				err: fmt.Errorf("stopped waiting; server %s is still preparing its desktop. Check it with: xverctl server get %s", id, id)}
+		}
+		if err := c.Sleep(ctx, wait); err != nil {
+			return err
+		}
+	}
 }

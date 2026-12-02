@@ -5066,13 +5066,23 @@
             "type": "boolean"
           },
           "reason": {
-            "description": "why not, \"\" when available: desktop_not_windows, server_not_running, server_starting, server_suspended, agent_not_installed, agent_offline, agent_outdated, password_access_denied, desktop_paused, service_paused (more may come)",
+            "description": "why not, \"\" when available: desktop_not_windows, server_not_running, server_starting, server_suspended, agent_not_installed, agent_provisioning, agent_offline, agent_outdated, password_access_denied, desktop_paused, service_paused (more may come)",
+            "type": "string"
+          },
+          "state": {
+            "description": "ready: opens now; provisioning: a new server is still setting up its desktop and becomes ready on its own; unavailable: see reason",
+            "enum": [
+              "ready",
+              "provisioning",
+              "unavailable"
+            ],
             "type": "string"
           }
         },
         "required": [
           "available",
-          "reason"
+          "reason",
+          "state"
         ],
         "type": "object"
       },

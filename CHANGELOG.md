@@ -10,6 +10,9 @@ Every 1.x works with API v2. Dates are UTC.
   for Windows servers: `desktop.available` and `desktop.reason` (whether the desktop opens in the
   browser from the console, and why not) and `rdp_internet` (false: Remote Desktop is blocked from the
   internet). Both already printed every field the API sends; the v2 document is pinned as served.
+- `xverctl server create --wait` on a new Windows server also waits while it prepares its desktop in
+  the browser (`desktop.state` provisioning, a few minutes), so the server is usable from the console
+  when the command ends. `--wait-desktop=false` stops at the operation as before.
 
 ## 1.3.1 (2026-12-02)
 

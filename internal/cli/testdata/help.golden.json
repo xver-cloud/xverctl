@@ -2149,6 +2149,12 @@
               "type": "bool",
               "default": "false",
               "usage": "wait until the operation finishes"
+            },
+            {
+              "name": "wait-desktop",
+              "type": "bool",
+              "default": "true",
+              "usage": "with --wait, also wait until a new Windows server's desktop in the browser is ready"
             }
           ]
         },

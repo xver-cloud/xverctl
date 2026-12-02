@@ -395,7 +395,8 @@ func (s *mcpServer) register(server *mcp.Server) {
 		return s.call(ctx, http.MethodGet, "/servers", query("project_id", in.Project), nil)
 	})
 	add(s, server, "servers", "server_get", "Show one server. On Windows, desktop.available says whether its desktop opens in the browser from the console "+
-		"(desktop.reason says why not) and rdp_internet false means Remote Desktop is blocked from the internet.", readOnly, func(ctx context.Context, in serverInput) (*mcp.CallToolResult, error) {
+		"(desktop.reason says why not; desktop.state provisioning: a new server still preparing it, ready by itself in a few minutes) "+
+		"and rdp_internet false means Remote Desktop is blocked from the internet.", readOnly, func(ctx context.Context, in serverInput) (*mcp.CallToolResult, error) {
 		id, err := s.a.resolveServer(ctx, s.c, in.Server)
 		if err != nil {
 			return nil, err

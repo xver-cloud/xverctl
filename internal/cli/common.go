@@ -107,6 +107,9 @@ type writeOpts struct {
 	idempotencyKey string
 	wait           bool
 	timeout        time.Duration
+	// afterWait, when set, runs once --wait saw the operation succeed (its answer printed), with what is left
+	// of --timeout: for example to wait for a new Windows server's desktop too.
+	afterWait func(ctx context.Context, op *Operation, left time.Duration) error
 }
 
 func (o *writeOpts) bind(cmd *cobra.Command, canWait bool) {
@@ -176,6 +179,7 @@ func (a *app) submit(ctx context.Context, c *api.Client, r api.Request, o *write
 		}
 		return a.printer().Raw(res.Body, nil)
 	}
+	started := time.Now()
 	final, finalRaw, err := a.waitOperation(ctx, c, op.ID, o.timeout)
 	if finalRaw != nil {
 		env["operation"] = finalRaw
@@ -187,7 +191,17 @@ func (a *app) submit(ctx context.Context, c *api.Client, r api.Request, o *write
 	if err != nil {
 		return err
 	}
-	return operationResult(final)
+	if err := operationResult(final); err != nil {
+		return err
+	}
+	if o.afterWait != nil {
+		timeout := o.timeout
+		if timeout <= 0 {
+			timeout = 30 * time.Minute
+		}
+		return o.afterWait(ctx, final, timeout-time.Since(started))
+	}
+	return nil
 }
 
 func operationResult(op *Operation) error {

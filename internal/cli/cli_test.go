@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"flag"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -628,5 +629,39 @@ func TestSkillInstall(t *testing.T) {
 	}
 	if r := f.run(t, runOpts{}, "skill", "install", "--dir", other, "--force"); r.code != 0 {
 		t.Fatalf("--force: exit %d", r.code)
+	}
+}
+
+// server create --wait on a new Windows server waits while its desktop in the browser is being prepared, then ends;
+// --wait-desktop=false does not; a server without the desktop field ends at once.
+func TestServerCreateWaitsForTheDesktop(t *testing.T) {
+	f := newFakeAPI(t)
+	f.json("POST /v2/servers", 202, `{"server":{"id":"`+srvID+`","hostname":"win-01"},"operation":`+opJSON("pending")+`}`)
+	f.json("GET /v2/operations/"+opID, 200, opJSON("succeeded"))
+	gets := 0
+	f.on("GET /v2/servers/"+srvID, func(w http.ResponseWriter, r *http.Request) {
+		gets++
+		state, reason := "provisioning", "agent_provisioning"
+		if gets >= 3 {
+			state, reason = "ready", ""
+		}
+		w.Write([]byte(`{"id":"` + srvID + `","desktop":{"available":` + fmt.Sprint(state == "ready") + `,"reason":"` + reason + `","state":"` + state + `"}}`))
+	})
+	create := []string{"server", "create", "-p", projID, "--hostname", "win-01", "--plan", "g-2", "--image", "windows-server-2022", "--wait", "-o", "json"}
+	if r := f.run(t, runOpts{}, create...); r.code != 0 || gets != 3 || !strings.Contains(r.stderr, "preparing its desktop") {
+		t.Fatalf("exit %d after %d reads\n%s", r.code, gets, r.stderr)
+	}
+	gets = 0
+	if r := f.run(t, runOpts{}, append(create, "--wait-desktop=false")...); r.code != 0 || gets != 0 {
+		t.Fatalf("--wait-desktop=false: exit %d after %d reads", r.code, gets)
+	}
+	f.json("GET /v2/servers/"+srvID, 200, `{"id":"`+srvID+`"}`)
+	if r := f.run(t, runOpts{}, create...); r.code != 0 {
+		t.Fatalf("no desktop field: exit %d %s", r.code, r.stderr)
+	}
+	// Still preparing when --timeout is over: 9.
+	f.json("GET /v2/servers/"+srvID, 200, `{"id":"`+srvID+`","desktop":{"available":false,"reason":"agent_provisioning","state":"provisioning"}}`)
+	if r := f.run(t, runOpts{}, append(create, "--timeout", "3s")...); r.code != exitcode.Timeout {
+		t.Fatalf("timeout: exit %d %s", r.code, r.stderr)
 	}
 }
