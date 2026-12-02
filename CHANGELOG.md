@@ -2,6 +2,25 @@
 
 Every 1.x works with API v2. Dates are UTC.
 
+## 1.4.1 (2026-12-02)
+
+### Fixed
+
+- `xverctl volume create|resize|rename|attach|detach|delete`, `xverctl backup create` and `xverctl backup
+  policy set` work, and so do the MCP tools `volume_create`, `volume_attach`, `volume_detach`,
+  `volume_delete` and `backup_create`. The API answered `method_not_allowed` until it served these
+  operations; it now does them as the console does (same limits, credit check and activity page).
+  `--wait` follows the operation until the volume is there or the backup is made.
+- `xverctl backup policy set --weekday` takes the days the API takes: `mon`...`sun` (or a full name, or
+  0-6 with 0 = Sunday), repeated or comma-separated. It sent numbers, which the API refused.
+- `xverctl backup policy set --starting-at` takes `HH:MM` (that time today, Bangkok time) or an RFC 3339
+  time, and sends the time the API takes. It sent `HH:MM` as it was.
+
+### Changed
+
+- `xverctl backup restore` and the MCP tool `backup_restore` say that the API does not restore for a
+  token yet: restore from the server page in the console meanwhile.
+
 ## 1.4.0 (2026-12-02)
 
 ### Added

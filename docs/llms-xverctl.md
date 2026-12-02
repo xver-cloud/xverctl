@@ -406,8 +406,8 @@ Servers, volumes, SSH keys and projects can be named by ID or by name; a name th
   - `--retention-count int`: how many to keep
   - `--retention-unit string`: day, week, month or year
   - `--server string`: server ID or hostname (required)
-  - `--starting-at string`: time of day to start, HH:MM
-  - `--weekday intSlice`: day of the week, 0 = Sunday (repeatable)
+  - `--starting-at string`: when to start: HH:MM today, Bangkok time, or an RFC 3339 time
+  - `--weekday stringSlice`: day of a weekly backup: mon, tue, wed, thu, fri, sat or sun, or 0-6 with 0 = Sunday (repeatable, or comma-separated)
 - `xverctl backup restore <backup-id>`: Overwrite the disk of a server with a backup
   - `--dry-run`: check everything and show the price and what would be lost, without doing it
   - `--idempotency-key string`: key that makes retrying this request safe (random when not given)

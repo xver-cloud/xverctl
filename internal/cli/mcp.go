@@ -551,7 +551,7 @@ func (s *mcpServer) registerWrites(server *mcp.Server) {
 			func(ctx context.Context, in volumeCreateInput) (*mcp.CallToolResult, error) {
 				return s.write(ctx, http.MethodPost, "/volumes", map[string]any{"project_id": in.Project, "name": in.Name, "size_gib": in.SizeGiB}, dryRunDefault(in.DryRun), in.IdempotencyKey)
 			})
-		add(s, server, "volumes", "volume_detach", "Detach a volume from its server.", writeAnn,
+		add(s, server, "volumes", "volume_detach", "Detach a volume from its server. Unmount it on the server first, or the server keeps it and the operation fails.", writeAnn,
 			func(ctx context.Context, in volumeDetachInput) (*mcp.CallToolResult, error) {
 				id, err := s.a.resolveVolume(ctx, s.c, in.Volume)
 				if err != nil {
@@ -560,7 +560,7 @@ func (s *mcpServer) registerWrites(server *mcp.Server) {
 				return s.write(ctx, http.MethodPost, "/volumes/"+seg(id)+"/detach", nil, false, in.IdempotencyKey)
 			})
 		if s.may("servers", 2) {
-			add(s, server, "volumes", "volume_attach", "Attach a volume to a server.", writeAnn,
+			add(s, server, "volumes", "volume_attach", "Attach an available volume to an active server of the same project. The token needs servers:manage too.", writeAnn,
 				func(ctx context.Context, in volumeAttachInput) (*mcp.CallToolResult, error) {
 					id, err := s.a.resolveVolume(ctx, s.c, in.Volume)
 					if err != nil {
@@ -609,7 +609,7 @@ func (s *mcpServer) registerWrites(server *mcp.Server) {
 			})
 	}
 	if s.may("backups", 2) {
-		add(s, server, "backups", "backup_create", "Back a server up now. By default only a dry run with the price; pass dry_run=false to back up.", writeAnn,
+		add(s, server, "backups", "backup_create", "Back a server up now; its automatic backups must be on (backup_not_enabled). By default only a dry run that checks this; pass dry_run=false to back up. A backup is charged by the GB-hour while it is kept.", writeAnn,
 			func(ctx context.Context, in backupCreateInput) (*mcp.CallToolResult, error) {
 				id, err := s.a.resolveServer(ctx, s.c, in.Server)
 				if err != nil {
@@ -651,7 +651,7 @@ func (s *mcpServer) registerDeletes(server *mcp.Server) {
 				n, err := nameOf(ctx, "/backups/"+seg(id), "name")
 				return http.MethodDelete, "/backups/" + seg(id), n, err
 			}},
-		{"backups", "backup_restore", "Overwrite the disk of a server with one of its backups; what was written since is lost. expect_name is the hostname of the server.",
+		{"backups", "backup_restore", "Overwrite the disk of a server with one of its backups; what was written since is lost. expect_name is the hostname of the server. The API does not restore for a token yet (method_not_allowed): the person restores from the server page in the console.",
 			s.may("servers", 3) && s.may("backups", 1), func(ctx context.Context, id string) (string, string, string, error) {
 				var b struct {
 					ServerID string `json:"server_id"`

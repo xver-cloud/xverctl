@@ -17,16 +17,6 @@
       "operation_id": "restoreBackup"
     },
     {
-      "method": "PUT",
-      "path": "/servers/{server_id}/backup-policy",
-      "operation_id": "setBackupPolicy"
-    },
-    {
-      "method": "POST",
-      "path": "/servers/{server_id}/backups",
-      "operation_id": "createBackup"
-    },
-    {
       "method": "DELETE",
       "path": "/ssh-keys/{ssh_key_id}",
       "operation_id": "deleteSshKey"
@@ -35,31 +25,6 @@
       "method": "POST",
       "path": "/ssh-keys",
       "operation_id": "createSshKey"
-    },
-    {
-      "method": "POST",
-      "path": "/volumes/{volume_id}/attach",
-      "operation_id": "attachVolume"
-    },
-    {
-      "method": "POST",
-      "path": "/volumes/{volume_id}/detach",
-      "operation_id": "detachVolume"
-    },
-    {
-      "method": "DELETE",
-      "path": "/volumes/{volume_id}",
-      "operation_id": "deleteVolume"
-    },
-    {
-      "method": "PATCH",
-      "path": "/volumes/{volume_id}",
-      "operation_id": "updateVolume"
-    },
-    {
-      "method": "POST",
-      "path": "/volumes",
-      "operation_id": "createVolume"
     }
   ]
 }

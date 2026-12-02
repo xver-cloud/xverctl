@@ -503,6 +503,19 @@
         ],
         "type": "object"
       },
+      "AttachVolumeRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "server_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "server_id"
+        ],
+        "type": "object"
+      },
       "AuditEvent": {
         "additionalProperties": true,
         "properties": {
@@ -700,6 +713,22 @@
           "size_bytes",
           "price",
           "created_at"
+        ],
+        "type": "object"
+      },
+      "BackupAccepted": {
+        "additionalProperties": true,
+        "properties": {
+          "backup": {
+            "$ref": "#/components/schemas/Backup"
+          },
+          "operation": {
+            "$ref": "#/components/schemas/Operation"
+          }
+        },
+        "required": [
+          "backup",
+          "operation"
         ],
         "type": "object"
       },
@@ -1936,8 +1965,7 @@
             "type": "integer"
           },
           "exclude_private_ipv4": {
-            "default": false,
-            "description": "Create the server without a private IPv4. Not with exclude_public_ipv4.",
+            "description": "Create the server without a private IPv4. Left out, a new server gets a public IPv4 only (unless exclude_public_ipv4); send false to add a private IPv4 on your private network. Not true with exclude_public_ipv4.",
             "type": "boolean"
           },
           "exclude_public_ipv4": {
@@ -2032,6 +2060,31 @@
         "required": [
           "name",
           "permission"
+        ],
+        "type": "object"
+      },
+      "CreateVolumeRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 63,
+            "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$",
+            "type": "string"
+          },
+          "project_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "size_gib": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "project_id",
+          "name",
+          "size_gib"
         ],
         "type": "object"
       },
@@ -5984,6 +6037,22 @@
         ],
         "type": "object"
       },
+      "VolumeAccepted": {
+        "additionalProperties": true,
+        "properties": {
+          "operation": {
+            "$ref": "#/components/schemas/Operation"
+          },
+          "volume": {
+            "$ref": "#/components/schemas/Volume"
+          }
+        },
+        "required": [
+          "volume",
+          "operation"
+        ],
+        "type": "object"
+      },
       "VolumeAttachment": {
         "additionalProperties": true,
         "properties": {
@@ -9242,6 +9311,51 @@
           "backups"
         ],
         "x-required-scope": "backups:read"
+      },
+      "put": {
+        "description": "enabled false turns the automatic backups off and keeps the rest. A field left out keeps its value. Backups that exist are not deleted.",
+        "operationId": "setBackupPolicy",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "server_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BackupPolicy"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupPolicy"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Set when a server is backed up (the whole policy; sending it again changes nothing)",
+        "tags": [
+          "backups"
+        ],
+        "x-required-scope": "backups:manage"
       }
     },
     "/servers/{server_id}/backups": {
@@ -9301,6 +9415,83 @@
           "backups"
         ],
         "x-required-scope": "backups:read"
+      },
+      "post": {
+        "description": "Automatic backups must be on (backup_not_enabled otherwise); the backup is kept as they say. The operation succeeds once the backup is made, which may take a while for a big disk.",
+        "operationId": "createBackup",
+        "parameters": [
+          {
+            "description": "Random, such as a UUID. Needed by every request that starts work, not by a dry run. The same key with the same request gets the same answer for 24 hours; with another request it is idempotency_mismatch.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "description": "Random, such as a UUID. Needed by every request that starts work, not by a dry run. The same key with the same request gets the same answer for 24 hours; with another request it is idempotency_mismatch.",
+              "maxLength": 100,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "server_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Check every rule, changing nothing.",
+            "explode": false,
+            "in": "query",
+            "name": "dry_run",
+            "schema": {
+              "default": false,
+              "description": "Check every rule, changing nothing.",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DryRun"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupAccepted"
+                }
+              }
+            },
+            "description": "Accepted",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "description": "The operation.",
+                  "format": "uri-reference",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Back a server up now (an operation)",
+        "tags": [
+          "backups"
+        ],
+        "x-required-scope": "backups:manage"
       }
     },
     "/servers/{server_id}/password/reveal": {
@@ -10508,9 +10699,165 @@
           "volumes"
         ],
         "x-required-scope": "volumes:read"
+      },
+      "post": {
+        "description": "The operation succeeds once the volume is available. It is charged by the hour from then on.",
+        "operationId": "createVolume",
+        "parameters": [
+          {
+            "description": "Random, such as a UUID. Needed by every request that starts work, not by a dry run. The same key with the same request gets the same answer for 24 hours; with another request it is idempotency_mismatch.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "description": "Random, such as a UUID. Needed by every request that starts work, not by a dry run. The same key with the same request gets the same answer for 24 hours; with another request it is idempotency_mismatch.",
+              "maxLength": 100,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Check every rule and give the price, changing nothing.",
+            "explode": false,
+            "in": "query",
+            "name": "dry_run",
+            "schema": {
+              "default": false,
+              "description": "Check every rule and give the price, changing nothing.",
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateVolumeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DryRun"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VolumeAccepted"
+                }
+              }
+            },
+            "description": "Accepted",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "description": "The operation.",
+                  "format": "uri-reference",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Create a Block Storage volume (an operation)",
+        "tags": [
+          "volumes"
+        ],
+        "x-required-scope": "volumes:manage"
       }
     },
     "/volumes/{volume_id}": {
+      "delete": {
+        "description": "An attached volume is volume_attached: detach it first. The operation succeeds once the volume is gone.",
+        "operationId": "deleteVolume",
+        "parameters": [
+          {
+            "description": "Random, such as a UUID. Needed by every request that starts work, not by a dry run. The same key with the same request gets the same answer for 24 hours; with another request it is idempotency_mismatch.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "description": "Random, such as a UUID. Needed by every request that starts work, not by a dry run. The same key with the same request gets the same answer for 24 hours; with another request it is idempotency_mismatch.",
+              "maxLength": 100,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "volume_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Say what would be deleted, changing nothing.",
+            "explode": false,
+            "in": "query",
+            "name": "dry_run",
+            "schema": {
+              "default": false,
+              "description": "Say what would be deleted, changing nothing.",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DryRun"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationEnvelope"
+                }
+              }
+            },
+            "description": "Accepted",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "description": "The operation.",
+                  "format": "uri-reference",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Delete a volume and its data, for good (an operation)",
+        "tags": [
+          "volumes"
+        ],
+        "x-destructive": true,
+        "x-required-scope": "volumes:delete"
+      },
       "get": {
         "operationId": "getVolume",
         "parameters": [
@@ -10544,6 +10891,229 @@
           "volumes"
         ],
         "x-required-scope": "volumes:read"
+      },
+      "patch": {
+        "description": "One field at a time. A volume is never made smaller; the size it has is answered with 200 and changes nothing. A volume attached to a server is grown in place: grow the file system on the server afterwards.",
+        "operationId": "updateVolume",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "volume_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Check every rule and give the new price, changing nothing.",
+            "explode": false,
+            "in": "query",
+            "name": "dry_run",
+            "schema": {
+              "default": false,
+              "description": "Check every rule and give the new price, changing nothing.",
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "maxProperties": 1,
+                "minProperties": 1,
+                "properties": {
+                  "name": {
+                    "maxLength": 63,
+                    "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$",
+                    "type": "string"
+                  },
+                  "size_gib": {
+                    "description": "Bigger than it is: a volume is never made smaller.",
+                    "minimum": 1,
+                    "type": "integer"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Volume"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DryRun"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VolumeAccepted"
+                }
+              }
+            },
+            "description": "Accepted",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "description": "The operation.",
+                  "format": "uri-reference",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Rename a volume (200) or make it bigger (202, an operation)",
+        "tags": [
+          "volumes"
+        ],
+        "x-required-scope": "volumes:manage"
+      }
+    },
+    "/volumes/{volume_id}/attach": {
+      "post": {
+        "description": "The volume must be available and the server active, of the same project and owner. The operation succeeds once the server has the volume; when pending_reboot is true the server takes it at its next restart.",
+        "operationId": "attachVolume",
+        "parameters": [
+          {
+            "description": "Random, such as a UUID. Needed by every request that starts work, not by a dry run. The same key with the same request gets the same answer for 24 hours; with another request it is idempotency_mismatch.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "description": "Random, such as a UUID. Needed by every request that starts work, not by a dry run. The same key with the same request gets the same answer for 24 hours; with another request it is idempotency_mismatch.",
+              "maxLength": 100,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "volume_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttachVolumeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VolumeAccepted"
+                }
+              }
+            },
+            "description": "Accepted",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "description": "The operation.",
+                  "format": "uri-reference",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Attach a volume to a server (an operation; needs servers:manage too)",
+        "tags": [
+          "volumes"
+        ],
+        "x-required-scope": "volumes:manage + servers:manage"
+      }
+    },
+    "/volumes/{volume_id}/detach": {
+      "post": {
+        "description": "Unmount it on the server first: a server that holds on to it keeps it, and the operation fails.",
+        "operationId": "detachVolume",
+        "parameters": [
+          {
+            "description": "Random, such as a UUID. Needed by every request that starts work, not by a dry run. The same key with the same request gets the same answer for 24 hours; with another request it is idempotency_mismatch.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "description": "Random, such as a UUID. Needed by every request that starts work, not by a dry run. The same key with the same request gets the same answer for 24 hours; with another request it is idempotency_mismatch.",
+              "maxLength": 100,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "volume_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VolumeAccepted"
+                }
+              }
+            },
+            "description": "Accepted",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "description": "The operation.",
+                  "format": "uri-reference",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Detach a volume from its server (an operation)",
+        "tags": [
+          "volumes"
+        ],
+        "x-required-scope": "volumes:manage"
       }
     }
   },

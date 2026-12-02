@@ -2,7 +2,10 @@ package cli
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
+	"slices"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -114,7 +117,10 @@ func (a *app) backupRestoreCmd() *cobra.Command {
 		Short: "Overwrite the disk of a server with a backup",
 		Long: `Restore a backup onto the server it was taken from. Everything written on the server's disk since
 the backup is lost. A server with termination protection cannot be restored. The token needs
-servers:delete and backups:read.`,
+servers:delete and backups:read.
+
+The API does not restore for a token yet (method_not_allowed): restore from the server page in the
+console meanwhile.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if err := a.precheck(&g); err != nil {
@@ -202,7 +208,7 @@ func (a *app) backupPolicyCmd() *cobra.Command {
 		enabled        bool
 		frequency      string
 		everyHours     int
-		weekdays       []int
+		weekdays       []string
 		dayOfMonth     int
 		startingAt     string
 		retentionCount int
@@ -212,8 +218,10 @@ func (a *app) backupPolicyCmd() *cobra.Command {
 		Use:   "set --server <server> [flags]",
 		Short: "Set the automatic backup settings of a server",
 		Long: `Set the automatic backups of a server. Flags that are not given keep their current value.
-Changing the settings does not delete backups that exist.`,
-		Example: `  xverctl backup policy set --server web-01 --enabled --frequency daily --retention-count 7 --retention-unit day
+Changing the settings does not delete backups that exist. --enabled=false turns them off and keeps
+the rest. The token needs backups:manage.`,
+		Example: `  xverctl backup policy set --server web-01 --enabled --frequency daily --every-hours 12 --retention-count 7 --retention-unit day
+  xverctl backup policy set --server web-01 --frequency weekly --weekday mon --weekday thu --starting-at 02:00
   xverctl backup policy set --server web-01 --input policy.json`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -251,13 +259,21 @@ Changing the settings does not delete backups that exist.`,
 					body["every_hours"] = everyHours
 				}
 				if f.Changed("weekday") {
-					body["weekdays"] = weekdays
+					days, err := backupWeekdays(weekdays)
+					if err != nil {
+						return err
+					}
+					body["weekdays"] = days
 				}
 				if f.Changed("day-of-month") {
 					body["day_of_month"] = dayOfMonth
 				}
 				if f.Changed("starting-at") {
-					body["starting_at"] = startingAt
+					at, err := startingTime(startingAt, time.Now())
+					if err != nil {
+						return err
+					}
+					body["starting_at"] = at
 				}
 				if f.Changed("retention-count") {
 					body["retention_count"] = retentionCount
@@ -279,12 +295,44 @@ Changing the settings does not delete backups that exist.`,
 	f.BoolVar(&enabled, "enabled", false, "automatic backups on (--enabled=false turns them off)")
 	f.StringVar(&frequency, "frequency", "", "daily, weekly or monthly")
 	f.IntVar(&everyHours, "every-hours", 0, "hours between backups")
-	f.IntSliceVar(&weekdays, "weekday", nil, "day of the week, 0 = Sunday (repeatable)")
+	f.StringSliceVar(&weekdays, "weekday", nil, "day of a weekly backup: mon, tue, wed, thu, fri, sat or sun, or 0-6 with 0 = Sunday (repeatable, or comma-separated)")
 	f.IntVar(&dayOfMonth, "day-of-month", 0, "day of the month")
-	f.StringVar(&startingAt, "starting-at", "", "time of day to start, HH:MM")
+	f.StringVar(&startingAt, "starting-at", "", "when to start: HH:MM today, Bangkok time, or an RFC 3339 time")
 	f.IntVar(&retentionCount, "retention-count", 0, "how many to keep")
 	f.StringVar(&retentionUnit, "retention-unit", "", "day, week, month or year")
 	_ = set.MarkFlagRequired("server")
 	cmd.AddCommand(get, set)
 	return cmd
+}
+
+// backupWeekdays turns --weekday values into the names the API takes (parseDay), each once.
+func backupWeekdays(values []string) ([]string, error) {
+	out := []string{}
+	for _, v := range values {
+		day, ok := parseDay(v)
+		if !ok {
+			return nil, fail(exitcode.Usage, "usage_error", "--weekday %q is not a day: use mon, tue, wed, thu, fri, sat or sun", v)
+		}
+		if !slices.Contains(out, day) {
+			out = append(out, day)
+		}
+	}
+	return out, nil
+}
+
+// bangkok is the time of the console's backup settings.
+var bangkok = time.FixedZone("ICT", 7*60*60)
+
+// startingTime is --starting-at as the API takes it: an RFC 3339 time, or HH:MM of the day of now in
+// Bangkok.
+func startingTime(value string, now time.Time) (string, error) {
+	if t, err := time.Parse(time.RFC3339, value); err == nil {
+		return t.UTC().Format(time.RFC3339), nil
+	}
+	var h, m int
+	if _, err := fmt.Sscanf(value, "%d:%d", &h, &m); err != nil || h < 0 || h > 23 || m < 0 || m > 59 || len(value) > 5 {
+		return "", fail(exitcode.Usage, "usage_error", "--starting-at %q is not HH:MM or an RFC 3339 time", value)
+	}
+	day := now.In(bangkok)
+	return time.Date(day.Year(), day.Month(), day.Day(), h, m, 0, 0, bangkok).UTC().Format(time.RFC3339), nil
 }

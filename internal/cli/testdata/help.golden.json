@@ -599,13 +599,13 @@
                   "name": "starting-at",
                   "type": "string",
                   "default": "",
-                  "usage": "time of day to start, HH:MM"
+                  "usage": "when to start: HH:MM today, Bangkok time, or an RFC 3339 time"
                 },
                 {
                   "name": "weekday",
-                  "type": "intSlice",
+                  "type": "stringSlice",
                   "default": "[]",
-                  "usage": "day of the week, 0 = Sunday (repeatable)"
+                  "usage": "day of a weekly backup: mon, tue, wed, thu, fri, sat or sun, or 0-6 with 0 = Sunday (repeatable, or comma-separated)"
                 }
               ]
             }
