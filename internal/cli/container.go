@@ -325,7 +325,7 @@ func (s *sizeFlags) bind(cmd *cobra.Command) {
 	cmd.Flags().IntVar(&s.port, "port", 0, "the port the app listens on (8080 when deployed without it)")
 	cmd.Flags().IntVar(&s.cpu, "cpu", 0, "millicores: 1000 is one vCPU (1000 when deployed without it)")
 	cmd.Flags().IntVar(&s.memory, "memory", 0, "MB of memory (512 when deployed without it)")
-	cmd.Flags().IntVar(&s.minScale, "min-scale", -1, "instances that always run; 0 scales to zero when idle (deploy only)")
+	cmd.Flags().IntVar(&s.minScale, "min-scale", -1, "instances that always run; 0 scales to zero when idle")
 	cmd.Flags().IntVar(&s.maxScale, "max-scale", 0, "most instances (3 when deployed without it)")
 	cmd.Flags().IntVar(&s.timeout, "request-timeout", 0, "seconds a request may take (300 when deployed without it)")
 	cmd.Flags().IntVar(&s.concurrency, "concurrency", 0, "requests one instance takes at a time (50 when deployed without it)")
@@ -466,8 +466,9 @@ func (a *app) containerUpdateCmd() *cobra.Command {
 		Use:   "update <app>",
 		Short: "Change the scaling, size, port, timeout, concurrency or command of a container app",
 		Long: `Change a container app; it is deployed again with the change. Not while it builds or deploys (conflict,
-exit code 8). --min-scale takes 1 or more here: scaling to zero is chosen at deploy.`,
-		Example: `  xverctl container update web --max-scale 10 --memory 1024 --wait`,
+exit code 8). --min-scale 0 lets the app sleep when idle; 1 or more keeps that many instances on.`,
+		Example: `  xverctl container update web --max-scale 10 --memory 1024 --wait
+  xverctl container update web --min-scale 0`,
 		Args:    cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := cmd.Context()

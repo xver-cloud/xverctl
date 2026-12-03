@@ -873,7 +873,7 @@
               "name": "min-scale",
               "type": "int",
               "default": "-1",
-              "usage": "instances that always run; 0 scales to zero when idle (deploy only)"
+              "usage": "instances that always run; 0 scales to zero when idle"
             },
             {
               "name": "port",
@@ -1190,7 +1190,7 @@
               "name": "min-scale",
               "type": "int",
               "default": "-1",
-              "usage": "instances that always run; 0 scales to zero when idle (deploy only)"
+              "usage": "instances that always run; 0 scales to zero when idle"
             },
             {
               "name": "port",

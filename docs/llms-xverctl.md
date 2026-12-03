@@ -435,7 +435,7 @@ Servers, volumes, SSH keys and projects can be named by ID or by name; a name th
   - `--image string`: image to run, such as nginx or ghcr.io/org/app[:tag]
   - `--max-scale int`: most instances (3 when deployed without it)
   - `--memory int`: MB of memory (512 when deployed without it)
-  - `--min-scale int`: instances that always run; 0 scales to zero when idle (deploy only) (default -1)
+  - `--min-scale int`: instances that always run; 0 scales to zero when idle (default -1)
   - `--port int`: the port the app listens on (8080 when deployed without it)
   - `--pricing string`: request_based (default: billed by what requests use) or instance_based
   - `--registry-credential string`: ID of the pull credential of a private registry
@@ -482,7 +482,7 @@ Servers, volumes, SSH keys and projects can be named by ID or by name; a name th
   - `--cpu int`: millicores: 1000 is one vCPU (1000 when deployed without it)
   - `--max-scale int`: most instances (3 when deployed without it)
   - `--memory int`: MB of memory (512 when deployed without it)
-  - `--min-scale int`: instances that always run; 0 scales to zero when idle (deploy only) (default -1)
+  - `--min-scale int`: instances that always run; 0 scales to zero when idle (default -1)
   - `--port int`: the port the app listens on (8080 when deployed without it)
   - `--request-timeout int`: seconds a request may take (300 when deployed without it)
   - `--timeout duration`: how long --wait waits (default 15m0s)

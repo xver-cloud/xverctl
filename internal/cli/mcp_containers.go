@@ -41,7 +41,7 @@ type (
 	}
 	containerUpdateInput struct {
 		App           string `json:"app" jsonschema:"the container app, by its ID or its name"`
-		MinScale      int    `json:"min_scale,omitempty" jsonschema:"instances that always run, 1 or more"`
+		MinScale      *int   `json:"min_scale,omitempty" jsonschema:"instances that always run: 0 lets the app sleep when idle, 1 or more keeps that many on"`
 		MaxScale      int    `json:"max_scale,omitempty" jsonschema:"most instances"`
 		Port          int    `json:"port,omitempty"`
 		CPUMillicores int    `json:"cpu_millicores,omitempty"`
@@ -150,7 +150,10 @@ func (s *mcpServer) registerContainerTools(server *mcp.Server) {
 					return nil, err
 				}
 				body := map[string]any{}
-				for k, v := range map[string]int{"min_scale": in.MinScale, "max_scale": in.MaxScale, "port": in.Port, "cpu_millicores": in.CPUMillicores, "memory_mb": in.MemoryMB} {
+				if in.MinScale != nil {
+					body["min_scale"] = *in.MinScale
+				}
+				for k, v := range map[string]int{"max_scale": in.MaxScale, "port": in.Port, "cpu_millicores": in.CPUMillicores, "memory_mb": in.MemoryMB} {
 					if v > 0 {
 						body[k] = v
 					}

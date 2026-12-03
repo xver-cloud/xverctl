@@ -2,6 +2,20 @@
 
 Every 1.x works with API v2. Dates are UTC.
 
+## 1.4.2 (2026-12-03)
+
+### Fixed
+
+- `xverctl container update --min-scale 0` and the MCP tool `container_update` with `min_scale: 0` let
+  an app sleep again when idle, including an app with a volume kept on with 1. The API refused 0 on
+  update; it takes it now. Leaving the flag (or the field) out still changes nothing. The MCP tool
+  dropped 0 before sending it.
+
+### Changed
+
+- `api/openapi.json` is the document API v2 serves now (`min_scale` of `UpdateContainerRequest` takes
+  0 to 100).
+
 ## 1.4.1 (2026-12-02)
 
 ### Fixed

@@ -878,6 +878,7 @@
               "termination_protection_web_only",
               "account_suspended",
               "email_not_verified",
+              "phone_unverified",
               "kyc_required",
               "owner_ineligible",
               "insufficient_scope",
@@ -2829,7 +2830,7 @@
             "type": "array"
           },
           "code": {
-            "description": "kyc_required, email_not_verified, insufficient_credit, no_permission, quota_exceeded, capacity_unavailable, app_unavailable, plan_too_small, agent_unavailable, app_changed.",
+            "description": "kyc_required, email_not_verified, phone_unverified, insufficient_credit, no_permission, quota_exceeded, capacity_unavailable, app_unavailable, plan_too_small, agent_unavailable, app_changed.",
             "type": "string"
           },
           "missing": {
@@ -3889,6 +3890,7 @@
               "termination_protection_web_only",
               "account_suspended",
               "email_not_verified",
+              "phone_unverified",
               "kyc_required",
               "owner_ineligible",
               "insufficient_scope",
@@ -4182,6 +4184,7 @@
               "termination_protection_web_only",
               "account_suspended",
               "email_not_verified",
+              "phone_unverified",
               "kyc_required",
               "owner_ineligible",
               "insufficient_scope",
@@ -5917,10 +5920,10 @@
             "type": "integer"
           },
           "min_scale": {
-            "description": "Scaling to zero is chosen when the app is created.",
+            "description": "0 lets the app sleep when idle; 1 or more keeps that many copies on. An app with a volume runs at most one copy: 0 sleeps, 1 or more stays on.",
             "format": "int64",
             "maximum": 100,
-            "minimum": 1,
+            "minimum": 0,
             "type": "integer"
           },
           "port": {
