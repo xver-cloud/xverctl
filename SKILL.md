@@ -1,6 +1,6 @@
 ---
 name: xverctl
-description: Manage XVer Cloud servers, volumes, backups, SSH keys, Reserved IPs, Object Storage, Container Apps and Marketplace apps with the xverctl command-line tool. Use when the person asks to list, create, start, stop, resize, back up or delete XVer Cloud resources, keep or move an IP address, work with S3 buckets and access keys, deploy a container image or GitHub repository at a public URL, install an app from the Marketplace (an AI agent such as Claude Code or OpenClaw, n8n, a database) and read its admin password, update the Marketplace apps of a server or roll an update back, or to check prices, credit or what a token did.
+description: Manage XVer Cloud servers (Linux & Windows Cloud PC with Web Desktop and Security Groups), volumes, backups, SSH keys, Reserved IPs, zero-egress S3 Object Storage, scale-to-zero Container Apps, Artifact Registry tokens, and 1-click Marketplace apps & updates with xverctl or the XVer MCP server. Use when the person asks to list, create, start, stop, resize, back up or delete XVer Cloud resources, deploy a Windows Cloud PC, keep or move an IPv4 address, manage S3 buckets, deploy a container image or GitHub repository, install a Marketplace app (AI coding agents, n8n, databases, Windows apps like LINE/MT5/RD Prep) and read its admin password, update Marketplace apps or roll back, or check THB prices, credit or token audit history.
 ---
 
 # xverctl
@@ -15,7 +15,7 @@ and read the JSON; never parse tables.
 
 More, inside xverctl and without a network: `xverctl help agents` (short guide),
 `xverctl help agents --full` (every command, flag, JSON shape and example), `xverctl help --json`.
-Online: https://xver.cloud/llms.txt and https://xver.cloud/llms-full.txt.
+Online: https://xver.cloud/llms.txt, https://xver.cloud/llms-full.txt, and https://xver.cloud/skill.md.
 
 ## 2. Install and check
 
@@ -32,8 +32,7 @@ elsewhere, if the command is missing, the person installs it:
 (macOS, Linux) or `scoop bucket add xver https://github.com/xver-cloud/scoop-bucket; scoop install xver/xverctl`
 (Windows).
 
-When the XVer MCP tools are there (`server_list`, `plan_list`, ...), use them for reading; only
-`sign_in` there means the person has not signed in yet: call it and pass on its steps.
+When the XVer MCP tools are there (`server_list`, `plan_list`, `container_features`, `marketplace_app_list`, ...), prefer them over shelling out; MCP also exposes Resources (`xver://session`, `xver://skill`, `xver://guide`) and Prompts (`deploy-server`, `deploy-cloud-pc`, `deploy-container`, `install-marketplace-app`, `audit-account`, `setup-object-storage`). Only `sign_in` there means the person has not signed in yet: call it and pass on its steps.
 
 ## 3. Safety rules
 
@@ -52,10 +51,10 @@ When the XVer MCP tools are there (`server_list`, `plan_list`, ...), use them fo
 ## 4. Before creating anything
 
 1. `xverctl project list -o json`, then `xverctl project use <project>` (or pass `-p`).
-2. `xverctl plan list -o json` and `xverctl image list -o json` to pick slugs.
+2. `xverctl plan list -o json` and `xverctl image list -o json` to pick slugs. Note: Windows Server / XVer Cloud PC requires at least 4 GB RAM (`s-2vcpu-4gb` or higher), opens in the browser from the console (`desktop.state`), and blocks internet RDP (`rdp_internet: false`) by default. Pass `--security-group <uuid>` (up to 5) to attach existing security groups before boot.
 3. Run the create command with `--dry-run -o json` and tell the person the price
    (`price.hourly`, `price.monthly_max`, THB) and any `warnings` or `blockers`.
-4. Only after they agree: run it again without `--dry-run`, with `--wait` and an
+4. Only after they agree: run it again without `--dry-run`, with `--wait` (also waits for Windows desktop provisioning unless `--wait-desktop=false`) and an
    `--idempotency-key` you keep: 16 to 100 letters, digits, `_` or `-` (for example
    `<task>-<hostname>-<date>`).
 
@@ -99,17 +98,15 @@ Lists: `{"data": [...], "next_cursor": null}` (`--all` fetches every page). Erro
 Started work answers with an operation; `status` goes `pending` → `running` → `succeeded` or
 `failed`. Money is a decimal string in THB.
 
-## 8. Reserved IPs (beta)
+## 8. Reserved IPs
 
 A public IPv4 that the project keeps: it stays when a server is replaced and moves to another
-server live, without a reboot. Named by its address; attaches only to servers of its project.
+server live, without a reboot. Named by its address; attaches only to servers of its project (also supports Bare Metal Servers in the console).
 
 - Price: 60 THB a month, billed by the hour, while it is unassigned or attached as an extra
   address; free while it is a server's primary (main) IPv4. Tell the person before reserving or
   keeping one. `billed` and `charged_this_month` in the JSON say what it costs.
-- Not in the beta: `reserved_ip_not_enabled` (exit 3). `xverctl reserved-ip features -o json` shows
-  `enabled`, the price and the limit. Limit reached: `reserved_ip_limit` (exit 7); more via a
-  support ticket in the console.
+- `xverctl reserved-ip features -o json` shows `enabled`, the price, locations, and the limit. Limit reached: `reserved_ip_limit` (exit 7); more via a support ticket in the console.
 - Token scopes: `reserved_ips:read`, `reserved_ips:manage` (reserve, attach, move, detach,
   `server create --reserved-ip`, `server delete --keep-ip`; attach and move also need
   `servers:manage`), `reserved_ips:delete` (release). In a project shared with the person, their own
@@ -136,15 +133,15 @@ xverctl reserved-ip detach <address> --wait -o json
   while that server lives (`reserved_ip_primary`, exit 8).
 - `reserved-ip delete` gives the address away for good; it may go to another account.
 
-## 9. Object Storage (beta)
+## 9. Object Storage
 
 S3 buckets for files, used with aws-cli, rclone or any S3 SDK. It belongs to the account, not to a
-project (no `-p`).
+project (no `-p`). Open to every verified account (note: files currently sit on a single RAID storage system in Thailand with no SLA — advise keeping a copy of critical files elsewhere).
 
 - Price: 0.5 THB per GB-month from the first byte (no free allowance), billed by the hour on what is
   stored; no fees for data out or for requests. Speed 200 Mbit/s (identity verification level 1) or 500 Mbit/s
   (level 2). `xverctl storage cap <size>` limits what the account may store.
-- Not in the beta: `storage_not_available` (exit 3). Not enabled yet: `storage_not_enabled` (exit
+- Not enabled yet: `storage_not_enabled` (exit
   8): tell the person the price, then `xverctl storage enable` (needs a verified identity and credit).
 - Token scopes: `storage:read`, `storage:manage` (enable, cap, buckets, public/private, CORS),
   `storage:delete` (delete a bucket or a legacy key).
@@ -204,7 +201,7 @@ More in `xverctl help agents` (sections RESERVED IPS and OBJECT STORAGE).
 ```sh
 xverctl container deploy web --image nginx --port 80 --idempotency-key <task>-web --wait -o json   # endpoint.url
 xverctl container logs web --tail 200                         # why it failed: often a wrong --port
-xverctl container update web --max-scale 5 --wait -o json
+xverctl container update web --min-scale 0 --max-scale 5 --wait -o json  # min-scale 0 scales to zero when idle
 xverctl container env set web --env-file .env --wait          # replaces every variable
 xverctl container redeploy web --tag 1.27 --wait -o json
 xverctl container delete web --yes -o json                    # after a clear yes; no --dry-run
@@ -225,12 +222,12 @@ jq -r .token ci-token.json | docker login artifact.xver.cloud -u "$(jq -r .regis
 - deploy, update, env set, redeploy and restart answer at once; `--wait` polls until it runs (exit 9
   on timeout). While it builds or deploys a change is `conflict` (exit 8): wait, then retry.
 
-## 11. Marketplace app updates (beta)
+## 11. Marketplace app updates
 
 - `xverctl server apps <server> -o json` lists the Marketplace apps of a server: the release each
   runs (`version`), a newer one (`available`, `kind` minor, major or security), `auto_update`, the
   known vulnerabilities of the release installed (`advisories`), the weekly `window` (Asia/Bangkok)
-  and the `runs`, newest first. Outside the beta: `app_updates_not_enabled` (exit 3).
+  and the `runs`, newest first.
 - Every run first takes a snapshot of the whole server, billed as a backup and deleted after seven
   days unless kept. Tell the person before updating.
 - Token scopes: `servers:read`; `servers:manage` (update, auto, window, skip, keep);
@@ -251,9 +248,9 @@ xverctl server apps rollback web-01 <run-id> --yes -o json    # after a clear ye
 
 ## 12. Marketplace apps
 
-- `xverctl app list|get|terms` read the catalog (no token needed). An app installs on a new server
-  (default, billed as any server), on a server whose XVer agent is connected (`--server`), or as a
-  Container App (`--container`, where `targets` has `container_app`). The apps cost nothing more.
+- `xverctl app list|get|terms|bundles` read the catalog (no token needed). An app installs on a new server
+  (default, billed as any server — Linux or Windows Cloud PC), on a server whose XVer agent is connected (`--server`), or as a
+  Container App (`--container`, where `targets` has `container_app`). Web apps get a private HTTPS link (`https://NAME.t.xver.run`) by default with direct IP access off. The apps cost nothing more.
 - Installing accepts each app's terms: show the person `xverctl app terms <app>` (a vendor's app
   uses their own account with the vendor) and pass `--accept-terms` only after their yes. The proof
   of consent records the token.
@@ -278,8 +275,8 @@ xverctl install uninstall <install> --dry-run -o json             # then --yes a
 
 ## 13. What xverctl cannot do
 
-Top up credit, change the account, invite or remove project members, make a token wider than the one in use, turn termination
-protection off, join a beta (the person asks in a support ticket in the console). Send the person to the console at https://my.xver.cloud for those.
+Top up credit, change the account, verify email/phone/KYC, invite or remove project members, make a token wider than the one in use, turn termination
+protection off, order or manage Bare Metal Servers (Custom ISO / browser screen console), or open a Windows Cloud PC browser desktop tab. Send the person to the console at https://my.xver.cloud for those.
 
 ## 14. When the outcome is unknown
 

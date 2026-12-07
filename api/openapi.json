@@ -905,6 +905,7 @@
               "backup_not_restorable",
               "backup_in_progress",
               "resize_not_allowed",
+              "server_under_review",
               "ssh_key_duplicate",
               "reserved_ip_attached",
               "reserved_ip_not_attached",
@@ -1994,6 +1995,16 @@
             "description": "An unassigned Reserved IP of the project to be the server's primary IPv4 (needs reserved_ips:manage); it is free while it is the primary. Not with exclude_public_ipv4.",
             "format": "ipv4",
             "type": "string"
+          },
+          "security_group_ids": {
+            "description": "Existing security groups (up to 5) to attach before the server boots. Rules are applied in order above the default rules.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 5,
+            "type": "array",
+            "uniqueItems": true
           },
           "ssh_key_ids": {
             "items": {
@@ -3917,6 +3928,7 @@
               "backup_not_restorable",
               "backup_in_progress",
               "resize_not_allowed",
+              "server_under_review",
               "ssh_key_duplicate",
               "reserved_ip_attached",
               "reserved_ip_not_attached",
@@ -4211,6 +4223,7 @@
               "backup_not_restorable",
               "backup_in_progress",
               "resize_not_allowed",
+              "server_under_review",
               "ssh_key_duplicate",
               "reserved_ip_attached",
               "reserved_ip_not_attached",

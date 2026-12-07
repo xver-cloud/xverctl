@@ -98,8 +98,9 @@ func (a *app) serverCreateCmd() *cobra.Command {
 		hostname     string
 		plan, image  string
 		sshKeys      []string
-		tags         []string
-		diskAddition int
+		tags           []string
+		securityGroups []string
+		diskAddition   int
 		scriptFile   string
 		backup       bool
 		protect      bool
@@ -152,6 +153,24 @@ address; it is free while it is.`,
 			if len(tags) > 0 {
 				body["tags"] = tags
 			}
+			if len(securityGroups) > 0 {
+				if len(securityGroups) > 5 {
+					return fail(exitcode.Usage, "usage_error", "at most 5 security groups may be attached at creation")
+				}
+				ids := make([]string, 0, len(securityGroups))
+				seen := map[string]bool{}
+				for _, g := range securityGroups {
+					g = strings.ToLower(strings.TrimSpace(g))
+					if !isUUID(g) {
+						return fail(exitcode.Usage, "usage_error", "security group %q must be a UUID", g)
+					}
+					if !seen[g] {
+						seen[g] = true
+						ids = append(ids, g)
+					}
+				}
+				body["security_group_ids"] = ids
+			}
 			if diskAddition > 0 {
 				body["disk_addition_gb"] = diskAddition
 			}
@@ -193,6 +212,7 @@ address; it is free while it is.`,
 	f.StringVar(&image, "image", "", "image slug, see 'xverctl image list' (required)")
 	f.StringSliceVar(&sshKeys, "ssh-key", nil, "SSH key ID or name to put on the server (repeatable)")
 	f.StringSliceVar(&tags, "tag", nil, "tag (repeatable, at most 5)")
+	f.StringSliceVar(&securityGroups, "security-group", nil, "existing security group UUID to attach before boot (repeatable, at most 5)")
 	f.IntVar(&diskAddition, "disk-addition-gb", 0, "extra disk in GB")
 	f.StringVar(&scriptFile, "startup-script-file", "", "file with a script that runs as root on first boot ('-' reads standard input)")
 	f.BoolVar(&backup, "backup", false, "turn on automatic backups")

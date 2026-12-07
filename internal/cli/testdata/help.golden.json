@@ -2115,6 +2115,12 @@
               "usage": "an unassigned Reserved IP of the project to be the server's IPv4 (needs reserved_ips:manage)"
             },
             {
+              "name": "security-group",
+              "type": "stringSlice",
+              "default": "[]",
+              "usage": "existing security group UUID to attach before boot (repeatable, at most 5)"
+            },
+            {
               "name": "ssh-key",
               "type": "stringSlice",
               "default": "[]",

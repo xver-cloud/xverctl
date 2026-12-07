@@ -178,9 +178,8 @@ func newAgentGuide() agentGuide {
 
 	g.NeedsAPerson = []string{
 		"A clear yes before every delete, restore, shutdown, reboot and resize.",
-		"Anything in the console, where the person signs in with a password or a passkey: approving a sign-in code, making a token wider than the one in use, topping up credit, turning termination protection off.",
-		"Exit code 5 (not allowed) and 7 (credit or quota).",
-		"A product in beta that is not open to the account (exit code 3 with reserved_ip_not_enabled or storage_not_available): XVer opens it; the person asks in a support ticket in the console.",
+		"Anything in the console, where the person signs in with a password or a passkey: approving a sign-in code, making a token wider than the one in use, topping up credit, turning termination protection off, ordering Bare Metal Servers, or opening a Windows Cloud PC desktop tab.",
+		"Exit code 5 (not allowed: scope, project access, KYC, email or phone verification) and 7 (credit or quota).",
 	}
 
 	g.Products = agentProducts
@@ -285,7 +284,9 @@ func (g agentGuide) writeText(w io.Writer) {
 		p("  %-15s %s", f.Flag, f.Effect)
 	}
 	p("  Add --allow-write or --allow-delete only when the person asks for it.")
-	p("  '%s' prints the command, link or settings for one client (claude-code, claude-desktop, cursor, vscode, copilot, codex, windsurf, cline, zed, opencode, kilo, json).", g.MCP.ConfigCommand)
+	p("  '%s' prints the command, link or settings for one client (claude-code, claude-desktop, cursor, vscode, copilot, codex, windsurf, cline, zed, opencode, kilo, gemini-cli, json).", g.MCP.ConfigCommand)
+	p("  MCP Resources: xver://session (capabilities & scopes), xver://skill (SKILL.md playbook), xver://guide (full offline reference).")
+	p("  MCP Prompts: deploy-server, deploy-cloud-pc, deploy-container, install-marketplace-app, audit-account, setup-object-storage.")
 	p("")
 	p("SKILL")
 	p("  %s   writes %s/SKILL.md", g.Skill.Install, g.Skill.DefaultDir)

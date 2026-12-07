@@ -55,6 +55,16 @@ type (
 		App string            `json:"app" jsonschema:"the container app, by its ID or its name"`
 		Env map[string]string `json:"env" jsonschema:"every variable the app gets: it replaces the whole set"`
 	}
+	containerDomainAddInput struct {
+		App    string `json:"app" jsonschema:"the container app, by its ID or its name"`
+		Domain string `json:"domain" jsonschema:"custom domain name to add (one per app)"`
+	}
+	containerDomainRemoveInput struct {
+		App        string `json:"app" jsonschema:"the container app, by its ID or its name"`
+		DomainID   string `json:"domain_id" jsonschema:"the ID of the custom domain from container_domain_list"`
+		ExpectName string `json:"expect_name" jsonschema:"the exact domain name; nothing is sent when it differs"`
+		Confirm    bool   `json:"confirm" jsonschema:"must be true to remove the custom domain"`
+	}
 	containerDeleteInput struct {
 		App        string `json:"app" jsonschema:"the ID of the container app"`
 		ExpectName string `json:"expect_name" jsonschema:"the current name of the app, exactly; nothing is sent when it differs"`
@@ -73,6 +83,10 @@ func envList(env map[string]string) []map[string]string {
 // registerContainerTools adds the toolset of Container Apps for what the token may do.
 func (s *mcpServer) registerContainerTools(server *mcp.Server) {
 	app := func(ctx context.Context, ref string) (string, error) { return s.a.resolveContainer(ctx, s.c, ref) }
+	add(s, server, "containers", "container_features", "Show whether Container Apps are enabled for a project's owner, their THB per-second pricing, and the monthly free allowance.", readOnly,
+		func(ctx context.Context, in projectInput) (*mcp.CallToolResult, error) {
+			return s.call(ctx, http.MethodGet, "/containers/features", query("project_id", in.Project), nil)
+		})
 	add(s, server, "containers", "container_list", "List the container apps of a project with their status, public URL and image.", readOnly,
 		func(ctx context.Context, in containerListInput) (*mcp.CallToolResult, error) {
 			q := query("project_id", in.Project)
@@ -103,6 +117,30 @@ func (s *mcpServer) registerContainerTools(server *mcp.Server) {
 				tail = 200
 			}
 			return s.call(ctx, http.MethodGet, "/containers/"+seg(id)+"/logs", url.Values{"tail": {strconv.Itoa(tail)}}, nil)
+		})
+	add(s, server, "containers", "container_usage", "Show what a container app cost this month (THB) and the account's free allowance.", readOnly,
+		func(ctx context.Context, in containerInput) (*mcp.CallToolResult, error) {
+			id, err := app(ctx, in.App)
+			if err != nil {
+				return nil, err
+			}
+			return s.call(ctx, http.MethodGet, "/containers/"+seg(id)+"/usage", nil, nil)
+		})
+	add(s, server, "containers", "container_builds", "List the GitHub builds of a container app, newest first.", readOnly,
+		func(ctx context.Context, in containerInput) (*mcp.CallToolResult, error) {
+			id, err := app(ctx, in.App)
+			if err != nil {
+				return nil, err
+			}
+			return s.call(ctx, http.MethodGet, "/containers/"+seg(id)+"/builds", nil, nil)
+		})
+	add(s, server, "containers", "container_domain_list", "List the custom domain of a container app and its DNS verification records.", readOnly,
+		func(ctx context.Context, in containerInput) (*mcp.CallToolResult, error) {
+			id, err := app(ctx, in.App)
+			if err != nil {
+				return nil, err
+			}
+			return s.call(ctx, http.MethodGet, "/containers/"+seg(id)+"/domains", nil, nil)
 		})
 	if s.opts.allowWrite && s.may("containers", 2) {
 		add(s, server, "containers", "container_deploy", "Deploy a new container app from an image or a GitHub repository. It costs money by what it uses (container features shows the prices): ask the person first. It answers at once; follow it with container_get until status is running.", writeAnn,
@@ -183,8 +221,63 @@ func (s *mcpServer) registerContainerTools(server *mcp.Server) {
 				}
 				return s.call(ctx, http.MethodPost, "/containers/"+seg(id)+"/deploy", nil, body)
 			})
+		add(s, server, "containers", "container_restart", "Restart the running instances of a container app.", writeAnn,
+			func(ctx context.Context, in containerInput) (*mcp.CallToolResult, error) {
+				id, err := app(ctx, in.App)
+				if err != nil {
+					return nil, err
+				}
+				return s.call(ctx, http.MethodPost, "/containers/"+seg(id)+"/restart", nil, nil)
+			})
+		add(s, server, "containers", "container_domain_add", "Add a custom domain to a container app (one per app). Tell the person to add the returned TXT and DNS target records.", writeAnn,
+			func(ctx context.Context, in containerDomainAddInput) (*mcp.CallToolResult, error) {
+				if in.Domain == "" {
+					return nil, errors.New("domain is required")
+				}
+				id, err := app(ctx, in.App)
+				if err != nil {
+					return nil, err
+				}
+				return s.call(ctx, http.MethodPost, "/containers/"+seg(id)+"/domains", nil, map[string]any{"domain": in.Domain})
+			})
 	}
 	if s.opts.allowDelete && s.may("containers", 3) {
+		add(s, server, "containers", "container_domain_remove", "Remove the custom domain of a container app. Needs the exact domain name in expect_name and confirm=true.", destructive,
+			func(ctx context.Context, in containerDomainRemoveInput) (*mcp.CallToolResult, error) {
+				if !in.Confirm {
+					return nil, errors.New("removing a custom domain stops traffic on it: ask the person, then call again with confirm=true")
+				}
+				if in.DomainID == "" || in.ExpectName == "" {
+					return nil, errors.New("domain_id and expect_name are required")
+				}
+				id, err := app(ctx, in.App)
+				if err != nil {
+					return nil, err
+				}
+				var list struct {
+					Data []struct {
+						ID     string `json:"id"`
+						Domain string `json:"domain"`
+					} `json:"data"`
+				}
+				if err := getJSON(ctx, s.c, "/containers/"+seg(id)+"/domains", nil, &list); err != nil {
+					return nil, err
+				}
+				found := ""
+				for _, d := range list.Data {
+					if d.ID == in.DomainID {
+						found = d.Domain
+						break
+					}
+				}
+				if found == "" {
+					return nil, fmt.Errorf("domain_id %q not found on this container app", in.DomainID)
+				}
+				if found != in.ExpectName {
+					return nil, fmt.Errorf("expect_name %q does not match domain %q; nothing was sent", in.ExpectName, found)
+				}
+				return s.call(ctx, http.MethodDelete, "/containers/"+seg(id)+"/domains/"+seg(in.DomainID), nil, nil)
+			})
 		add(s, server, "containers", "container_delete", "Delete one container app for good, with its domain and volumes. Needs the current name in expect_name and confirm=true; one item per call.", destructive,
 			func(ctx context.Context, in containerDeleteInput) (*mcp.CallToolResult, error) {
 				if !containerIDRe.MatchString(in.App) {

@@ -9,7 +9,6 @@ var agentProducts = []agentProduct{
 		Name:     "Container Apps",
 		Commands: "xverctl container features|enable|list|get|deploy|update|env set|env clear|redeploy|restart|logs|builds|usage|delete; container domain list|add|remove",
 		When:     "The person wants to run an image (a web app, an API, a worker behind HTTP) or a GitHub repository with a Dockerfile at a public https URL, without a server to look after, scaled by its requests and down to zero when idle.",
-		Beta:     "The owner of the project enables Container Apps once ('xverctl container features -o json' says enabled; 'xverctl container enable' as the owner). Before that the commands fail with containers_not_enabled (exit code 8).",
 		Price:    "Billed by what the app uses: vCPU-seconds, GiB-seconds of memory and requests; every account has a free allowance each month. 'xverctl container features -o json' has the prices (pricing) and 'xverctl container usage <app>' what an app cost this month.",
 		Scopes: []string{
 			"containers:read to list, look, read logs and usage",
@@ -41,7 +40,9 @@ var agentProducts = []agentProduct{
 			}},
 		},
 		Notes: []string{
+			"The project owner enables Container Apps once ('xverctl container enable'); before that commands return containers_not_enabled (exit code 8).",
 			"An app is named by its ID (26 letters and digits) or its name in the project.",
+			"Use --min-scale 0 (on deploy or update) to let an app sleep when idle, or >=1 to keep warm instances running.",
 			"deploy, update, env set, redeploy and restart answer at once while the app deploys; --wait polls until it runs (15 minutes by default, then exit code 9). Not while it builds or deploys: conflict (exit code 8), wait and try again.",
 			"deploy sends an Idempotency-Key (--idempotency-key to choose it): a retry with the same key never makes a second app.",
 			"Environment values are never shown by the API or xverctl. Never print them in the conversation or a log.",
@@ -51,8 +52,7 @@ var agentProducts = []agentProduct{
 	{
 		Name:     "Marketplace",
 		Commands: "xverctl app list|get|terms|bundles|check|install; install list|get|wait|retry|cancel|release|dismiss|web|remote|secret|uninstall",
-		When:     "The person wants an app ready to use without setting it up: an AI agent (Claude Code, Codex, OpenClaw...), n8n, Open WebUI, Vaultwarden, WordPress, or a database (PostgreSQL, MySQL, Redis...), on a new server, on a server they have, or as a Container App.",
-		Beta:     "Installing as a Container App (--container) is open to some accounts first; elsewhere it is action_not_allowed. On a server and on a new server it is open to everyone.",
+		When:     "The person wants an app ready to use without setting it up: an AI agent (Claude Code, Codex, OpenClaw...), n8n, Open WebUI, Vaultwarden, WordPress, a database (PostgreSQL, MySQL, Redis...), or a 1-click Windows Cloud PC app (LINE, MetaTrader 4/5, RD Prep, TradingView, Thai Fonts, Shopee/TikTok Seller, VS Code...) on a new server, on a server they have, or as a Container App.",
 		Price:    "The apps cost nothing more: a new server is billed as any server ('xverctl app install ... --dry-run' shows its price), a Container App by what it uses.",
 		Scopes: []string{
 			"marketplace:read to look at installs (the catalog needs no token)",
@@ -83,16 +83,16 @@ var agentProducts = []agentProduct{
 		},
 		Notes: []string{
 			"Installing accepts each app's terms: never pass --accept-terms without the person's yes to the terms 'xverctl app terms' shows. The proof of consent records the token.",
+			"Web apps get a private HTTPS link (https://NAME.t.xver.run) by default, with direct access on the server's IP turned off until enabled.",
 			"An install ends succeeded, partial, failed, server_failed or released; --wait (45 minutes by default, then exit code 9) and 'install wait' poll until then. 'install retry' tries the failed apps again.",
 			"install sends an Idempotency-Key (--idempotency-key to choose it): a retry with the same key never makes a second server.",
 			"Secrets are sealed on the server to a key xverctl makes for the request: the API never sees them. Never paste them into a log or a file others read.",
 		},
 	},
 	{
-		Name:     "Reserved IPs (beta)",
+		Name:     "Reserved IPs",
 		Commands: "xverctl reserved-ip list|get|features|create|delete|attach|move|detach|activity; server delete --keep-ip; server create --reserved-ip",
 		When:     "The person wants a public IPv4 address that stays the same when a server is replaced, moves to another server without a reboot (fail-over, blue-green), or outlives the server it is on.",
-		Beta:     "An account outside the beta gets reserved_ip_not_enabled (exit code 3) from every Reserved IP command. 'xverctl reserved-ip features -o json' says whether it is open (enabled), the price, the locations and the limit.",
 		Price:    "60 THB a month, billed by the hour, while the address is unassigned or attached to a server as an extra address; free while it is a server's primary (main) IPv4. In the JSON, billed says whether it is billed now and charged_this_month what it cost this month.",
 		Scopes: []string{
 			"reserved_ips:read to list and look",
@@ -134,10 +134,9 @@ var agentProducts = []agentProduct{
 		},
 	},
 	{
-		Name:     "Object Storage (beta)",
+		Name:     "Object Storage",
 		Commands: "xverctl storage show|enable|usage|cap; storage bucket list|get|create|public|private|delete|cors get|set|clear; storage key config|list|get|delete; token create --storage read|write [--bucket <bucket>]",
-		When:     "The person wants to keep files (backups, logs, media, a static site's assets) in S3 buckets and use them with aws-cli, rclone or an S3 SDK. It belongs to the account, not to a project: no --project.",
-		Beta:     "An account outside the beta gets storage_not_available (exit code 3). 'xverctl storage show -o json' says whether it is enabled, whether it can be enabled now (eligible) and why not (reason).",
+		When:     "The person wants to keep files (backups, logs, media, a static site's assets) in S3 buckets and use them with aws-cli, rclone or an S3 SDK. It belongs to the account, not to a project: no --project. Open to every verified account (note: files currently sit on a single RAID storage system with no SLA).",
 		Price:    "0.5 THB per GB-month from the first byte (no free allowance), billed by the hour on what is stored. No fees for data out or for requests. Speed: 200 Mbit/s with identity verification level 1, 500 Mbit/s with level 2. 'xverctl storage cap <size>' limits what the account may store.",
 		Scopes: []string{
 			"storage:read to look",
@@ -180,10 +179,9 @@ var agentProducts = []agentProduct{
 		},
 	},
 	{
-		Name:     "Marketplace app updates (beta)",
+		Name:     "Marketplace app updates",
 		Commands: "xverctl server apps <server>; server apps update|auto|window|rollback|skip|keep",
 		When:     "The person asks whether the Marketplace apps on a server are up to date or have known vulnerabilities, wants them updated, wants automatic updates on or off or at another hour, or wants an update undone.",
-		Beta:     "An account outside the beta gets app_updates_not_enabled (exit code 3) from every 'server apps' command.",
 		Price:    "Every update run first takes a snapshot of the whole server, billed as a backup ('xverctl pricing') and deleted after seven days unless kept ('server apps keep').",
 		Scopes: []string{
 			"servers:read to list the apps, their releases, advisories, the window and the runs",

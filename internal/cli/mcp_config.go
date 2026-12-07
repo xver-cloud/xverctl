@@ -122,6 +122,9 @@ var mcpClients = []mcpClient{
 	{ID: "kilo", Name: "Kilo Code", File: "~/.config/kilo/kilo.jsonc (or kilo.jsonc in a project)", render: func(cmd string, args []string) string {
 		return jsonText(map[string]any{"mcp": map[string]any{"xver": localServer{"local", append([]string{cmd}, args...), true}}})
 	}},
+	{ID: "gemini-cli", Name: "Gemini CLI", File: "~/.gemini/settings.json (or .gemini/settings.json in a project)", render: func(cmd string, args []string) string {
+		return mcpServersJSON(cmd, args)
+	}},
 	{ID: "json", Name: "Other MCP clients", render: func(cmd string, args []string) string {
 		return mcpServersJSON(cmd, args)
 	}},

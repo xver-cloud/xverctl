@@ -143,7 +143,7 @@ func (a *app) newMCPServer(ctx context.Context, o mcpOptions) (*mcp.Server, erro
 	impl := &mcp.Implementation{Name: "xverctl", Version: version.Version}
 	s, err := a.connectMCP(ctx, o)
 	if err == nil {
-		server := mcp.NewServer(impl, nil)
+		server := mcp.NewServer(impl, &mcp.ServerOptions{Instructions: s.instructions()})
 		s.register(server)
 		a.note("xverctl MCP server: %d tools (%s)", len(s.tools), strings.Join(s.tools, ", "))
 		return server, nil
@@ -306,14 +306,18 @@ type (
 		IdempotencyKey string `json:"idempotency_key,omitempty" jsonschema:"key that makes retrying safe; reuse it when an earlier call ended without an answer"`
 	}
 	serverCreateInput struct {
-		Project      string   `json:"project" jsonschema:"project ID"`
-		Hostname     string   `json:"hostname" jsonschema:"4-20 letters, digits, '_' or '-'"`
-		Plan         string   `json:"plan" jsonschema:"plan slug from plan_list"`
-		Image        string   `json:"image" jsonschema:"image slug from image_list"`
-		SSHKeyIDs    []string `json:"ssh_key_ids,omitempty" jsonschema:"IDs from ssh_key_list"`
-		DiskAddition int      `json:"disk_addition_gb,omitempty" jsonschema:"extra disk in GB"`
-		Tags         []string `json:"tags,omitempty"`
-		DryRun       *bool    `json:"dry_run,omitempty" jsonschema:"true (the default) only checks and returns the price; false creates the server, which costs money"`
+		Project               string   `json:"project" jsonschema:"project ID"`
+		Hostname              string   `json:"hostname" jsonschema:"4-20 letters, digits, '_' or '-'"`
+		Plan                  string   `json:"plan" jsonschema:"plan slug from plan_list"`
+		Image                 string   `json:"image" jsonschema:"image slug from image_list"`
+		SSHKeyIDs             []string `json:"ssh_key_ids,omitempty" jsonschema:"IDs from ssh_key_list"`
+		SecurityGroupIDs      []string `json:"security_group_ids,omitempty" jsonschema:"existing security group UUIDs (up to 5) to attach before boot"`
+		ReservedIP            string   `json:"reserved_ip,omitempty" jsonschema:"an unassigned Reserved IP of the project to use as the server's primary IPv4 (free while primary; needs reserved_ips:manage)"`
+		DiskAddition          int      `json:"disk_addition_gb,omitempty" jsonschema:"extra disk in GB"`
+		Tags                  []string `json:"tags,omitempty"`
+		BackupEnabled         *bool    `json:"backup_enabled,omitempty" jsonschema:"true to turn on automatic backups"`
+		TerminationProtection *bool    `json:"termination_protection,omitempty" jsonschema:"true to turn on termination protection"`
+		DryRun                *bool    `json:"dry_run,omitempty" jsonschema:"true (the default) only checks and returns the price; false creates the server, which costs money"`
 		writeInput
 	}
 	serverPowerInput struct {
@@ -326,6 +330,11 @@ type (
 		Server   string `json:"server" jsonschema:"server ID or hostname"`
 		Hostname string `json:"hostname" jsonschema:"new hostname"`
 	}
+	serverRDPInternetInput struct {
+		Server      string `json:"server" jsonschema:"Windows server ID or hostname"`
+		RDPInternet bool   `json:"rdp_internet" jsonschema:"false blocks Remote Desktop (TCP 3389) from the internet (browser web desktop still works); true opens it (requires confirm=true)"`
+		Confirm     bool   `json:"confirm,omitempty" jsonschema:"must be true when setting rdp_internet=true"`
+	}
 	serverResizeInput struct {
 		Server  string `json:"server" jsonschema:"server ID or hostname"`
 		Plan    string `json:"plan" jsonschema:"plan slug, bigger than the current one"`
@@ -333,12 +342,34 @@ type (
 		Confirm bool   `json:"confirm,omitempty" jsonschema:"must be true to resize: the server is shut down and started again"`
 		writeInput
 	}
+	serverAppsUpdateInput struct {
+		Server  string   `json:"server" jsonschema:"server ID or hostname"`
+		Apps    []string `json:"apps" jsonschema:"app slugs or item_ids to update (1 to 16)"`
+		Confirm bool     `json:"confirm,omitempty" jsonschema:"must be true: an update first takes a server snapshot billed as a backup"`
+		writeInput
+	}
+	serverAppsAutoInput struct {
+		Server     string `json:"server" jsonschema:"server ID or hostname"`
+		ItemID     string `json:"item_id" jsonschema:"item_id of the installed app from server_apps"`
+		AutoUpdate bool   `json:"auto_update" jsonschema:"true to turn automatic updates on, false to turn them off"`
+	}
+	serverAppsWindowInput struct {
+		Server  string `json:"server" jsonschema:"server ID or hostname"`
+		Weekday string `json:"weekday" jsonschema:"mon, tue, wed, thu, fri, sat or sun"`
+		Hour    int    `json:"hour" jsonschema:"hour of the day in Asia/Bangkok (0-23)"`
+	}
 	volumeCreateInput struct {
 		Project string `json:"project" jsonschema:"project ID"`
 		Name    string `json:"name" jsonschema:"lower-case letters, digits and '-'"`
 		SizeGiB int    `json:"size_gib" jsonschema:"size in GiB"`
 		DryRun  *bool  `json:"dry_run,omitempty" jsonschema:"true (the default) only returns the price; false creates the volume"`
 		writeInput
+	}
+	volumeResizeInput struct {
+		Volume  string `json:"volume" jsonschema:"volume ID or name"`
+		Name    string `json:"name,omitempty" jsonschema:"new volume name"`
+		SizeGiB int    `json:"size_gib,omitempty" jsonschema:"new size in GiB (must be larger than current size; volumes can only grow)"`
+		DryRun  *bool  `json:"dry_run,omitempty" jsonschema:"true (the default when growing size_gib) only returns the new price; false applies the change"`
 	}
 	volumeAttachInput struct {
 		Volume string `json:"volume" jsonschema:"volume ID or name"`
@@ -354,8 +385,30 @@ type (
 		DryRun *bool  `json:"dry_run,omitempty" jsonschema:"true (the default) only returns the price; false backs up now"`
 		writeInput
 	}
+	backupPolicySetInput struct {
+		Server         string   `json:"server" jsonschema:"server ID or hostname"`
+		Enabled        bool     `json:"enabled" jsonschema:"true to turn automatic backups on, false to turn them off"`
+		Frequency      string   `json:"frequency,omitempty" jsonschema:"daily, weekly or monthly"`
+		EveryHours     int      `json:"every_hours,omitempty" jsonschema:"hours between backups (1-24)"`
+		Weekdays       []string `json:"weekdays,omitempty" jsonschema:"weekly days: mon, tue, wed, thu, fri, sat, sun"`
+		DayOfMonth     int      `json:"day_of_month,omitempty" jsonschema:"day of month (1-31)"`
+		StartingAt     string   `json:"starting_at,omitempty" jsonschema:"RFC 3339 timestamp when backups start"`
+		RetentionCount int      `json:"retention_count,omitempty" jsonschema:"how many backups to keep (1-365)"`
+		RetentionUnit  string   `json:"retention_unit,omitempty" jsonschema:"day, week, month or year"`
+	}
 	reservedIPInput struct {
 		Address string `json:"address" jsonschema:"the Reserved IP, by its IPv4 address"`
+	}
+	reservedIPCreateInput struct {
+		Project  string `json:"project,omitempty" jsonschema:"project ID; may be left out when the token has one project"`
+		Location string `json:"location,omitempty" jsonschema:"location slug from reserved_ip_features"`
+		Confirm  bool   `json:"confirm,omitempty" jsonschema:"must be true: an unassigned Reserved IP is billed 60 THB/month (hourly)"`
+		writeInput
+	}
+	reservedIPDeleteInput struct {
+		Address    string `json:"address" jsonschema:"the Reserved IPv4 address to release for good"`
+		ExpectName string `json:"expect_name" jsonschema:"repeat the exact IPv4 address; nothing is sent when it differs"`
+		Confirm    bool   `json:"confirm" jsonschema:"must be true; the address is released permanently and may go to another account"`
 	}
 	reservedIPListInput struct {
 		Project string `json:"project,omitempty" jsonschema:"project ID; may be left out when the token has one project"`
@@ -365,8 +418,36 @@ type (
 		Address string `json:"address" jsonschema:"the Reserved IP, by its IPv4 address"`
 		Server  string `json:"server" jsonschema:"server ID or hostname to put it on"`
 	}
+	storageUsageInput struct {
+		Range string `json:"range,omitempty" jsonschema:"24h, 7d, 30d or 90d"`
+	}
+	storageCapInput struct {
+		CapBytes int64 `json:"cap_bytes" jsonschema:"storage cap in bytes (0 removes the cap)"`
+	}
 	bucketInput struct {
 		Name string `json:"name" jsonschema:"bucket name: 3-63 lower-case letters, digits and '-'"`
+	}
+	bucketVisibilityInput struct {
+		Name    string `json:"name" jsonschema:"bucket name"`
+		Public  bool   `json:"public" jsonschema:"true allows public object reads at https://<bucket>.bkk1.xverstorage.com/<object>; false makes it private"`
+		Confirm bool   `json:"confirm,omitempty" jsonschema:"must be true when setting public=true"`
+	}
+	corsRuleInput struct {
+		AllowedOrigins []string `json:"allowed_origins" jsonschema:"origins such as https://example.com, https://*.example.com or *"`
+		AllowedMethods []string `json:"allowed_methods" jsonschema:"HTTP methods: GET, PUT, POST, DELETE, HEAD"`
+		AllowedHeaders []string `json:"allowed_headers,omitempty" jsonschema:"allowed request headers"`
+		ExposeHeaders  []string `json:"expose_headers,omitempty" jsonschema:"exposed response headers"`
+		MaxAgeSeconds  int      `json:"max_age_seconds,omitempty" jsonschema:"preflight cache seconds (0-86400)"`
+	}
+	bucketCORSSetInput struct {
+		Name  string          `json:"name" jsonschema:"bucket name"`
+		Rules []corsRuleInput `json:"rules" jsonschema:"CORS rules (empty array clears all rules)"`
+	}
+	bucketDeleteInput struct {
+		Name       string `json:"name" jsonschema:"bucket name to delete for good"`
+		ExpectName string `json:"expect_name" jsonschema:"repeat the exact bucket name; nothing is sent when it differs"`
+		Force      bool   `json:"force,omitempty" jsonschema:"true also deletes every object in the bucket permanently"`
+		Confirm    bool   `json:"confirm" jsonschema:"must be true; the bucket (and objects if force=true) is deleted permanently"`
 	}
 	deleteInput struct {
 		ID         string `json:"id" jsonschema:"ID of the one item"`
@@ -384,6 +465,7 @@ func (s *mcpServer) register(server *mcp.Server) {
 		}
 	}
 	add(s, server, "token", "token_info", "Show the token in use: name, scopes, projects and expiry (never its value).", readOnly, get("/token"))
+	add(s, server, "token", "audit_list", "List the recent commands this token made that changed something or were refused, newest first.", readOnly, get("/audit-events"))
 	add(s, server, "projects", "project_list", "List the projects this token can use, with the access in each.", readOnly, get("/projects"))
 	add(s, server, "catalog", "plan_list", "List Cloud Server plans and their prices (THB).", readOnly, func(ctx context.Context, in planInput) (*mcp.CallToolResult, error) {
 		return s.call(ctx, http.MethodGet, "/plans", query("category", in.Category), nil)
@@ -394,7 +476,7 @@ func (s *mcpServer) register(server *mcp.Server) {
 	add(s, server, "servers", "server_list", "List the servers of a project.", readOnly, func(ctx context.Context, in projectInput) (*mcp.CallToolResult, error) {
 		return s.call(ctx, http.MethodGet, "/servers", query("project_id", in.Project), nil)
 	})
-	add(s, server, "servers", "server_get", "Show one server. On Windows, desktop.available says whether its desktop opens in the browser from the console "+
+	add(s, server, "servers", "server_get", "Show one server. On Windows (XVer Cloud PC), desktop.available says whether its web desktop opens in the browser from the console "+
 		"(desktop.reason says why not; desktop.state provisioning: a new server still preparing it, ready by itself in a few minutes) "+
 		"and rdp_internet false means Remote Desktop is blocked from the internet.", readOnly, func(ctx context.Context, in serverInput) (*mcp.CallToolResult, error) {
 		id, err := s.a.resolveServer(ctx, s.c, in.Server)
@@ -402,6 +484,13 @@ func (s *mcpServer) register(server *mcp.Server) {
 			return nil, err
 		}
 		return s.call(ctx, http.MethodGet, "/servers/"+seg(id), nil, nil)
+	})
+	add(s, server, "servers", "server_resize_options", "List the bigger plans a server can be resized to; empty when it is already on the largest.", readOnly, func(ctx context.Context, in serverInput) (*mcp.CallToolResult, error) {
+		id, err := s.a.resolveServer(ctx, s.c, in.Server)
+		if err != nil {
+			return nil, err
+		}
+		return s.call(ctx, http.MethodGet, "/servers/"+seg(id)+"/resize-options", nil, nil)
 	})
 	add(s, server, "servers", "server_apps", "List the Marketplace apps of a server: the release each runs, a newer one (minor, major or security), "+
 		"automatic updates, known vulnerabilities, the server's weekly update window and its update runs with their snapshots.", readOnly,
@@ -443,7 +532,8 @@ func (s *mcpServer) register(server *mcp.Server) {
 	add(s, server, "operations", "operation_get", "Show one operation; ask again until its status is succeeded or failed.", readOnly, func(ctx context.Context, in idInput) (*mcp.CallToolResult, error) {
 		return s.call(ctx, http.MethodGet, "/operations/"+seg(in.ID), nil, nil)
 	})
-	add(s, server, "reserved_ips", "reserved_ip_list", "List the Reserved IPs (kept public IPv4 addresses) of a project, with what each is attached to, whether it is billed and what it was charged this month. Billed (60 THB a month) while unassigned or an extra address, free as a server's primary IPv4. reserved_ip_not_enabled means the account is not in the beta.", readOnly,
+	add(s, server, "reserved_ips", "reserved_ip_features", "Show Reserved IP availability, pricing (THB), locations, and account quota.", readOnly, get("/reserved-ips/features"))
+	add(s, server, "reserved_ips", "reserved_ip_list", "List the Reserved IPs (kept public IPv4 addresses) of a project, with what each is attached to, whether it is billed and what it was charged this month. Billed (60 THB a month) while unassigned or an extra address, free as a server's primary IPv4.", readOnly,
 		func(ctx context.Context, in reservedIPListInput) (*mcp.CallToolResult, error) {
 			q := query("project_id", in.Project)
 			if in.Server != "" {
@@ -474,8 +564,17 @@ func (s *mcpServer) register(server *mcp.Server) {
 			}
 			return s.call(ctx, http.MethodGet, "/reserved-ips/"+seg(ip)+"/activity", nil, nil)
 		})
-	add(s, server, "storage", "storage_get", "Show the Object Storage of the account: whether it is enabled or can be enabled, its S3 endpoint, region, prices, limits and what it holds. 0.5 THB per GB-month from the first byte (no free allowance), billed by the hour; no fees for data out or requests. storage_not_available means the account is not in the beta.", readOnly, get("/storage"))
+	add(s, server, "storage", "storage_get", "Show the Object Storage of the account: whether it is enabled or can be enabled, its S3 endpoint, region, prices, limits and what it holds. 0.5 THB per GB-month from the first byte (no free allowance), billed by the hour; no fees for data out or requests.", readOnly, get("/storage"))
+	add(s, server, "storage", "storage_usage", "Show Object Storage bytes stored over time (24h, 7d, 30d or 90d).", readOnly, func(ctx context.Context, in storageUsageInput) (*mcp.CallToolResult, error) {
+		return s.call(ctx, http.MethodGet, "/storage/usage", query("range", in.Range), nil)
+	})
 	add(s, server, "storage", "bucket_list", "List the Object Storage buckets of the account, with size, object count and, for a public bucket, its public_url (https://<bucket>.bkk1.xverstorage.com).", readOnly, get("/storage/buckets"))
+	add(s, server, "storage", "bucket_get", "Show one Object Storage bucket: size_bytes, object_count, public status and public_url.", readOnly, func(ctx context.Context, in bucketInput) (*mcp.CallToolResult, error) {
+		return s.call(ctx, http.MethodGet, "/storage/buckets/"+seg(in.Name), nil, nil)
+	})
+	add(s, server, "storage", "bucket_cors_get", "Show the CORS rules of an Object Storage bucket.", readOnly, func(ctx context.Context, in bucketInput) (*mcp.CallToolResult, error) {
+		return s.call(ctx, http.MethodGet, "/storage/buckets/"+seg(in.Name)+"/cors", nil, nil)
+	})
 	add(s, server, "storage", "storage_key_list", "List the legacy Object Storage access keys of the account, made before 2026-11-30, and the buckets each may use (never their secrets). S3 credentials now come with API tokens.", readOnly, get("/storage/keys"))
 	s.registerContainerTools(server)
 	s.registerMarketplaceTools(server)
@@ -486,23 +585,43 @@ func (s *mcpServer) register(server *mcp.Server) {
 		s.registerDeletes(server)
 	}
 	sort.Strings(s.tools)
+	s.registerResourcesAndPrompts(server)
 }
 
 func (s *mcpServer) may(kind string, level int) bool { return s.levels[kind] >= level }
 
 func (s *mcpServer) registerWrites(server *mcp.Server) {
 	if s.may("servers", 2) {
-		add(s, server, "servers", "server_create", "Create one server. By default only a dry run: it checks everything and returns the price. Pass dry_run=false to create it, which costs money; then follow the operation with operation_get.", writeAnn,
+		add(s, server, "servers", "server_create", "Create one server (Linux or Windows / XVer Cloud PC). Supports attaching existing security_group_ids (up to 5) before boot and using an unassigned reserved_ip as primary IPv4. By default only a dry run: it checks everything and returns the price. Pass dry_run=false to create it, which costs money; then follow the operation with operation_get.", writeAnn,
 			func(ctx context.Context, in serverCreateInput) (*mcp.CallToolResult, error) {
 				body := map[string]any{"project_id": in.Project, "hostname": in.Hostname, "plan": in.Plan, "image": in.Image}
 				if len(in.SSHKeyIDs) > 0 {
 					body["ssh_key_ids"] = in.SSHKeyIDs
+				}
+				if len(in.SecurityGroupIDs) > 0 {
+					body["security_group_ids"] = in.SecurityGroupIDs
+				}
+				if in.ReservedIP != "" {
+					ip, err := address(in.ReservedIP)
+					if err != nil {
+						return nil, err
+					}
+					body["reserved_ip"] = ip
 				}
 				if len(in.Tags) > 0 {
 					body["tags"] = in.Tags
 				}
 				if in.DiskAddition > 0 {
 					body["disk_addition_gb"] = in.DiskAddition
+				}
+				if in.BackupEnabled != nil {
+					body["backup_enabled"] = *in.BackupEnabled
+				}
+				if in.TerminationProtection != nil {
+					if !*in.TerminationProtection {
+						return nil, errors.New("termination_protection can only be set to true here; turning it off is web-only in the console")
+					}
+					body["termination_protection"] = true
 				}
 				return s.write(ctx, http.MethodPost, "/servers", body, dryRunDefault(in.DryRun), in.IdempotencyKey)
 			})
@@ -531,6 +650,17 @@ func (s *mcpServer) registerWrites(server *mcp.Server) {
 				}
 				return s.call(ctx, http.MethodPatch, "/servers/"+seg(id), nil, map[string]any{"hostname": in.Hostname})
 			})
+		add(s, server, "servers", "server_rdp_internet", "Block or allow Remote Desktop (TCP 3389) from the internet on a Windows server (XVer Cloud PC web desktop in the browser keeps working when blocked). Opening rdp_internet=true requires confirm=true.", writeAnn,
+			func(ctx context.Context, in serverRDPInternetInput) (*mcp.CallToolResult, error) {
+				if in.RDPInternet && !in.Confirm {
+					return nil, errors.New("opening Remote Desktop to the internet exposes port 3389: ask the person, then call again with confirm=true")
+				}
+				id, err := s.a.resolveServer(ctx, s.c, in.Server)
+				if err != nil {
+					return nil, err
+				}
+				return s.call(ctx, http.MethodPatch, "/servers/"+seg(id), nil, map[string]any{"rdp_internet": in.RDPInternet})
+			})
 		add(s, server, "servers", "server_resize", "Move a server to a bigger plan. By default only a dry run with the new price. To resize, pass dry_run=false and confirm=true: the server is shut down and started again.", writeAnn,
 			func(ctx context.Context, in serverResizeInput) (*mcp.CallToolResult, error) {
 				dry := dryRunDefault(in.DryRun)
@@ -543,6 +673,39 @@ func (s *mcpServer) registerWrites(server *mcp.Server) {
 				}
 				return s.write(ctx, http.MethodPost, "/servers/"+seg(id)+"/resize", map[string]any{"plan": in.Plan}, dry, in.IdempotencyKey)
 			})
+		add(s, server, "servers", "server_apps_update", "Update Marketplace apps on a server now. Every run first takes a snapshot of the server (billed as a backup and deleted after 7 days unless kept): ask the person first, then pass confirm=true.", writeAnn,
+			func(ctx context.Context, in serverAppsUpdateInput) (*mcp.CallToolResult, error) {
+				if len(in.Apps) == 0 {
+					return nil, errors.New("apps must list at least one app slug or item_id from server_apps")
+				}
+				if !in.Confirm {
+					return nil, errors.New("updating apps takes a billed snapshot of the server first: tell the person what will change, then call again with confirm=true")
+				}
+				id, err := s.a.resolveServer(ctx, s.c, in.Server)
+				if err != nil {
+					return nil, err
+				}
+				return s.write(ctx, http.MethodPost, "/servers/"+seg(id)+"/app-updates", map[string]any{"apps": in.Apps}, false, in.IdempotencyKey)
+			})
+		add(s, server, "servers", "server_apps_auto", "Turn automatic Marketplace updates on or off for one installed app on a server.", writeAnn,
+			func(ctx context.Context, in serverAppsAutoInput) (*mcp.CallToolResult, error) {
+				if in.ItemID == "" {
+					return nil, errors.New("item_id is required (from server_apps)")
+				}
+				id, err := s.a.resolveServer(ctx, s.c, in.Server)
+				if err != nil {
+					return nil, err
+				}
+				return s.call(ctx, http.MethodPatch, "/servers/"+seg(id)+"/apps/"+seg(in.ItemID), nil, map[string]any{"auto_update": in.AutoUpdate})
+			})
+		add(s, server, "servers", "server_apps_window", "Set the weekly automatic app update window (Asia/Bangkok) of a server.", writeAnn,
+			func(ctx context.Context, in serverAppsWindowInput) (*mcp.CallToolResult, error) {
+				id, err := s.a.resolveServer(ctx, s.c, in.Server)
+				if err != nil {
+					return nil, err
+				}
+				return s.call(ctx, http.MethodPut, "/servers/"+seg(id)+"/app-update-window", nil, map[string]any{"weekday": in.Weekday, "hour": in.Hour})
+			})
 	} else {
 		s.a.note("No server write tools: the token cannot manage servers.")
 	}
@@ -550,6 +713,32 @@ func (s *mcpServer) registerWrites(server *mcp.Server) {
 		add(s, server, "volumes", "volume_create", "Create a volume. By default only a dry run with the price; pass dry_run=false to create it.", writeAnn,
 			func(ctx context.Context, in volumeCreateInput) (*mcp.CallToolResult, error) {
 				return s.write(ctx, http.MethodPost, "/volumes", map[string]any{"project_id": in.Project, "name": in.Name, "size_gib": in.SizeGiB}, dryRunDefault(in.DryRun), in.IdempotencyKey)
+			})
+		add(s, server, "volumes", "volume_resize", "Rename a Block Storage volume or grow its size_gib (volumes can only grow). Growing defaults to dry_run=true to show the new price; pass dry_run=false to apply.", writeAnn,
+			func(ctx context.Context, in volumeResizeInput) (*mcp.CallToolResult, error) {
+				body := map[string]any{}
+				if in.Name != "" {
+					body["name"] = in.Name
+				}
+				if in.SizeGiB > 0 {
+					body["size_gib"] = in.SizeGiB
+				}
+				if len(body) == 0 {
+					return nil, errors.New("give name or size_gib")
+				}
+				id, err := s.a.resolveVolume(ctx, s.c, in.Volume)
+				if err != nil {
+					return nil, err
+				}
+				dry := in.SizeGiB > 0 && dryRunDefault(in.DryRun)
+				if in.DryRun != nil {
+					dry = *in.DryRun
+				}
+				var q url.Values
+				if dry {
+					q = url.Values{"dry_run": {"true"}}
+				}
+				return s.call(ctx, http.MethodPatch, "/volumes/"+seg(id), q, body)
 			})
 		add(s, server, "volumes", "volume_detach", "Detach a volume from its server. Unmount it on the server first, or the server keeps it and the operation fails.", writeAnn,
 			func(ctx context.Context, in volumeDetachInput) (*mcp.CallToolResult, error) {
@@ -573,6 +762,26 @@ func (s *mcpServer) registerWrites(server *mcp.Server) {
 					return s.write(ctx, http.MethodPost, "/volumes/"+seg(id)+"/attach", map[string]any{"server_id": sid}, false, in.IdempotencyKey)
 				})
 		}
+	}
+	if s.may("reserved_ips", 2) {
+		add(s, server, "reserved_ips", "reserved_ip_create", "Reserve a new public IPv4 address in a project. Billed 60 THB/month (hourly) while unassigned or attached as an extra IP; free as a server's primary IPv4. Ask the person first, then pass confirm=true.", writeAnn,
+			func(ctx context.Context, in reservedIPCreateInput) (*mcp.CallToolResult, error) {
+				if !in.Confirm {
+					return nil, errors.New("reserving an IP costs 60 THB/month while unassigned: tell the person, then call again with confirm=true")
+				}
+				project := in.Project
+				if project == "" {
+					var err error
+					if project, err = s.a.projectID(ctx, s.c); err != nil {
+						return nil, err
+					}
+				}
+				body := map[string]any{"project_id": project}
+				if in.Location != "" {
+					body["location"] = in.Location
+				}
+				return s.write(ctx, http.MethodPost, "/reserved-ips", body, false, in.IdempotencyKey)
+			})
 	}
 	if s.may("reserved_ips", 2) && s.may("servers", 2) {
 		for _, verb := range []string{"attach", "move"} {
@@ -605,7 +814,26 @@ func (s *mcpServer) registerWrites(server *mcp.Server) {
 	if s.may("storage", 2) {
 		add(s, server, "storage", "bucket_create", "Create a private Object Storage bucket. Names are shared by every account (bucket_name_taken: pick another). Object Storage must be enabled first (storage_not_enabled).", writeAnn,
 			func(ctx context.Context, in bucketInput) (*mcp.CallToolResult, error) {
-				return s.call(ctx, http.MethodPost, "/storage/buckets", nil, map[string]any{"name": in.Name})
+				return s.write(ctx, http.MethodPost, "/storage/buckets", map[string]any{"name": in.Name}, false, "")
+			})
+		add(s, server, "storage", "bucket_visibility", "Make an Object Storage bucket public (objects readable at https://<bucket>.bkk1.xverstorage.com/<object>, requires confirm=true) or private.", writeAnn,
+			func(ctx context.Context, in bucketVisibilityInput) (*mcp.CallToolResult, error) {
+				if in.Public && !in.Confirm {
+					return nil, errors.New("making a bucket public allows anyone on the internet to read its objects: ask the person, then call again with confirm=true")
+				}
+				return s.call(ctx, http.MethodPatch, "/storage/buckets/"+seg(in.Name), nil, map[string]any{"public": in.Public})
+			})
+		add(s, server, "storage", "bucket_cors_set", "Replace the CORS rules of an Object Storage bucket (pass empty rules to clear).", writeAnn,
+			func(ctx context.Context, in bucketCORSSetInput) (*mcp.CallToolResult, error) {
+				rules := in.Rules
+				if rules == nil {
+					rules = []corsRuleInput{}
+				}
+				return s.call(ctx, http.MethodPut, "/storage/buckets/"+seg(in.Name)+"/cors", nil, map[string]any{"rules": rules})
+			})
+		add(s, server, "storage", "storage_cap_set", "Set or remove the account's own Object Storage capacity cap in bytes (0 removes the cap).", writeAnn,
+			func(ctx context.Context, in storageCapInput) (*mcp.CallToolResult, error) {
+				return s.call(ctx, http.MethodPut, "/storage/cap", nil, map[string]any{"cap_bytes": in.CapBytes})
 			})
 	}
 	if s.may("backups", 2) {
@@ -616,6 +844,36 @@ func (s *mcpServer) registerWrites(server *mcp.Server) {
 					return nil, err
 				}
 				return s.write(ctx, http.MethodPost, "/servers/"+seg(id)+"/backups", nil, dryRunDefault(in.DryRun), in.IdempotencyKey)
+			})
+		add(s, server, "backups", "backup_policy_set", "Set the automatic backup schedule and retention of a server (replaces the whole policy). Backups are charged by the GB-hour while kept.", writeAnn,
+			func(ctx context.Context, in backupPolicySetInput) (*mcp.CallToolResult, error) {
+				id, err := s.a.resolveServer(ctx, s.c, in.Server)
+				if err != nil {
+					return nil, err
+				}
+				body := map[string]any{"enabled": in.Enabled}
+				if in.Frequency != "" {
+					body["frequency"] = in.Frequency
+				}
+				if in.EveryHours > 0 {
+					body["every_hours"] = in.EveryHours
+				}
+				if len(in.Weekdays) > 0 {
+					body["weekdays"] = in.Weekdays
+				}
+				if in.DayOfMonth > 0 {
+					body["day_of_month"] = in.DayOfMonth
+				}
+				if in.StartingAt != "" {
+					body["starting_at"] = in.StartingAt
+				}
+				if in.RetentionCount > 0 {
+					body["retention_count"] = in.RetentionCount
+				}
+				if in.RetentionUnit != "" {
+					body["retention_unit"] = in.RetentionUnit
+				}
+				return s.call(ctx, http.MethodPut, "/servers/"+seg(id)+"/backup-policy", nil, body)
 			})
 	}
 }
@@ -688,6 +946,41 @@ func (s *mcpServer) registerDeletes(server *mcp.Server) {
 					return nil, fmt.Errorf("expect_name %q does not match the current name %q; nothing was sent", in.ExpectName, name)
 				}
 				return s.write(ctx, method, path, nil, in.DryRun, in.IdempotencyKey)
+			})
+	}
+	if s.may("reserved_ips", 3) {
+		add(s, server, "reserved_ips", "reserved_ip_delete", "Release an unassigned Reserved IP for good (it may go to another account). Needs the exact IPv4 address in expect_name and confirm=true.", destructive,
+			func(ctx context.Context, in reservedIPDeleteInput) (*mcp.CallToolResult, error) {
+				ip, err := address(in.Address)
+				if err != nil {
+					return nil, err
+				}
+				if !in.Confirm {
+					return nil, errors.New("releasing a Reserved IP gives it away for good: ask the person, then call again with confirm=true")
+				}
+				if in.ExpectName != ip {
+					return nil, fmt.Errorf("expect_name %q does not match address %q; nothing was sent", in.ExpectName, ip)
+				}
+				return s.call(ctx, http.MethodDelete, "/reserved-ips/"+seg(ip), nil, nil)
+			})
+	}
+	if s.may("storage", 3) {
+		add(s, server, "storage", "bucket_delete", "Delete an Object Storage bucket for good (pass force=true to also delete all objects inside). Needs the exact bucket name in expect_name and confirm=true.", destructive,
+			func(ctx context.Context, in bucketDeleteInput) (*mcp.CallToolResult, error) {
+				if in.Name == "" {
+					return nil, errors.New("name is required")
+				}
+				if !in.Confirm {
+					return nil, errors.New("deleting a bucket cannot be undone: ask the person, then call again with confirm=true")
+				}
+				if in.ExpectName != in.Name {
+					return nil, fmt.Errorf("expect_name %q does not match bucket %q; nothing was sent", in.ExpectName, in.Name)
+				}
+				var q url.Values
+				if in.Force {
+					q = url.Values{"force": {"true"}}
+				}
+				return s.call(ctx, http.MethodDelete, "/storage/buckets/"+seg(in.Name), q, nil)
 			})
 	}
 }

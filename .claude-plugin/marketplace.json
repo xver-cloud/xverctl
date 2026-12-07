@@ -5,13 +5,13 @@
     "email": "support@xver.cloud"
   },
   "metadata": {
-    "description": "XVer Cloud for Claude Code: manage servers, volumes, backups, Object Storage and Container Apps from your agent."
+    "description": "XVer Cloud for Claude Code: manage Cloud Servers, Windows Cloud PC, Container Apps, Marketplace apps, Block & S3 Object Storage, and Reserved IPs from your agent."
   },
   "plugins": [
     {
       "name": "xver",
       "source": "./",
-      "description": "XVer Cloud MCP server (read-only unless you turn on changes) and the xverctl skill. Downloads xverctl by itself when it is not installed.",
+      "description": "XVer Cloud MCP server (tools, resources & prompts; read-only unless you turn on changes) and the xverctl skill. Downloads xverctl by itself when it is not installed.",
       "category": "cloud",
       "homepage": "https://xver.cloud/en/docs/xverctl/agents/"
     }

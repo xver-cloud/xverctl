@@ -77,16 +77,37 @@ func callTool(t *testing.T, cs *mcp.ClientSession, name string, args map[string]
 	return res.Content[0].(*mcp.TextContent).Text, res.IsError
 }
 
-var readTools = []string{"backup_list", "backup_policy_get", "balance_get", "image_list", "operation_list", "operation_get", "plan_list", "pricing_get",
-	"project_list", "server_apps", "server_get", "server_list", "ssh_key_list", "token_info", "volume_get", "volume_list",
-	"reserved_ip_list", "reserved_ip_get", "reserved_ip_activity", "storage_get", "bucket_list", "storage_key_list", "container_list", "container_get", "container_logs",
-	"marketplace_app_list", "marketplace_app_get", "install_list", "install_get"}
+var readTools = []string{
+	"audit_list",
+	"backup_list", "backup_policy_get", "balance_get",
+	"bucket_cors_get", "bucket_get", "bucket_list",
+	"container_builds", "container_domain_list", "container_features", "container_get", "container_list", "container_logs", "container_usage",
+	"image_list", "install_get", "install_list",
+	"marketplace_app_get", "marketplace_app_list", "marketplace_bundle_list", "marketplace_install_check",
+	"operation_get", "operation_list",
+	"plan_list", "pricing_get", "project_list",
+	"reserved_ip_activity", "reserved_ip_features", "reserved_ip_get", "reserved_ip_list",
+	"server_apps", "server_get", "server_list", "server_resize_options",
+	"ssh_key_list",
+	"storage_get", "storage_key_list", "storage_usage",
+	"token_info",
+	"volume_get", "volume_list",
+}
 
 func TestMCPToolsFollowFlagsAndScopes(t *testing.T) {
-	writes := []string{"backup_create", "server_create", "server_power", "server_rename", "server_resize", "volume_attach", "volume_create", "volume_detach"}
+	writes := []string{
+		"backup_create", "backup_policy_set",
+		"server_apps_auto", "server_apps_update", "server_apps_window",
+		"server_create", "server_power", "server_rdp_internet", "server_rename", "server_resize",
+		"volume_attach", "volume_create", "volume_detach", "volume_resize",
+	}
 	deletes := []string{"backup_delete", "backup_restore", "server_delete", "volume_delete"}
 	all := []string{"servers:delete", "volumes:delete", "backups:delete", "projects:read", "billing:read", "ssh_keys:read"}
-	productWrites := []string{"reserved_ip_attach", "reserved_ip_move", "reserved_ip_detach", "bucket_create"}
+	productWrites := []string{
+		"bucket_cors_set", "bucket_create", "bucket_visibility",
+		"reserved_ip_attach", "reserved_ip_create", "reserved_ip_detach", "reserved_ip_move",
+		"storage_cap_set",
+	}
 	cases := []struct {
 		name   string
 		scopes []string
@@ -101,8 +122,16 @@ func TestMCPToolsFollowFlagsAndScopes(t *testing.T) {
 		{"--allow-write with a read token adds nothing", []string{"servers:read", "volumes:read", "backups:read"}, mcpOptions{allowWrite: true}, readTools},
 		{"restore needs servers:delete", []string{"backups:delete", "servers:manage"}, mcpOptions{allowDelete: true}, append(append([]string{}, readTools...), "backup_delete")},
 		{"Reserved IP and bucket writes need their manage scopes", []string{"servers:manage", "reserved_ips:manage", "storage:manage"}, mcpOptions{allowWrite: true},
-			append(append(append([]string{}, readTools...), "server_create", "server_power", "server_rename", "server_resize"), productWrites...)},
-		{"toolsets", all, mcpOptions{allowWrite: true, toolsets: []string{"servers", "operations"}}, []string{"operation_get", "operation_list", "server_apps", "server_create", "server_get", "server_list", "server_power", "server_rename", "server_resize"}},
+			append(append(append([]string{}, readTools...),
+				"server_apps_auto", "server_apps_update", "server_apps_window",
+				"server_create", "server_power", "server_rdp_internet", "server_rename", "server_resize"), productWrites...)},
+		{"Reserved IP, bucket, container and marketplace deletes need delete scopes", []string{"reserved_ips:delete", "storage:delete", "containers:delete", "marketplace:delete"}, mcpOptions{allowDelete: true},
+			append(append([]string{}, readTools...), "bucket_delete", "container_delete", "container_domain_remove", "install_uninstall", "reserved_ip_delete")},
+		{"toolsets", all, mcpOptions{allowWrite: true, toolsets: []string{"servers", "operations"}}, []string{
+			"operation_get", "operation_list",
+			"server_apps", "server_apps_auto", "server_apps_update", "server_apps_window",
+			"server_create", "server_get", "server_list", "server_power", "server_rdp_internet", "server_rename", "server_resize", "server_resize_options",
+		}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -361,5 +390,128 @@ func TestServerGetShowsDesktop(t *testing.T) {
 	text, isErr := callTool(t, cs, "server_get", map[string]any{"server": srvID})
 	if isErr || !strings.Contains(text, `"reason":"agent_offline"`) && !strings.Contains(text, `"reason": "agent_offline"`) || !strings.Contains(text, "rdp_internet") {
 		t.Errorf("server_get: %s", text)
+	}
+}
+
+func TestMCPInstructionsResourcesAndPrompts(t *testing.T) {
+	f := newFakeAPI(t)
+	f.json("GET /v2/token", 200, tokenWith("servers:manage", "containers:manage", "marketplace:manage"))
+	cs, _ := startMCP(t, f, mcpOptions{allowWrite: true})
+
+	init := cs.InitializeResult()
+	if !strings.Contains(init.Instructions, "dry_run") || !strings.Contains(init.Instructions, "xver://session") {
+		t.Fatalf("instructions = %q", init.Instructions)
+	}
+
+	resList, err := cs.ListResources(context.Background(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var uris []string
+	for _, r := range resList.Resources {
+		uris = append(uris, r.URI)
+	}
+	sort.Strings(uris)
+	if fmt.Sprint(uris) != "[xver://guide xver://session xver://skill]" {
+		t.Fatalf("resources = %v", uris)
+	}
+	sess, err := cs.ReadResource(context.Background(), &mcp.ReadResourceParams{URI: "xver://session"})
+	if err != nil || len(sess.Contents) != 1 || !strings.Contains(sess.Contents[0].Text, `"allow_write": true`) {
+		t.Fatalf("session resource = %+v, err=%v", sess, err)
+	}
+
+	pList, err := cs.ListPrompts(context.Background(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var pnames []string
+	for _, p := range pList.Prompts {
+		pnames = append(pnames, p.Name)
+	}
+	sort.Strings(pnames)
+	wantPrompts := "[audit-account deploy-cloud-pc deploy-container deploy-server install-marketplace-app setup-object-storage]"
+	if fmt.Sprint(pnames) != wantPrompts {
+		t.Fatalf("prompts = %v, want %s", pnames, wantPrompts)
+	}
+	gp, err := cs.GetPrompt(context.Background(), &mcp.GetPromptParams{
+		Name:      "deploy-cloud-pc",
+		Arguments: map[string]string{"use_case": "online shop", "apps": "line"},
+	})
+	if err != nil || len(gp.Messages) != 1 {
+		t.Fatalf("GetPrompt = %+v, err=%v", gp, err)
+	}
+	tc, ok := gp.Messages[0].Content.(*mcp.TextContent)
+	if !ok || !strings.Contains(tc.Text, "online shop") || !strings.Contains(tc.Text, "line") {
+		t.Fatalf("prompt text = %+v", gp.Messages[0].Content)
+	}
+}
+
+func TestMCPNewSafetyGuards(t *testing.T) {
+	f := newFakeAPI(t)
+	f.json("GET /v2/token", 200, tokenWith("servers:manage", "reserved_ips:delete", "storage:delete", "marketplace:manage"))
+	f.json("GET /v2/servers", 200, `{"data":[`+serverJSON+`],"next_cursor":null}`)
+	f.json("POST /v2/marketplace/installs", 200, `{"dry_run":true,"can_execute":true,"price":{"currency":"THB","hourly":"1.220000","monthly_max":"880.00"}}`)
+	cs, _ := startMCP(t, f, mcpOptions{allowWrite: true, allowDelete: true})
+
+	// High-impact writes without confirm=true must be refused before any network request.
+	if _, isErr := callTool(t, cs, "server_rdp_internet", map[string]any{"server": "web-01", "rdp_internet": true}); !isErr {
+		t.Fatal("server_rdp_internet=true without confirm went through")
+	}
+	if _, isErr := callTool(t, cs, "reserved_ip_create", map[string]any{"project": projID}); !isErr {
+		t.Fatal("reserved_ip_create without confirm went through")
+	}
+	if _, isErr := callTool(t, cs, "server_apps_update", map[string]any{"server": "web-01", "apps": []string{"n8n"}}); !isErr {
+		t.Fatal("server_apps_update without confirm went through")
+	}
+	if _, isErr := callTool(t, cs, "bucket_visibility", map[string]any{"name": "my-bucket", "public": true}); !isErr {
+		t.Fatal("bucket_visibility public=true without confirm went through")
+	}
+	if _, isErr := callTool(t, cs, "reserved_ip_delete", map[string]any{"address": "203.0.113.5", "expect_name": "203.0.113.9", "confirm": true}); !isErr {
+		t.Fatal("reserved_ip_delete with wrong expect_name went through")
+	}
+	if _, isErr := callTool(t, cs, "bucket_delete", map[string]any{"name": "b1", "expect_name": "b2", "confirm": true}); !isErr {
+		t.Fatal("bucket_delete with wrong expect_name went through")
+	}
+	if len(f.sent("POST")) != 0 || len(f.sent("PATCH")) != 0 || len(f.sent("DELETE")) != 0 {
+		t.Fatalf("guarded calls sent requests: POST=%d PATCH=%d DELETE=%d", len(f.sent("POST")), len(f.sent("PATCH")), len(f.sent("DELETE")))
+	}
+
+	// marketplace_install_create defaults to dry_run=true.
+	text, isErr := callTool(t, cs, "marketplace_install_create", map[string]any{
+		"project": projID,
+		"apps":    []map[string]any{{"app": "n8n", "accept_terms": "v1"}},
+	})
+	if isErr || !strings.Contains(text, "880.00") {
+		t.Fatalf("marketplace_install_create dry run: err=%v text=%s", isErr, text)
+	}
+	posts := f.sent("POST")
+	if len(posts) != 1 || len(posts[0].Query["dry_run"]) == 0 || posts[0].Query["dry_run"][0] != "true" {
+		t.Fatalf("expected dry_run=true POST, got %+v", posts)
+	}
+}
+
+func TestServerCreateSecurityGroupsFlag(t *testing.T) {
+	f := newFakeAPI(t)
+	f.json("POST /v2/servers", 200, `{"dry_run":true,"can_execute":true,"warnings":[],"blockers":[],"price":{"currency":"THB","hourly":"1.22","monthly_max":"880.00"}}`)
+	sg1 := "11111111-1111-4111-8111-111111111111"
+	sg2 := "22222222-2222-4222-8222-222222222222"
+	r := f.run(t, runOpts{}, "server", "create", "--project", projID, "--hostname", "web-sg", "--plan", "g-2vcpu-8gb", "--image", "ubuntu-24-04-lts",
+		"--security-group", sg1, "--security-group", sg2, "--dry-run", "-o", "json")
+	if r.code != 0 {
+		t.Fatalf("exit %d: %s", r.code, r.stderr)
+	}
+	var gotBody map[string]any
+	if err := json.Unmarshal([]byte(f.sent("POST")[0].Body), &gotBody); err != nil {
+		t.Fatalf("unmarshal body: %v", err)
+	}
+	raw, _ := json.Marshal(gotBody["security_group_ids"])
+	if string(raw) != fmt.Sprintf(`["%s","%s"]`, sg1, sg2) {
+		t.Fatalf("security_group_ids = %s", raw)
+	}
+	// Invalid UUID must fail with usage error before hitting API.
+	bad := f.run(t, runOpts{}, "server", "create", "--project", projID, "--hostname", "web-sg", "--plan", "g-2vcpu-8gb", "--image", "ubuntu-24-04-lts",
+		"--security-group", "not-a-uuid", "--dry-run", "-o", "json")
+	if bad.code != exitcode.Usage {
+		t.Fatalf("bad uuid exit = %d, want %d", bad.code, exitcode.Usage)
 	}
 }

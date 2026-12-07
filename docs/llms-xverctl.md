@@ -1,6 +1,6 @@
 ## xverctl (command-line tool)
 
-> The command-line tool of XVer Cloud: Cloud Servers, Block Storage volumes, backups, SSH keys, Reserved IPs and Object Storage with an API token, from a terminal, a script or an AI agent. Everything here is also inside the tool and works without a network: `xverctl help agents` (short), `xverctl help agents --full` (this text), `xverctl help --json` (every command and flag as JSON).
+> The command-line tool and MCP server of XVer Cloud: Cloud Servers (Linux & Windows Cloud PC), Container Apps, Marketplace apps & updates, Block Storage volumes, backups, SSH keys, Reserved IPs, Object Storage and Artifact Registry tokens with an API token, from a terminal, a script or an AI agent. Everything here is also inside the tool and works without a network: `xverctl help agents` (short), `xverctl help agents --full` (this text), `xverctl help --json` (every command and flag as JSON).
 
 ### Install
 
@@ -42,9 +42,8 @@ Commands that ask first: `delete`, `backup restore`, `server shutdown`, `server 
 Needs a person:
 
 - A clear yes before every delete, restore, shutdown, reboot and resize.
-- Anything in the console, where the person signs in with a password or a passkey: approving a sign-in code, making a token wider than the one in use, topping up credit, turning termination protection off.
-- Exit code 5 (not allowed) and 7 (credit or quota).
-- A product in beta that is not open to the account (exit code 3 with reserved_ip_not_enabled or storage_not_available): XVer opens it; the person asks in a support ticket in the console.
+- Anything in the console, where the person signs in with a password or a passkey: approving a sign-in code, making a token wider than the one in use, topping up credit, turning termination protection off, ordering Bare Metal Servers, or opening a Windows Cloud PC desktop tab.
+- Exit code 5 (not allowed: scope, project access, KYC, email or phone verification) and 7 (credit or quota).
 
 ### MCP server
 
@@ -55,7 +54,10 @@ Needs a person:
 - `--toolsets` keeps only the toolsets named, for example servers,operations,catalog (or XVER_MCP_TOOLSETS).
 - Add `--allow-write` or `--allow-delete` only when the person asks for it.
 
-`xverctl mcp config <client>` prints the command, one-click link or settings for one client: claude-code, claude-desktop, cursor, vscode, copilot, codex, windsurf, cline, zed, opencode, kilo or json. It writes nothing.
+`xverctl mcp config <client>` prints the command, one-click link or settings for one client: claude-code, claude-desktop, cursor, vscode, copilot, codex, windsurf, cline, zed, opencode, kilo, gemini-cli or json. It writes nothing.
+
+- MCP Resources: `xver://session` (capabilities, toolsets, scopes), `xver://skill` (SKILL.md playbook), `xver://guide` (full offline reference).
+- MCP Prompts: `deploy-server`, `deploy-cloud-pc`, `deploy-container`, `install-marketplace-app`, `audit-account`, `setup-object-storage`.
 
 Claude Code, the plugin (MCP server and skill; it downloads xverctl when it is missing):
 
@@ -92,7 +94,6 @@ Cursor (~/.cursor/mcp.json), Windsurf, Cline, Claude Desktop and other MCP clien
 
 - Commands: `xverctl container features|enable|list|get|deploy|update|env set|env clear|redeploy|restart|logs|builds|usage|delete`; `container domain list|add|remove`
 - When: The person wants to run an image (a web app, an API, a worker behind HTTP) or a GitHub repository with a Dockerfile at a public https URL, without a server to look after, scaled by its requests and down to zero when idle.
-- Beta: The owner of the project enables Container Apps once ('xverctl container features -o json' says enabled; 'xverctl container enable' as the owner). Before that the commands fail with containers_not_enabled (exit code 8).
 - Price: Billed by what the app uses: vCPU-seconds, GiB-seconds of memory and requests; every account has a free allowance each month. 'xverctl container features -o json' has the prices (pricing) and 'xverctl container usage <app>' what an app cost this month.
 - Token scopes: containers:read to list, look, read logs and usage; containers:manage to enable, deploy, update, set the environment, redeploy, restart and add or remove a domain; containers:delete to delete an app.
 
@@ -123,7 +124,9 @@ Delete:
 
 1. Tell the person the URL stops answering at once and the domain and volumes go with it. Only after a clear yes: xverctl container delete <app> --yes -o json (it has no --dry-run).
 
+- The project owner enables Container Apps once ('xverctl container enable'); before that commands return containers_not_enabled (exit code 8).
 - An app is named by its ID (26 letters and digits) or its name in the project.
+- Use --min-scale 0 (on deploy or update) to let an app sleep when idle, or >=1 to keep warm instances running.
 - deploy, update, env set, redeploy and restart answer at once while the app deploys; --wait polls until it runs (15 minutes by default, then exit code 9). Not while it builds or deploys: conflict (exit code 8), wait and try again.
 - deploy sends an Idempotency-Key (--idempotency-key to choose it): a retry with the same key never makes a second app.
 - Environment values are never shown by the API or xverctl. Never print them in the conversation or a log.
@@ -132,8 +135,7 @@ Delete:
 ### Marketplace
 
 - Commands: `xverctl app list|get|terms|bundles|check|install`; `install list|get|wait|retry|cancel|release|dismiss|web|remote|secret|uninstall`
-- When: The person wants an app ready to use without setting it up: an AI agent (Claude Code, Codex, OpenClaw...), n8n, Open WebUI, Vaultwarden, WordPress, or a database (PostgreSQL, MySQL, Redis...), on a new server, on a server they have, or as a Container App.
-- Beta: Installing as a Container App (--container) is open to some accounts first; elsewhere it is action_not_allowed. On a server and on a new server it is open to everyone.
+- When: The person wants an app ready to use without setting it up: an AI agent (Claude Code, Codex, OpenClaw...), n8n, Open WebUI, Vaultwarden, WordPress, a database (PostgreSQL, MySQL, Redis...), or a 1-click Windows Cloud PC app (LINE, MetaTrader 4/5, RD Prep, TradingView, Thai Fonts, Shopee/TikTok Seller, VS Code...) on a new server, on a server they have, or as a Container App.
 - Price: The apps cost nothing more: a new server is billed as any server ('xverctl app install ... --dry-run' shows its price), a Container App by what it uses.
 - Token scopes: marketplace:read to look at installs (the catalog needs no token); marketplace:manage to install, retry, cancel and change web or remote access; servers:manage too for a new server, containers:manage for a Container App; marketplace:delete to uninstall; marketplace:secrets to read an app's secrets, such as its admin password (and the right to see server passwords in the project).
 
@@ -162,15 +164,15 @@ Remove:
 1. xverctl install uninstall <install> [app] --dry-run -o json, tell the person the data of the apps is deleted, and only after a clear yes run it with --yes. The server stays and is billed: xverctl server delete removes it.
 
 - Installing accepts each app's terms: never pass --accept-terms without the person's yes to the terms 'xverctl app terms' shows. The proof of consent records the token.
+- Web apps get a private HTTPS link (https://NAME.t.xver.run) by default, with direct access on the server's IP turned off until enabled.
 - An install ends succeeded, partial, failed, server_failed or released; --wait (45 minutes by default, then exit code 9) and 'install wait' poll until then. 'install retry' tries the failed apps again.
 - install sends an Idempotency-Key (--idempotency-key to choose it): a retry with the same key never makes a second server.
 - Secrets are sealed on the server to a key xverctl makes for the request: the API never sees them. Never paste them into a log or a file others read.
 
-### Reserved IPs (beta)
+### Reserved IPs
 
 - Commands: `xverctl reserved-ip list|get|features|create|delete|attach|move|detach|activity`; `server delete --keep-ip`; `server create --reserved-ip`
 - When: The person wants a public IPv4 address that stays the same when a server is replaced, moves to another server without a reboot (fail-over, blue-green), or outlives the server it is on.
-- Beta: An account outside the beta gets reserved_ip_not_enabled (exit code 3) from every Reserved IP command. 'xverctl reserved-ip features -o json' says whether it is open (enabled), the price, the locations and the limit.
 - Price: 60 THB a month, billed by the hour, while the address is unassigned or attached to a server as an extra address; free while it is a server's primary (main) IPv4. In the JSON, billed says whether it is billed now and charged_this_month what it cost this month.
 - Token scopes: reserved_ips:read to list and look; reserved_ips:manage to reserve, attach, move and detach, and for server create --reserved-ip and server delete --keep-ip; attach and move also need servers:manage on the servers; reserved_ips:delete to release an address; in a project shared with the person, their own Reserved IP access there counts too, apart from their server access: 'xverctl project list' shows it (RESERVED_IPS); project_access_denied (exit code 5) means they lack it.
 
@@ -208,11 +210,10 @@ Give an address back:
 - reserved_ip_limit (exit code 7): the account holds as many as it may; the person asks for more in a support ticket in the console. The list answers quota (used, limit).
 - 'xverctl reserved-ip activity' lists what was done to an address and what it was charged; its descriptions are in Thai.
 
-### Object Storage (beta)
+### Object Storage
 
 - Commands: `xverctl storage show|enable|usage|cap`; `storage bucket list|get|create|public|private|delete|cors get|set|clear`; `storage key config|list|get|delete`; `token create --storage read|write [--bucket <bucket>]`
-- When: The person wants to keep files (backups, logs, media, a static site's assets) in S3 buckets and use them with aws-cli, rclone or an S3 SDK. It belongs to the account, not to a project: no --project.
-- Beta: An account outside the beta gets storage_not_available (exit code 3). 'xverctl storage show -o json' says whether it is enabled, whether it can be enabled now (eligible) and why not (reason).
+- When: The person wants to keep files (backups, logs, media, a static site's assets) in S3 buckets and use them with aws-cli, rclone or an S3 SDK. It belongs to the account, not to a project: no --project. Open to every verified account (note: files currently sit on a single RAID storage system with no SLA).
 - Price: 0.5 THB per GB-month from the first byte (no free allowance), billed by the hour on what is stored. No fees for data out or for requests. Speed: 200 Mbit/s with identity verification level 1, 500 Mbit/s with level 2. 'xverctl storage cap <size>' limits what the account may store.
 - Token scopes: storage:read to look; storage:manage to enable it, set the cap, make buckets, make a bucket public or private and set CORS; storage:delete to delete a bucket or a legacy access key; S3 credentials come with tokens: a token with storage:read has a read-only S3 key, one with storage:manage or storage:delete a read-write S3 key.
 
@@ -251,11 +252,10 @@ Delete:
 - storage_not_enabled (exit code 8): run 'xverctl storage enable' first. storage_limit (exit code 7): as many buckets as the account may have. storage_write_blocked (exit code 7): the credit does not cover the usage, writes stop and reading and deleting still work; storage_suspended (exit code 7): unpaid. The person tops up in the console.
 - 'xverctl storage usage --range 24h|7d|30d|90d' shows what was stored over time; 'storage show' has tenant.month_to_date in THB.
 
-### Marketplace app updates (beta)
+### Marketplace app updates
 
 - Commands: `xverctl server apps <server>`; `server apps update|auto|window|rollback|skip|keep`
 - When: The person asks whether the Marketplace apps on a server are up to date or have known vulnerabilities, wants them updated, wants automatic updates on or off or at another hour, or wants an update undone.
-- Beta: An account outside the beta gets app_updates_not_enabled (exit code 3) from every 'server apps' command.
 - Price: Every update run first takes a snapshot of the whole server, billed as a backup ('xverctl pricing') and deleted after seven days unless kept ('server apps keep').
 - Token scopes: servers:read to list the apps, their releases, advisories, the window and the runs; servers:manage to update now, turn automatic updates on or off, set the window, skip a waiting run and keep a snapshot; servers:delete to roll a run back (it overwrites the whole server, like a restore).
 
@@ -607,6 +607,7 @@ Servers, volumes, SSH keys and projects can be named by ID or by name; a name th
   - `--no-agent`: do not install the XVer agent
   - `--plan string`: plan slug, see 'xverctl plan list' (required)
   - `--reserved-ip string`: an unassigned Reserved IP of the project to be the server's IPv4 (needs reserved_ips:manage)
+  - `--security-group stringSlice`: existing security group UUID to attach before boot (repeatable, at most 5)
   - `--ssh-key stringSlice`: SSH key ID or name to put on the server (repeatable)
   - `--startup-script-file string`: file with a script that runs as root on first boot ('-' reads standard input)
   - `--tag stringSlice`: tag (repeatable, at most 5)

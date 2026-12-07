@@ -31,7 +31,7 @@ func buildAgentsFull(root *cobra.Command) string {
 
 	p("## xverctl (command-line tool)")
 	p("")
-	p("> The command-line tool of XVer Cloud: Cloud Servers, Block Storage volumes, backups, SSH keys, Reserved IPs and Object Storage with an API token, from a terminal, a script or an AI agent. Everything here is also inside the tool and works without a network: `xverctl help agents` (short), `xverctl help agents --full` (this text), `xverctl help --json` (every command and flag as JSON).")
+	p("> The command-line tool and MCP server of XVer Cloud: Cloud Servers (Linux & Windows Cloud PC), Container Apps, Marketplace apps & updates, Block Storage volumes, backups, SSH keys, Reserved IPs, Object Storage and Artifact Registry tokens with an API token, from a terminal, a script or an AI agent. Everything here is also inside the tool and works without a network: `xverctl help agents` (short), `xverctl help agents --full` (this text), `xverctl help --json` (every command and flag as JSON).")
 	p("")
 	p("### Install")
 	p("")
@@ -74,7 +74,10 @@ func buildAgentsFull(root *cobra.Command) string {
 	}
 	p("- Add `--allow-write` or `--allow-delete` only when the person asks for it.")
 	p("")
-	p("`%s` prints the command, one-click link or settings for one client: claude-code, claude-desktop, cursor, vscode, copilot, codex, windsurf, cline, zed, opencode, kilo or json. It writes nothing.", g.MCP.ConfigCommand)
+	p("`%s` prints the command, one-click link or settings for one client: claude-code, claude-desktop, cursor, vscode, copilot, codex, windsurf, cline, zed, opencode, kilo, gemini-cli or json. It writes nothing.", g.MCP.ConfigCommand)
+	p("")
+	p("- MCP Resources: `xver://session` (capabilities, toolsets, scopes), `xver://skill` (SKILL.md playbook), `xver://guide` (full offline reference).")
+	p("- MCP Prompts: `deploy-server`, `deploy-cloud-pc`, `deploy-container`, `install-marketplace-app`, `audit-account`, `setup-object-storage`.")
 	p("")
 	for _, c := range g.MCP.Clients {
 		head := c.Name

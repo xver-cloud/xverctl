@@ -1,6 +1,6 @@
 {
   "name": "xver",
-  "description": "XVer Cloud from Claude Code: an MCP server that reads your servers, volumes, backups, prices and more (read-only unless you turn on changes), and the xverctl skill.",
+  "description": "XVer Cloud from Claude Code: an MCP server with tools, workflow prompts, and offline guide resources for Cloud Servers, Cloud PC, Container Apps, Marketplace, Storage, and Reserved IPs (read-only unless you turn on changes), plus the xverctl skill.",
   "author": {
     "name": "XVer Cloud",
     "email": "support@xver.cloud",
@@ -9,7 +9,7 @@
   "homepage": "https://xver.cloud/en/docs/xverctl/agents/",
   "repository": "https://github.com/xver-cloud/xverctl",
   "license": "Apache-2.0",
-  "keywords": ["xver", "cloud", "mcp", "vps", "thailand", "xverctl"],
+  "keywords": ["xver", "cloud", "mcp", "vps", "cloud-pc", "containers", "s3", "thailand", "xverctl"],
   "mcpServers": {
     "xver": {
       "command": "${CLAUDE_PLUGIN_ROOT}/bin/xverctl",

@@ -2,6 +2,20 @@
 
 Every 1.x works with API v2. Dates are UTC.
 
+## 1.5.0 (2026-12-07)
+
+### Added
+
+- `xverctl mcp` now exposes 79 tools across all 13 toolsets (41 read, 29 write with `--allow-write`, 9 name-confirmed delete with `--allow-delete`), MCP Server Instructions on connect, 3 offline MCP Resources (`xver://session`, `xver://skill`, `xver://guide`), and 6 workflow MCP Prompts (`deploy-server`, `deploy-cloud-pc`, `deploy-container`, `install-marketplace-app`, `audit-account`, `setup-object-storage`).
+- `xverctl server create --security-group <uuid>` (repeatable, up to 5) and MCP `server_create` (`security_group_ids`, `reserved_ip`, `backup_enabled`, `termination_protection`) attach existing security groups before first boot.
+- `xverctl mcp config gemini-cli` prints the MCP configuration for Gemini CLI.
+
+### Changed
+
+- Updated `api/openapi.json` to match API v2 (`security_group_ids`, `server_under_review`).
+- Updated `SKILL.md`, `xverctl help agents`, `docs/llms-xverctl.md`, and `.claude-plugin` metadata for GA availability of Reserved IPs, Object Storage, Marketplace Container Apps, Marketplace App Updates, and XVer Cloud PC.
+- `scripts/sync-docs.sh` now syncs both `docs/llms-xverctl.md` and `SKILL.md` to the docs site.
+
 ## 1.4.2 (2026-12-03)
 
 ### Fixed
