@@ -1,0 +1,24 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.xver-cloud/xverctl",
+  "title": "XVer Cloud (xverctl)",
+  "description": "Official XVer Cloud MCP server: 79 tools for Bangkok cloud servers, Cloud PC, containers & S3.",
+  "version": "1.5.0",
+  "websiteUrl": "https://xver.cloud/en/docs/xverctl/agents/",
+  "repository": {
+    "url": "https://github.com/xver-cloud/xverctl",
+    "source": "github"
+  },
+  "icons": [
+    {
+      "src": "https://xver.cloud/apple-touch-icon.png",
+      "mimeType": "image/png",
+      "sizes": ["180x180"]
+    },
+    {
+      "src": "https://xver.cloud/favicon.svg",
+      "mimeType": "image/svg+xml",
+      "sizes": ["any"]
+    }
+  ]
+}
