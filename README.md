@@ -4,6 +4,7 @@
 [![CI](https://github.com/xver-cloud/xverctl/actions/workflows/ci.yml/badge.svg)](https://github.com/xver-cloud/xverctl/actions/workflows/ci.yml)
 [![Go Version](https://img.shields.io/github/go-mod/go-version/xver-cloud/xverctl)](go.mod)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+[![xverctl on AI Agents Listing](https://aiagentslisting.com/xverctl/badge.svg?claim=5196a09b5a55fcac5841ad00529810e6)](https://aiagentslisting.com/mcp/xverctl)
 
 The command-line tool of [XVer Cloud](https://xver.cloud): manage Cloud Servers, Block Storage
 volumes, backups, SSH keys, Reserved IPs and Object Storage with an API token, from a terminal or a
