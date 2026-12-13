@@ -1145,6 +1145,24 @@
           ]
         },
         {
+          "name": "ssh",
+          "path": "xverctl container ssh",
+          "use": "ssh \u003cid-or-name\u003e [-- \u003ccommand...\u003e]",
+          "aliases": [
+            "exec",
+            "shell"
+          ],
+          "short": "Open an interactive shell or run a command inside a running container app",
+          "flags": [
+            {
+              "name": "no-tty",
+              "type": "bool",
+              "default": "false",
+              "usage": "Disable TTY allocation (useful when piping stdin/stdout)"
+            }
+          ]
+        },
+        {
           "name": "update",
           "path": "xverctl container update",
           "use": "update \u003capp\u003e",

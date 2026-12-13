@@ -475,6 +475,8 @@ Servers, volumes, SSH keys and projects can be named by ID or by name; a name th
 - `xverctl container restart <app>`: Restart the instances of a container app
   - `--timeout duration`: how long --wait waits (default 15m0s)
   - `--wait`: wait until the app runs (or fails)
+- `xverctl container ssh <id-or-name> [-- <command...>]` (also `exec`, `shell`): Open an interactive shell or run a command inside a running container app
+  - `--no-tty`: Disable TTY allocation (useful when piping stdin/stdout)
 - `xverctl container update <app>`: Change the scaling, size, port, timeout, concurrency or command of a container app
   - `--arg stringArray`: an argument of the command (repeatable)
   - `--command stringArray`: the command instead of the image's entrypoint (repeat for each word)

@@ -55,7 +55,7 @@ domain, and containers:delete to delete an app.`,
   xverctl container delete web --yes`,
 	}
 	cmd.AddCommand(a.containerFeaturesCmd(), a.containerEnableCmd(), a.containerListCmd(), a.containerGetCmd(), a.containerDeployCmd(), a.containerUpdateCmd(),
-		a.containerEnvCmd(), a.containerRedeployCmd(), a.containerRestartCmd(), a.containerLogsCmd(), a.containerBuildsCmd(), a.containerUsageCmd(),
+		a.containerEnvCmd(), a.containerRedeployCmd(), a.containerRestartCmd(), a.containerLogsCmd(), a.containerSSHCmd(), a.containerBuildsCmd(), a.containerUsageCmd(),
 		a.containerDeleteCmd(), a.containerDomainCmd())
 	return cmd
 }

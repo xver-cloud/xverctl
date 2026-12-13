@@ -3,6 +3,7 @@ module github.com/xver-cloud/xverctl
 go 1.26.0
 
 require (
+	github.com/gorilla/websocket v1.5.3
 	github.com/modelcontextprotocol/go-sdk v1.8.0
 	github.com/spf13/cobra v1.10.1
 	github.com/spf13/pflag v1.0.9
