@@ -1,5 +1,7 @@
 # xverctl
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-xver-cloud-xverctl-a5afbe4b/badge.svg)](https://www.tensorblock.co/mcp/servers/github-xver-cloud-xverctl-a5afbe4b)
+
 [![Release](https://img.shields.io/github/v/release/xver-cloud/xverctl)](https://github.com/xver-cloud/xverctl/releases)
 [![CI](https://github.com/xver-cloud/xverctl/actions/workflows/ci.yml/badge.svg)](https://github.com/xver-cloud/xverctl/actions/workflows/ci.yml)
 [![Go Version](https://img.shields.io/github/go-mod/go-version/xver-cloud/xverctl)](go.mod)
