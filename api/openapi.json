@@ -2118,6 +2118,38 @@
         ],
         "type": "object"
       },
+      "CreateVPCNATGatewayRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "ip_mode": {
+            "enum": [
+              "random",
+              "reserved"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 63,
+            "minLength": 1,
+            "type": "string"
+          },
+          "plan_slug": {
+            "maxLength": 32,
+            "minLength": 1,
+            "type": "string"
+          },
+          "reserved_ip_id": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "plan_slug"
+        ],
+        "type": "object"
+      },
       "CreateVPCRequest": {
         "additionalProperties": false,
         "properties": {
@@ -4743,6 +4775,10 @@
             "description": "A sentence for people about reason; empty with no reason.",
             "type": "string"
           },
+          "nat_gateway_id": {
+            "description": "NAT Gateway ID when resource_type is nat_gateway.",
+            "type": "string"
+          },
           "reason": {
             "description": "Why guest or status is what it is; empty when all is well or still under way. retrying: the last try failed and it is tried again.",
             "enum": [
@@ -4753,6 +4789,10 @@
               "auto_setup_failed",
               "retrying"
             ],
+            "type": "string"
+          },
+          "resource_type": {
+            "description": "Resource kind when attached to a non-server resource, such as nat_gateway.",
             "type": "string"
           },
           "role": {
@@ -6210,6 +6250,37 @@
         },
         "type": "object"
       },
+      "UpdateVPCNATGatewayRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "ip_mode": {
+            "enum": [
+              "random",
+              "reserved"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 63,
+            "minLength": 1,
+            "type": "string"
+          },
+          "plan_slug": {
+            "maxLength": 32,
+            "minLength": 1,
+            "type": "string"
+          },
+          "reserve_current_ip": {
+            "type": "boolean"
+          },
+          "reserved_ip_id": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "UpdateVPCRequest": {
         "additionalProperties": false,
         "properties": {
@@ -6438,6 +6509,221 @@
         "required": [
           "data",
           "next_cursor"
+        ],
+        "type": "object"
+      },
+      "VPCNATGateway": {
+        "additionalProperties": true,
+        "properties": {
+          "activated_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "base_charges_this_month": {
+            "format": "double",
+            "type": "number"
+          },
+          "billed_overage_gb": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "charges_this_month": {
+            "format": "double",
+            "type": "number"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "cumulative_egress_bytes": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "egress_charges_this_month": {
+            "format": "double",
+            "type": "number"
+          },
+          "id": {
+            "type": "string"
+          },
+          "included_gb": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "ip_address": {
+            "format": "ipv4",
+            "type": "string"
+          },
+          "ip_mode": {
+            "enum": [
+              "random",
+              "reserved"
+            ],
+            "type": "string"
+          },
+          "last_error": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "period_egress_bytes": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/VPCNATPlan"
+          },
+          "plan_slug": {
+            "type": "string"
+          },
+          "previous_ip_address": {
+            "type": "string"
+          },
+          "reserved_ip_id": {
+            "format": "int64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "status": {
+            "enum": [
+              "provisioning",
+              "active",
+              "updating",
+              "deleting",
+              "deleted"
+            ],
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "vlan": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "vpc_id": {
+            "description": "The ID of a VPC: digits.",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "vpc_id",
+          "name",
+          "ip_address",
+          "previous_ip_address",
+          "vlan",
+          "ip_mode",
+          "reserved_ip_id",
+          "plan_slug",
+          "status",
+          "cumulative_egress_bytes",
+          "period_egress_bytes",
+          "included_gb",
+          "billed_overage_gb",
+          "base_charges_this_month",
+          "egress_charges_this_month",
+          "charges_this_month",
+          "last_error",
+          "activated_at",
+          "created_at",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "VPCNATPlan": {
+        "additionalProperties": true,
+        "properties": {
+          "available": {
+            "type": "boolean"
+          },
+          "hourly_price": {
+            "format": "double",
+            "type": "number"
+          },
+          "included_gb": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "monthly_cap": {
+            "format": "double",
+            "type": "number"
+          },
+          "name": {
+            "type": "string"
+          },
+          "overage_tiers": {
+            "items": {
+              "$ref": "#/components/schemas/VPCNATPlanTier"
+            },
+            "type": "array"
+          },
+          "priority": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "recommend": {
+            "type": "boolean"
+          },
+          "slug": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "hourly_price",
+          "monthly_cap",
+          "included_gb",
+          "overage_tiers",
+          "available",
+          "recommend",
+          "priority"
+        ],
+        "type": "object"
+      },
+      "VPCNATPlanList": {
+        "additionalProperties": true,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/VPCNATPlan"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "VPCNATPlanTier": {
+        "additionalProperties": true,
+        "properties": {
+          "rate_per_gb": {
+            "format": "double",
+            "type": "number"
+          },
+          "up_to_gb": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "up_to_gb",
+          "rate_per_gb"
         ],
         "type": "object"
       },
@@ -12090,6 +12376,32 @@
         "x-required-scope": "servers:manage"
       }
     },
+    "/vpcs/nat-plans": {
+      "get": {
+        "description": "Plans include hourly base fee, monthly cap, included GiB, and tiered overage pricing.",
+        "operationId": "listVPCNATPlans",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VPCNATPlanList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "List available VPC NAT Gateway plans",
+        "tags": [
+          "vpcs"
+        ],
+        "x-required-scope": "servers:read"
+      }
+    },
     "/vpcs/{vpc_id}": {
       "delete": {
         "description": "Delete its subnets first. The Default VPC cannot be deleted.",
@@ -12241,6 +12553,169 @@
           "vpcs"
         ],
         "x-required-scope": "servers:read"
+      }
+    },
+    "/vpcs/{vpc_id}/nat-gateway": {
+      "delete": {
+        "description": "Removes outbound NAT egress for the VPC. Random IPs return to the pool; Reserved IPs stay unassigned in the account.",
+        "operationId": "deleteVPCNATGateway",
+        "parameters": [
+          {
+            "description": "The ID of a VPC: digits.",
+            "in": "path",
+            "name": "vpc_id",
+            "required": true,
+            "schema": {
+              "description": "The ID of a VPC: digits.",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Delete a VPC NAT Gateway",
+        "tags": [
+          "vpcs"
+        ],
+        "x-destructive": true,
+        "x-required-scope": "servers:delete"
+      },
+      "get": {
+        "operationId": "getVPCNATGateway",
+        "parameters": [
+          {
+            "description": "The ID of a VPC: digits.",
+            "in": "path",
+            "name": "vpc_id",
+            "required": true,
+            "schema": {
+              "description": "The ID of a VPC: digits.",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VPCNATGateway"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Get the VPC NAT Gateway",
+        "tags": [
+          "vpcs"
+        ],
+        "x-required-scope": "servers:read"
+      },
+      "patch": {
+        "description": "Rename, change billing plan, promote a random IP to a Reserved IP, or swap the public IPv4.",
+        "operationId": "updateVPCNATGateway",
+        "parameters": [
+          {
+            "description": "The ID of a VPC: digits.",
+            "in": "path",
+            "name": "vpc_id",
+            "required": true,
+            "schema": {
+              "description": "The ID of a VPC: digits.",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateVPCNATGatewayRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VPCNATGateway"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Update a VPC NAT Gateway",
+        "tags": [
+          "vpcs"
+        ],
+        "x-required-scope": "servers:manage"
+      },
+      "post": {
+        "description": "Provides outbound internet egress through a VLAN 601/602 public IPv4 (free random or pinned Reserved IP).",
+        "operationId": "createVPCNATGateway",
+        "parameters": [
+          {
+            "description": "The ID of a VPC: digits.",
+            "in": "path",
+            "name": "vpc_id",
+            "required": true,
+            "schema": {
+              "description": "The ID of a VPC: digits.",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateVPCNATGatewayRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VPCNATGateway"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Create a NAT Gateway for a VPC",
+        "tags": [
+          "vpcs"
+        ],
+        "x-required-scope": "servers:manage"
       }
     },
     "/vpcs/{vpc_id}/security-groups": {
