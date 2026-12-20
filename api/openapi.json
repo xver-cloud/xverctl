@@ -503,6 +503,25 @@
         ],
         "type": "object"
       },
+      "AttachVPCRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "private_ip": {
+            "description": "An address of the subnet; the first free one when left out.",
+            "format": "ipv4",
+            "type": "string"
+          },
+          "subnet_id": {
+            "description": "A subnet of a VPC in the server's project.",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "subnet_id"
+        ],
+        "type": "object"
+      },
       "AttachVolumeRequest": {
         "additionalProperties": false,
         "properties": {
@@ -1524,6 +1543,30 @@
         ],
         "type": "object"
       },
+      "ContainerExecTicket": {
+        "additionalProperties": true,
+        "properties": {
+          "expires_in": {
+            "description": "Ticket lifetime in seconds.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "ticket": {
+            "description": "Single-use ticket for the container exec WebSocket.",
+            "type": "string"
+          },
+          "ws_url": {
+            "description": "WebSocket URL to open an interactive shell or run a command in the container.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticket",
+          "ws_url",
+          "expires_in"
+        ],
+        "type": "object"
+      },
       "ContainerFeatures": {
         "additionalProperties": true,
         "properties": {
@@ -2072,6 +2115,47 @@
         "required": [
           "name",
           "permission"
+        ],
+        "type": "object"
+      },
+      "CreateVPCRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 63,
+            "minLength": 1,
+            "type": "string"
+          },
+          "project_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "CreateVPCSubnetRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 63,
+            "minLength": 1,
+            "type": "string"
+          },
+          "prefix_length": {
+            "default": 24,
+            "description": "The size of the subnet: /24 (254 addresses) to /28.",
+            "format": "int64",
+            "maximum": 28,
+            "minimum": 24,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name"
         ],
         "type": "object"
       },
@@ -3028,6 +3112,20 @@
         },
         "required": [
           "keep"
+        ],
+        "type": "object"
+      },
+      "LinkVPCSecurityGroupRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "security_group_id": {
+            "description": "A security group of the VPC's owner.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "security_group_id"
         ],
         "type": "object"
       },
@@ -4033,6 +4131,25 @@
         ],
         "type": "object"
       },
+      "OrderVPCSecurityGroupsRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "security_group_ids": {
+            "description": "Every security group linked to the VPC, in the order to apply them.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 5,
+            "type": "array",
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "security_group_ids"
+        ],
+        "type": "object"
+      },
       "Plan": {
         "additionalProperties": true,
         "properties": {
@@ -4286,7 +4403,7 @@
             "type": "integer"
           },
           "reason": {
-            "description": "server_cannot_attach: not_found, other_project, installing, ended or full. rollback_unavailable: why the run cannot be rolled back.",
+            "description": "server_cannot_attach: not_found, other_project, installing, ended or full. rollback_unavailable: why the run cannot be rolled back. conflict, quota_exceeded and resource_busy of a VPC: such as vpc_not_empty, subnet_in_use, subnet_limit or vpc_attachment_busy.",
             "type": "string"
           },
           "request_id": {
@@ -4892,6 +5009,11 @@
               "null"
             ]
           },
+          "private_nic_limit": {
+            "description": "How many private NICs the server may have for its vCPU: its private network on net1 (while private_ipv4 is not null) and its NICs in VPC subnets.",
+            "format": "int64",
+            "type": "integer"
+          },
           "project_id": {
             "format": "uuid",
             "type": "string"
@@ -4935,6 +5057,13 @@
           "vcpu": {
             "format": "int64",
             "type": "integer"
+          },
+          "vpc_attachments": {
+            "description": "The server's NICs in subnets of VPCs, in NIC order; see listServerVPCAttachments.",
+            "items": {
+              "$ref": "#/components/schemas/ServerVPCAttachment"
+            },
+            "type": "array"
           }
         },
         "required": [
@@ -5192,6 +5321,126 @@
         "required": [
           "username",
           "password"
+        ],
+        "type": "object"
+      },
+      "ServerVPCAttachment": {
+        "additionalProperties": true,
+        "properties": {
+          "detail": {
+            "description": "Why the last try to plug or unplug the NIC failed, for people; empty otherwise. It is tried again.",
+            "type": "string"
+          },
+          "gateway": {
+            "format": "ipv4",
+            "type": "string"
+          },
+          "guest_state": {
+            "description": "What giving the server its address on the NIC came to: configured; agent_unreachable (the server is off or runs no guest agent; tried again every few minutes); unsupported_os or failed (configure the address in the server); not_applicable; empty until the first try.",
+            "type": "string"
+          },
+          "id": {
+            "description": "The ID of a server's NIC in a subnet: digits.",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "type": "string"
+          },
+          "nic": {
+            "description": "Where the NIC is on the server: net16 to net31, one per subnet, the lowest free one when it was added; net1 for the subnet a server without a public IPv4 was created in, which it keeps for life.",
+            "type": "string"
+          },
+          "private_ip": {
+            "format": "ipv4",
+            "type": "string"
+          },
+          "routes": {
+            "description": "What the server routes through gateway: the VPC's block.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "rules": {
+            "$ref": "#/components/schemas/VPCRules"
+          },
+          "state": {
+            "description": "Poll every 2-3 seconds while attaching or detaching.",
+            "enum": [
+              "attaching",
+              "attached",
+              "detaching"
+            ],
+            "type": "string"
+          },
+          "subnet_cidr": {
+            "type": "string"
+          },
+          "subnet_id": {
+            "description": "The ID of a subnet: digits.",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "type": "string"
+          },
+          "subnet_name": {
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "vpc_id": {
+            "description": "The ID of a VPC: digits.",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "type": "string"
+          },
+          "vpc_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "nic",
+          "vpc_id",
+          "vpc_name",
+          "subnet_id",
+          "subnet_name",
+          "subnet_cidr",
+          "gateway",
+          "routes",
+          "private_ip",
+          "state",
+          "detail",
+          "guest_state",
+          "rules",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "ServerVPCAttachmentList": {
+        "additionalProperties": true,
+        "properties": {
+          "data": {
+            "description": "In NIC order.",
+            "items": {
+              "$ref": "#/components/schemas/ServerVPCAttachment"
+            },
+            "type": "array"
+          },
+          "next_cursor": {
+            "description": "Always null.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "private_nic_limit": {
+            "description": "As private_nic_limit of the server.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "data",
+          "private_nic_limit",
+          "next_cursor"
         ],
         "type": "object"
       },
@@ -5961,6 +6210,20 @@
         },
         "type": "object"
       },
+      "UpdateVPCRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 63,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
       "UsagePoint": {
         "additionalProperties": true,
         "properties": {
@@ -5976,6 +6239,349 @@
         "required": [
           "at",
           "bytes"
+        ],
+        "type": "object"
+      },
+      "VPC": {
+        "additionalProperties": true,
+        "properties": {
+          "access": {
+            "enum": [
+              "none",
+              "read",
+              "manage",
+              "delete"
+            ],
+            "type": "string"
+          },
+          "block_cidr": {
+            "description": "The block its subnets are carved from, picked by the platform; null for the Default VPC.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "description": "The ID of a VPC: digits.",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "type": "string"
+          },
+          "is_default": {
+            "description": "The Default VPC is the account's private network: it is made on first use, has one subnet, takes no security groups and cannot be deleted.",
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "project_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "deleting"
+            ],
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "project_id",
+          "name",
+          "block_cidr",
+          "is_default",
+          "status",
+          "access",
+          "created_at",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "VPCAttachment": {
+        "additionalProperties": true,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "detail": {
+            "description": "Why the last try to plug or unplug the NIC failed, for people; empty otherwise.",
+            "type": "string"
+          },
+          "guest_state": {
+            "description": "As guest_state of a server's NIC; empty in the Default VPC.",
+            "type": "string"
+          },
+          "id": {
+            "description": "The server's NIC in the subnet; null in the Default VPC.",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "type": "string"
+          },
+          "nic": {
+            "description": "Where the NIC is on the server (net16 to net31, or net1); null in the Default VPC.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "private_ip": {
+            "format": "ipv4",
+            "type": "string"
+          },
+          "rules": {
+            "$ref": "#/components/schemas/VPCRules"
+          },
+          "server_id": {
+            "description": "null when the token cannot see the server",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "server_name": {
+            "description": "The hostname; null when the token cannot see the server.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "enum": [
+              "attaching",
+              "attached",
+              "detaching"
+            ],
+            "type": "string"
+          },
+          "subnet_id": {
+            "description": "null in the Default VPC.",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "type": "string"
+          },
+          "subnet_name": {
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "nic",
+          "subnet_id",
+          "subnet_name",
+          "server_id",
+          "server_name",
+          "private_ip",
+          "state",
+          "detail",
+          "guest_state",
+          "rules",
+          "created_at",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "VPCAttachmentList": {
+        "additionalProperties": true,
+        "properties": {
+          "data": {
+            "description": "One per NIC: a server with NICs in two subnets of the VPC is there twice. The Default VPC's are the project's servers in the account's private network.",
+            "items": {
+              "$ref": "#/components/schemas/VPCAttachment"
+            },
+            "type": "array"
+          },
+          "next_cursor": {
+            "description": "Always null.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "data",
+          "next_cursor"
+        ],
+        "type": "object"
+      },
+      "VPCList": {
+        "additionalProperties": true,
+        "properties": {
+          "data": {
+            "description": "The Default VPC first, then oldest first.",
+            "items": {
+              "$ref": "#/components/schemas/VPC"
+            },
+            "type": "array"
+          },
+          "next_cursor": {
+            "description": "Always null.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "data",
+          "next_cursor"
+        ],
+        "type": "object"
+      },
+      "VPCRules": {
+        "additionalProperties": true,
+        "properties": {
+          "detail": {
+            "description": "Why they failed, for people; empty otherwise.",
+            "type": "string"
+          },
+          "state": {
+            "description": "applied once the VPC's current rules were read back from the server.",
+            "enum": [
+              "applied",
+              "pending",
+              "failed"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "detail"
+        ],
+        "type": "object"
+      },
+      "VPCSecurityGroup": {
+        "additionalProperties": true,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "position": {
+            "description": "1 is applied first.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "security_group_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "security_group_id",
+          "name",
+          "position"
+        ],
+        "type": "object"
+      },
+      "VPCSecurityGroupList": {
+        "additionalProperties": true,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/VPCSecurityGroup"
+            },
+            "type": "array"
+          },
+          "next_cursor": {
+            "description": "Always null.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "data",
+          "next_cursor"
+        ],
+        "type": "object"
+      },
+      "VPCSubnet": {
+        "additionalProperties": true,
+        "properties": {
+          "cidr": {
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "gateway": {
+            "format": "ipv4",
+            "type": "string"
+          },
+          "id": {
+            "description": "null for the one subnet of the Default VPC, which no request names.",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "type": "string"
+          },
+          "is_default": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "description": "Only active subnets accept attachments. Deleting subnets retain their allocations until cleanup.",
+            "enum": [
+              "provisioning",
+              "active",
+              "deleting"
+            ],
+            "type": "string"
+          },
+          "vpc_id": {
+            "description": "The ID of a VPC: digits.",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "vpc_id",
+          "name",
+          "cidr",
+          "gateway",
+          "is_default",
+          "status",
+          "created_at"
+        ],
+        "type": "object"
+      },
+      "VPCSubnetList": {
+        "additionalProperties": true,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/VPCSubnet"
+            },
+            "type": "array"
+          },
+          "next_cursor": {
+            "description": "Always null.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "data",
+          "next_cursor"
         ],
         "type": "object"
       },
@@ -6922,6 +7528,44 @@
           }
         },
         "summary": "Replace the environment variables of a container app",
+        "tags": [
+          "containers"
+        ],
+        "x-required-scope": "containers:manage"
+      }
+    },
+    "/containers/{container_id}/exec/ticket": {
+      "post": {
+        "operationId": "createContainerExecTicket",
+        "parameters": [
+          {
+            "description": "The ID of a container app: 26 letters and digits.",
+            "in": "path",
+            "name": "container_id",
+            "required": true,
+            "schema": {
+              "description": "The ID of a container app: 26 letters and digits.",
+              "pattern": "^[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContainerExecTicket"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Create a single-use WebSocket exec ticket for a container app",
         "tags": [
           "containers"
         ],
@@ -9557,6 +10201,36 @@
         "x-required-scope": "servers:password"
       }
     },
+    "/servers/{server_id}/private-network": {
+      "delete": {
+        "description": "net1 carries nothing from then on and its address is free: private_ipv4 of the server turns null. Only a server with a public IPv4 (public_ipv4_required), and not one named after its subnet (named_by_private_ipv4). Re-applying the private network in the console adds it back.",
+        "operationId": "removeServerPrivateNetwork",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "server_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Accepted"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Take a server out of the account's private network, live",
+        "tags": [
+          "vpcs"
+        ],
+        "x-required-scope": "servers:manage"
+      }
+    },
     "/servers/{server_id}/reboot": {
       "post": {
         "operationId": "rebootServer",
@@ -9847,6 +10521,194 @@
           "servers"
         ],
         "x-required-scope": "servers:manage"
+      }
+    },
+    "/servers/{server_id}/vpc-attachments": {
+      "get": {
+        "operationId": "listServerVPCAttachments",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "server_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServerVPCAttachmentList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "List a server's NICs in subnets of VPCs",
+        "tags": [
+          "vpcs"
+        ],
+        "x-required-scope": "servers:read"
+      },
+      "post": {
+        "description": "One NIC per subnet, on the lowest free NIC from net16, up to private_nic_limit of the server, its private network on net1 counted. Poll getServerVPCAttachment until it is attached. Asking again for the NIC the server has in that subnet answers it.",
+        "operationId": "attachServerToVPC",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "server_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttachVPCRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ServerVPCAttachment"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Give a server a NIC in a subnet of a VPC, live",
+        "tags": [
+          "vpcs"
+        ],
+        "x-required-scope": "servers:manage"
+      }
+    },
+    "/servers/{server_id}/vpc-attachments/{attachment_id}": {
+      "delete": {
+        "description": "Its address is free once the NIC is gone. A server without a public IPv4 keeps the NIC it is named after (named_by_private_ipv4).",
+        "operationId": "detachServerFromVPC",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "server_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The ID of a server's NIC in a subnet: digits.",
+            "in": "path",
+            "name": "attachment_id",
+            "required": true,
+            "schema": {
+              "description": "The ID of a server's NIC in a subnet: digits.",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ServerVPCAttachment"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Remove a server's NIC from a subnet of a VPC, live",
+        "tags": [
+          "vpcs"
+        ],
+        "x-required-scope": "servers:manage"
+      },
+      "get": {
+        "operationId": "getServerVPCAttachment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "server_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The ID of a server's NIC in a subnet: digits.",
+            "in": "path",
+            "name": "attachment_id",
+            "required": true,
+            "schema": {
+              "description": "The ID of a server's NIC in a subnet: digits.",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServerVPCAttachment"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Get a server's NIC in a subnet of a VPC",
+        "tags": [
+          "vpcs"
+        ],
+        "x-required-scope": "servers:read"
       }
     },
     "/ssh-keys": {
@@ -11131,6 +11993,577 @@
         ],
         "x-required-scope": "volumes:manage"
       }
+    },
+    "/vpcs": {
+      "get": {
+        "description": "The Default VPC of the project's owner is made on first use.",
+        "operationId": "listVPCs",
+        "parameters": [
+          {
+            "description": "May be left out when the token has one project; with more it is project_required.",
+            "explode": false,
+            "in": "query",
+            "name": "project_id",
+            "schema": {
+              "description": "May be left out when the token has one project; with more it is project_required.",
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VPCList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "List the VPCs of a project",
+        "tags": [
+          "vpcs"
+        ],
+        "x-required-scope": "servers:read"
+      },
+      "post": {
+        "description": "The platform picks its block (a /21). Add subnets, then attach servers to them. VPCs are free.",
+        "operationId": "createVPC",
+        "parameters": [
+          {
+            "description": "Random, such as a UUID. Needed by every request that starts work, not by a dry run. The same key with the same request gets the same answer for 24 hours; with another request it is idempotency_mismatch.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "description": "Random, such as a UUID. Needed by every request that starts work, not by a dry run. The same key with the same request gets the same answer for 24 hours; with another request it is idempotency_mismatch.",
+              "maxLength": 100,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateVPCRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VPC"
+                }
+              }
+            },
+            "description": "Created",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "description": "The operation.",
+                  "format": "uri-reference",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Create a VPC",
+        "tags": [
+          "vpcs"
+        ],
+        "x-required-scope": "servers:manage"
+      }
+    },
+    "/vpcs/{vpc_id}": {
+      "delete": {
+        "description": "Delete its subnets first. The Default VPC cannot be deleted.",
+        "operationId": "deleteVPC",
+        "parameters": [
+          {
+            "description": "The ID of a VPC: digits.",
+            "in": "path",
+            "name": "vpc_id",
+            "required": true,
+            "schema": {
+              "description": "The ID of a VPC: digits.",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Delete a VPC",
+        "tags": [
+          "vpcs"
+        ],
+        "x-destructive": true,
+        "x-required-scope": "servers:delete"
+      },
+      "get": {
+        "operationId": "getVPC",
+        "parameters": [
+          {
+            "description": "The ID of a VPC: digits.",
+            "in": "path",
+            "name": "vpc_id",
+            "required": true,
+            "schema": {
+              "description": "The ID of a VPC: digits.",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VPC"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Get a VPC",
+        "tags": [
+          "vpcs"
+        ],
+        "x-required-scope": "servers:read"
+      },
+      "patch": {
+        "operationId": "updateVPC",
+        "parameters": [
+          {
+            "description": "The ID of a VPC: digits.",
+            "in": "path",
+            "name": "vpc_id",
+            "required": true,
+            "schema": {
+              "description": "The ID of a VPC: digits.",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateVPCRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VPC"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Rename a VPC",
+        "tags": [
+          "vpcs"
+        ],
+        "x-required-scope": "servers:manage"
+      }
+    },
+    "/vpcs/{vpc_id}/attachments": {
+      "get": {
+        "operationId": "listVPCAttachments",
+        "parameters": [
+          {
+            "description": "The ID of a VPC: digits.",
+            "in": "path",
+            "name": "vpc_id",
+            "required": true,
+            "schema": {
+              "description": "The ID of a VPC: digits.",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VPCAttachmentList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "List the servers in a VPC, with where their rules are",
+        "tags": [
+          "vpcs"
+        ],
+        "x-required-scope": "servers:read"
+      }
+    },
+    "/vpcs/{vpc_id}/security-groups": {
+      "get": {
+        "description": "Their inbound rules apply to the private NIC of every server in the VPC, in order, before the server's own subnet is let in and everything else dropped.",
+        "operationId": "listVPCSecurityGroups",
+        "parameters": [
+          {
+            "description": "The ID of a VPC: digits.",
+            "in": "path",
+            "name": "vpc_id",
+            "required": true,
+            "schema": {
+              "description": "The ID of a VPC: digits.",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VPCSecurityGroupList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "List the security groups linked to a VPC, in order",
+        "tags": [
+          "vpcs"
+        ],
+        "x-required-scope": "servers:read"
+      },
+      "post": {
+        "description": "The VPC's servers take its rules in the background; see rules in listVPCAttachments.",
+        "operationId": "linkVPCSecurityGroup",
+        "parameters": [
+          {
+            "description": "The ID of a VPC: digits.",
+            "in": "path",
+            "name": "vpc_id",
+            "required": true,
+            "schema": {
+              "description": "The ID of a VPC: digits.",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkVPCSecurityGroupRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VPCSecurityGroup"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Link a security group to a VPC, last in order",
+        "tags": [
+          "vpcs"
+        ],
+        "x-required-scope": "servers:manage"
+      },
+      "put": {
+        "operationId": "orderVPCSecurityGroups",
+        "parameters": [
+          {
+            "description": "The ID of a VPC: digits.",
+            "in": "path",
+            "name": "vpc_id",
+            "required": true,
+            "schema": {
+              "description": "The ID of a VPC: digits.",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderVPCSecurityGroupsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VPCSecurityGroupList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Put the security groups of a VPC in a new order",
+        "tags": [
+          "vpcs"
+        ],
+        "x-required-scope": "servers:manage"
+      }
+    },
+    "/vpcs/{vpc_id}/security-groups/{security_group_id}": {
+      "delete": {
+        "operationId": "unlinkVPCSecurityGroup",
+        "parameters": [
+          {
+            "description": "The ID of a VPC: digits.",
+            "in": "path",
+            "name": "vpc_id",
+            "required": true,
+            "schema": {
+              "description": "The ID of a VPC: digits.",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "security_group_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Unlink a security group from a VPC",
+        "tags": [
+          "vpcs"
+        ],
+        "x-required-scope": "servers:manage"
+      }
+    },
+    "/vpcs/{vpc_id}/subnets": {
+      "get": {
+        "operationId": "listVPCSubnets",
+        "parameters": [
+          {
+            "description": "The ID of a VPC: digits.",
+            "in": "path",
+            "name": "vpc_id",
+            "required": true,
+            "schema": {
+              "description": "The ID of a VPC: digits.",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VPCSubnetList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "List the subnets of a VPC",
+        "tags": [
+          "vpcs"
+        ],
+        "x-required-scope": "servers:read"
+      },
+      "post": {
+        "description": "It is carved from the VPC's block. The Default VPC has one subnet only.",
+        "operationId": "createVPCSubnet",
+        "parameters": [
+          {
+            "description": "The ID of a VPC: digits.",
+            "in": "path",
+            "name": "vpc_id",
+            "required": true,
+            "schema": {
+              "description": "The ID of a VPC: digits.",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Random, such as a UUID. Needed by every request that starts work, not by a dry run. The same key with the same request gets the same answer for 24 hours; with another request it is idempotency_mismatch.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "description": "Random, such as a UUID. Needed by every request that starts work, not by a dry run. The same key with the same request gets the same answer for 24 hours; with another request it is idempotency_mismatch.",
+              "maxLength": 100,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateVPCSubnetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VPCSubnet"
+                }
+              }
+            },
+            "description": "Created",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "description": "The operation.",
+                  "format": "uri-reference",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Add a subnet to a VPC",
+        "tags": [
+          "vpcs"
+        ],
+        "x-required-scope": "servers:manage"
+      }
+    },
+    "/vpcs/{vpc_id}/subnets/{subnet_id}": {
+      "delete": {
+        "description": "Detach its servers first. Until its network is removed from the nodes, listVPCSubnets shows it deleting.",
+        "operationId": "deleteVPCSubnet",
+        "parameters": [
+          {
+            "description": "The ID of a VPC: digits.",
+            "in": "path",
+            "name": "vpc_id",
+            "required": true,
+            "schema": {
+              "description": "The ID of a VPC: digits.",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The ID of a subnet: digits.",
+            "in": "path",
+            "name": "subnet_id",
+            "required": true,
+            "schema": {
+              "description": "The ID of a subnet: digits.",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Delete a subnet of a VPC",
+        "tags": [
+          "vpcs"
+        ],
+        "x-destructive": true,
+        "x-required-scope": "servers:delete"
+      }
     }
   },
   "security": [
@@ -11173,6 +12606,9 @@
     },
     {
       "name": "reserved-ips"
+    },
+    {
+      "name": "vpcs"
     },
     {
       "name": "storage"
