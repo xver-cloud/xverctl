@@ -26,6 +26,15 @@
       }
     },
     "schemas": {
+      "AcceptVPCPeeringRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "auto_add_routes": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "AddDomainRequest": {
         "additionalProperties": false,
         "properties": {
@@ -2150,6 +2159,35 @@
         ],
         "type": "object"
       },
+      "CreateVPCPeeringRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "accepter_project_id": {
+            "type": "string"
+          },
+          "accepter_vpc_id": {
+            "description": "The ID of a VPC: digits.",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "type": "string"
+          },
+          "auto_accept": {
+            "type": "boolean"
+          },
+          "auto_add_routes": {
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 63,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "accepter_vpc_id"
+        ],
+        "type": "object"
+      },
       "CreateVPCRequest": {
         "additionalProperties": false,
         "properties": {
@@ -2165,6 +2203,55 @@
         },
         "required": [
           "project_id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "CreateVPCRouteRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "maxLength": 120,
+            "type": "string"
+          },
+          "destination_cidr": {
+            "type": "string"
+          },
+          "target_attachment_id": {
+            "type": "string"
+          },
+          "target_nat_gateway_id": {
+            "type": "string"
+          },
+          "target_peering_id": {
+            "type": "string"
+          },
+          "target_type": {
+            "enum": [
+              "nat_gateway",
+              "peering",
+              "instance",
+              "blackhole"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "destination_cidr",
+          "target_type"
+        ],
+        "type": "object"
+      },
+      "CreateVPCRouteTableRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 63,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
           "name"
         ],
         "type": "object"
@@ -5505,6 +5592,23 @@
         ],
         "type": "object"
       },
+      "SetVPCRouteTableAssociationsRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "subnet_ids": {
+            "items": {
+              "description": "The ID of a subnet: digits.",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "subnet_ids"
+        ],
+        "type": "object"
+      },
       "SshKey": {
         "additionalProperties": true,
         "properties": {
@@ -6295,6 +6399,20 @@
         ],
         "type": "object"
       },
+      "UpdateVPCRouteTableRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 63,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
       "UsagePoint": {
         "additionalProperties": true,
         "properties": {
@@ -6724,6 +6842,291 @@
         "required": [
           "up_to_gb",
           "rate_per_gb"
+        ],
+        "type": "object"
+      },
+      "VPCPeering": {
+        "additionalProperties": true,
+        "properties": {
+          "accepted_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "accepter_block_cidr": {
+            "type": "string"
+          },
+          "accepter_project_id": {
+            "type": "string"
+          },
+          "accepter_vpc_id": {
+            "description": "The ID of a VPC: digits.",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "type": "string"
+          },
+          "accepter_vpc_name": {
+            "type": "string"
+          },
+          "activated_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "direction": {
+            "enum": [
+              "outbound",
+              "inbound"
+            ],
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "requester_block_cidr": {
+            "type": "string"
+          },
+          "requester_project_id": {
+            "type": "string"
+          },
+          "requester_vpc_id": {
+            "description": "The ID of a VPC: digits.",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "type": "string"
+          },
+          "requester_vpc_name": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pending_acceptance",
+              "provisioning",
+              "active",
+              "deleting",
+              "rejected",
+              "deleted"
+            ],
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "requester_vpc_id",
+          "requester_vpc_name",
+          "requester_block_cidr",
+          "requester_project_id",
+          "accepter_vpc_id",
+          "accepter_vpc_name",
+          "accepter_block_cidr",
+          "accepter_project_id",
+          "direction",
+          "status",
+          "accepted_at",
+          "activated_at",
+          "created_at",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "VPCPeeringList": {
+        "additionalProperties": true,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/VPCPeering"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "VPCRoute": {
+        "additionalProperties": true,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "destination_cidr": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "is_system": {
+            "type": "boolean"
+          },
+          "route_table_id": {
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "active",
+              "provisioning",
+              "blackhole"
+            ],
+            "type": "string"
+          },
+          "target_attachment_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "target_label": {
+            "type": "string"
+          },
+          "target_nat_gateway_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "target_peering_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "target_type": {
+            "enum": [
+              "local",
+              "nat_gateway",
+              "peering",
+              "instance",
+              "blackhole"
+            ],
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "route_table_id",
+          "destination_cidr",
+          "target_type",
+          "target_nat_gateway_id",
+          "target_peering_id",
+          "target_attachment_id",
+          "target_label",
+          "state",
+          "description",
+          "is_system",
+          "created_at",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "VPCRouteTable": {
+        "additionalProperties": true,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "effective_subnet_ids": {
+            "items": {
+              "description": "The ID of a subnet: digits.",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "id": {
+            "type": "string"
+          },
+          "is_main": {
+            "type": "boolean"
+          },
+          "last_error": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "reconcile_status": {
+            "enum": [
+              "synced",
+              "pending",
+              "failed"
+            ],
+            "type": "string"
+          },
+          "routes": {
+            "items": {
+              "$ref": "#/components/schemas/VPCRoute"
+            },
+            "type": "array"
+          },
+          "subnet_ids": {
+            "items": {
+              "description": "The ID of a subnet: digits.",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "vpc_id": {
+            "description": "The ID of a VPC: digits.",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "vpc_id",
+          "name",
+          "is_main",
+          "subnet_ids",
+          "effective_subnet_ids",
+          "routes",
+          "reconcile_status",
+          "last_error",
+          "created_at",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "VPCRouteTableList": {
+        "additionalProperties": true,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/VPCRouteTable"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "data"
         ],
         "type": "object"
       },
@@ -12716,6 +13119,694 @@
           "vpcs"
         ],
         "x-required-scope": "servers:manage"
+      }
+    },
+    "/vpcs/{vpc_id}/peerings": {
+      "get": {
+        "operationId": "listVPCPeerings",
+        "parameters": [
+          {
+            "description": "The ID of a VPC: digits.",
+            "in": "path",
+            "name": "vpc_id",
+            "required": true,
+            "schema": {
+              "description": "The ID of a VPC: digits.",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VPCPeeringList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "List VPC peering connections",
+        "tags": [
+          "vpcs"
+        ],
+        "x-required-scope": "servers:read"
+      },
+      "post": {
+        "description": "Connects two custom VPCs across VRF boundaries. Same-project or managed targets auto-accept by default.",
+        "operationId": "createVPCPeering",
+        "parameters": [
+          {
+            "description": "The ID of a VPC: digits.",
+            "in": "path",
+            "name": "vpc_id",
+            "required": true,
+            "schema": {
+              "description": "The ID of a VPC: digits.",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateVPCPeeringRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VPCPeering"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Create a VPC peering connection",
+        "tags": [
+          "vpcs"
+        ],
+        "x-required-scope": "servers:manage"
+      }
+    },
+    "/vpcs/{vpc_id}/peerings/{peering_id}": {
+      "delete": {
+        "description": "Removes routes referencing this peering and tears down cross-VRF routing.",
+        "operationId": "deleteVPCPeering",
+        "parameters": [
+          {
+            "description": "The ID of a VPC: digits.",
+            "in": "path",
+            "name": "vpc_id",
+            "required": true,
+            "schema": {
+              "description": "The ID of a VPC: digits.",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The ID of a VPC peering: digits.",
+            "in": "path",
+            "name": "peering_id",
+            "required": true,
+            "schema": {
+              "description": "The ID of a VPC peering: digits.",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Delete a VPC peering connection",
+        "tags": [
+          "vpcs"
+        ],
+        "x-destructive": true,
+        "x-required-scope": "servers:delete"
+      },
+      "get": {
+        "operationId": "getVPCPeering",
+        "parameters": [
+          {
+            "description": "The ID of a VPC: digits.",
+            "in": "path",
+            "name": "vpc_id",
+            "required": true,
+            "schema": {
+              "description": "The ID of a VPC: digits.",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The ID of a VPC peering: digits.",
+            "in": "path",
+            "name": "peering_id",
+            "required": true,
+            "schema": {
+              "description": "The ID of a VPC peering: digits.",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VPCPeering"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Get a VPC peering connection",
+        "tags": [
+          "vpcs"
+        ],
+        "x-required-scope": "servers:read"
+      }
+    },
+    "/vpcs/{vpc_id}/peerings/{peering_id}/accept": {
+      "post": {
+        "operationId": "acceptVPCPeering",
+        "parameters": [
+          {
+            "description": "The ID of a VPC: digits.",
+            "in": "path",
+            "name": "vpc_id",
+            "required": true,
+            "schema": {
+              "description": "The ID of a VPC: digits.",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The ID of a VPC peering: digits.",
+            "in": "path",
+            "name": "peering_id",
+            "required": true,
+            "schema": {
+              "description": "The ID of a VPC peering: digits.",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptVPCPeeringRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VPCPeering"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Accept a pending VPC peering connection",
+        "tags": [
+          "vpcs"
+        ],
+        "x-required-scope": "servers:manage"
+      }
+    },
+    "/vpcs/{vpc_id}/peerings/{peering_id}/reject": {
+      "post": {
+        "operationId": "rejectVPCPeering",
+        "parameters": [
+          {
+            "description": "The ID of a VPC: digits.",
+            "in": "path",
+            "name": "vpc_id",
+            "required": true,
+            "schema": {
+              "description": "The ID of a VPC: digits.",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The ID of a VPC peering: digits.",
+            "in": "path",
+            "name": "peering_id",
+            "required": true,
+            "schema": {
+              "description": "The ID of a VPC peering: digits.",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VPCPeering"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Reject a pending VPC peering connection",
+        "tags": [
+          "vpcs"
+        ],
+        "x-required-scope": "servers:manage"
+      }
+    },
+    "/vpcs/{vpc_id}/route-tables": {
+      "get": {
+        "operationId": "listVPCRouteTables",
+        "parameters": [
+          {
+            "description": "The ID of a VPC: digits.",
+            "in": "path",
+            "name": "vpc_id",
+            "required": true,
+            "schema": {
+              "description": "The ID of a VPC: digits.",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VPCRouteTableList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "List route tables of a VPC",
+        "tags": [
+          "vpcs"
+        ],
+        "x-required-scope": "servers:read"
+      },
+      "post": {
+        "operationId": "createVPCRouteTable",
+        "parameters": [
+          {
+            "description": "The ID of a VPC: digits.",
+            "in": "path",
+            "name": "vpc_id",
+            "required": true,
+            "schema": {
+              "description": "The ID of a VPC: digits.",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateVPCRouteTableRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VPCRouteTable"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Create a custom route table in a VPC",
+        "tags": [
+          "vpcs"
+        ],
+        "x-required-scope": "servers:manage"
+      }
+    },
+    "/vpcs/{vpc_id}/route-tables/{table_id}": {
+      "delete": {
+        "description": "Cannot delete the main route table or a table with associated subnets.",
+        "operationId": "deleteVPCRouteTable",
+        "parameters": [
+          {
+            "description": "The ID of a VPC: digits.",
+            "in": "path",
+            "name": "vpc_id",
+            "required": true,
+            "schema": {
+              "description": "The ID of a VPC: digits.",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The ID of a VPC route table: digits.",
+            "in": "path",
+            "name": "table_id",
+            "required": true,
+            "schema": {
+              "description": "The ID of a VPC route table: digits.",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Delete a custom route table",
+        "tags": [
+          "vpcs"
+        ],
+        "x-destructive": true,
+        "x-required-scope": "servers:delete"
+      },
+      "get": {
+        "operationId": "getVPCRouteTable",
+        "parameters": [
+          {
+            "description": "The ID of a VPC: digits.",
+            "in": "path",
+            "name": "vpc_id",
+            "required": true,
+            "schema": {
+              "description": "The ID of a VPC: digits.",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The ID of a VPC route table: digits.",
+            "in": "path",
+            "name": "table_id",
+            "required": true,
+            "schema": {
+              "description": "The ID of a VPC route table: digits.",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VPCRouteTable"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Get a route table of a VPC",
+        "tags": [
+          "vpcs"
+        ],
+        "x-required-scope": "servers:read"
+      },
+      "patch": {
+        "operationId": "updateVPCRouteTable",
+        "parameters": [
+          {
+            "description": "The ID of a VPC: digits.",
+            "in": "path",
+            "name": "vpc_id",
+            "required": true,
+            "schema": {
+              "description": "The ID of a VPC: digits.",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The ID of a VPC route table: digits.",
+            "in": "path",
+            "name": "table_id",
+            "required": true,
+            "schema": {
+              "description": "The ID of a VPC route table: digits.",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateVPCRouteTableRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VPCRouteTable"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Rename a route table",
+        "tags": [
+          "vpcs"
+        ],
+        "x-required-scope": "servers:manage"
+      }
+    },
+    "/vpcs/{vpc_id}/route-tables/{table_id}/associations": {
+      "put": {
+        "operationId": "setVPCRouteTableAssociations",
+        "parameters": [
+          {
+            "description": "The ID of a VPC: digits.",
+            "in": "path",
+            "name": "vpc_id",
+            "required": true,
+            "schema": {
+              "description": "The ID of a VPC: digits.",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The ID of a VPC route table: digits.",
+            "in": "path",
+            "name": "table_id",
+            "required": true,
+            "schema": {
+              "description": "The ID of a VPC route table: digits.",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetVPCRouteTableAssociationsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VPCRouteTable"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Set subnets associated with a route table",
+        "tags": [
+          "vpcs"
+        ],
+        "x-required-scope": "servers:manage"
+      }
+    },
+    "/vpcs/{vpc_id}/route-tables/{table_id}/routes": {
+      "post": {
+        "operationId": "createVPCRoute",
+        "parameters": [
+          {
+            "description": "The ID of a VPC: digits.",
+            "in": "path",
+            "name": "vpc_id",
+            "required": true,
+            "schema": {
+              "description": "The ID of a VPC: digits.",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The ID of a VPC route table: digits.",
+            "in": "path",
+            "name": "table_id",
+            "required": true,
+            "schema": {
+              "description": "The ID of a VPC route table: digits.",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateVPCRouteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VPCRoute"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Add a route to a route table",
+        "tags": [
+          "vpcs"
+        ],
+        "x-required-scope": "servers:manage"
+      }
+    },
+    "/vpcs/{vpc_id}/route-tables/{table_id}/routes/{route_id}": {
+      "delete": {
+        "operationId": "deleteVPCRoute",
+        "parameters": [
+          {
+            "description": "The ID of a VPC: digits.",
+            "in": "path",
+            "name": "vpc_id",
+            "required": true,
+            "schema": {
+              "description": "The ID of a VPC: digits.",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The ID of a VPC route table: digits.",
+            "in": "path",
+            "name": "table_id",
+            "required": true,
+            "schema": {
+              "description": "The ID of a VPC route table: digits.",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The ID of a VPC route: digits.",
+            "in": "path",
+            "name": "route_id",
+            "required": true,
+            "schema": {
+              "description": "The ID of a VPC route: digits.",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Delete a route from a route table",
+        "tags": [
+          "vpcs"
+        ],
+        "x-destructive": true,
+        "x-required-scope": "servers:delete"
       }
     },
     "/vpcs/{vpc_id}/security-groups": {
