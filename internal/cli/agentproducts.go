@@ -93,7 +93,7 @@ var agentProducts = []agentProduct{
 		Name:     "Reserved IPs",
 		Commands: "xverctl reserved-ip list|get|features|create|delete|attach|move|detach|activity; server delete --keep-ip; server create --reserved-ip",
 		When:     "The person wants a public IPv4 address that stays the same when a server is replaced, moves to another server without a reboot (fail-over, blue-green), or outlives the server it is on.",
-		Price:    "60 THB a month, billed by the hour, while the address is unassigned or attached to a server as an extra address; free while it is a server's primary (main) IPv4. In the JSON, billed says whether it is billed now and charged_this_month what it cost this month.",
+		Price:    "150 THB a month, billed by the hour, while the address is unassigned or attached to a server as an extra address; free while it is a server's primary (main) IPv4. In the JSON, billed says whether it is billed now and charged_this_month what it cost this month.",
 		Scopes: []string{
 			"reserved_ips:read to list and look",
 			"reserved_ips:manage to reserve, attach, move and detach, and for server create --reserved-ip and server delete --keep-ip; attach and move also need servers:manage on the servers",
@@ -131,6 +131,38 @@ var agentProducts = []agentProduct{
 			"Attaching to a server that is off is accepted at once: guest pending, reason server_off. attachment.reason and attachment.message say why it is not set up inside a server.",
 			"reserved_ip_limit (exit code 7): the account holds as many as it may; the person asks for more in a support ticket in the console. The list answers quota (used, limit).",
 			"'xverctl reserved-ip activity' lists what was done to an address and what it was charged; its descriptions are in Thai.",
+		},
+	},
+	{
+		Name:     "VPC & NAT Gateway",
+		Commands: "xverctl vpc list|get|create|delete|nat-plans; vpc nat get|create|delete; server create --no-public-ipv4",
+		When:     "The person wants private networking between Cloud Servers (Default VPC or Custom VPC), private-only Cloud Servers without a public IPv4, or shared outbound internet egress via a VPC NAT Gateway.",
+		Price:    "Always-On Private IPv4 and VPCs (Default VPC and Custom VPC) are free. Private-only Cloud Servers (--no-public-ipv4) receive a -40 THB/month (-0.07 THB/hour) discount. A VPC NAT Gateway costs 190 THB/month (0.32 THB/hour) including 100 GB/month free egress, and works on both Default VPC and Custom VPC.",
+		Scopes: []string{
+			"servers:read to list and inspect VPCs, NAT Gateway plans, and NAT Gateways",
+			"servers:manage to create custom VPCs, create NAT Gateways, and create private-only servers",
+			"servers:delete to delete custom VPCs and NAT Gateways",
+		},
+		Workflows: []agentWorkflow{
+			{"Create a private-only Cloud Server", []string{
+				"xverctl server create --hostname db-01 --plan g-2vcpu-8gb --image ubuntu-24-04-lts --no-public-ipv4 --dry-run -o json: confirm the -40 THB/month (-0.07 THB/hour) discount and note it is always attached to its VPC.",
+				"After a yes: run it again without --dry-run, with --wait and an --idempotency-key.",
+			}},
+			{"Add outbound internet with a VPC NAT Gateway", []string{
+				"xverctl vpc list -o json to find the VPC ID (Default VPC or Custom VPC), and xverctl vpc nat-plans -o json to check current plans and THB pricing (190 THB/month / 0.32 THB/hour including 100 GB/month free egress).",
+				"After a yes: xverctl vpc nat create <vpc-id> --name nat-01 --plan metered -o json (or add --reserved-ip-id <id> to pin a Reserved IP).",
+				"xverctl vpc nat get <vpc-id> -o json to check status and egress usage.",
+			}},
+			{"Create or delete a Custom VPC", []string{
+				"xverctl vpc create --name prod-vpc -o json (free; platform assigns a /21 CIDR block).",
+				"To remove a NAT Gateway or Custom VPC, tell the person what stops working, and after a clear yes run xverctl vpc nat delete <vpc-id> --yes or xverctl vpc delete <vpc-id> --yes (Default VPC cannot be deleted).",
+			}},
+		},
+		Notes: []string{
+			"Every Cloud Server always includes a Private IPv4 in its VPC (Default VPC or Custom VPC).",
+			"Private-only servers (--no-public-ipv4) cannot combine with --reserved-ip and require a VPC NAT Gateway for outbound internet access.",
+			"A VPC NAT Gateway works on both the Default VPC and Custom VPCs; random public IPv4 is free, or pin an unassigned Reserved IP with --reserved-ip-id.",
+			"VPC IDs are digits (from 'xverctl vpc list'); the Default VPC cannot be deleted.",
 		},
 	},
 	{

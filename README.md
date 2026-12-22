@@ -212,7 +212,7 @@ xverctl storage bucket public my-site                 # https://my-site.bkk1.xve
 xverctl storage bucket cors set my-site --origin https://example.com --method GET
 ```
 
-A Reserved IP costs 60 THB a month, billed by the hour, while it is unassigned or attached as an
+A Reserved IP costs 150 THB a month, billed by the hour, while it is unassigned or attached as an
 extra address, and nothing while it is a server's primary IPv4 (`server create --reserved-ip`). A
 primary IPv4 cannot be moved or detached while its server lives. `attach`, `move` and `detach`
 answer at once and are safe to repeat; while another one runs on the same address they fail with

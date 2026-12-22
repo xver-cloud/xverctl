@@ -1522,7 +1522,7 @@
           "name": "toolsets",
           "type": "stringSlice",
           "default": "[]",
-          "usage": "only these toolsets: token,projects,catalog,billing,servers,volumes,backups,ssh_keys,operations,reserved_ips,storage,containers,marketplace"
+          "usage": "only these toolsets: token,projects,catalog,billing,servers,volumes,backups,ssh_keys,operations,reserved_ips,vpc,storage,containers,marketplace"
         }
       ],
       "commands": [
@@ -1821,7 +1821,7 @@
           "aliases": [
             "reserve"
           ],
-          "short": "Reserve a public IPv4 (60 THB a month, billed by the hour, unless it is a server's primary IPv4)",
+          "short": "Reserve a public IPv4 (150 THB a month, billed by the hour, unless it is a server's primary IPv4)",
           "flags": [
             {
               "name": "idempotency-key",
@@ -2118,6 +2118,12 @@
               "type": "bool",
               "default": "false",
               "usage": "do not install the XVer agent"
+            },
+            {
+              "name": "no-public-ipv4",
+              "type": "bool",
+              "default": "false",
+              "usage": "Create a private-only server without public IPv4 (-40 THB/mo discount; always attached to VPC; requires a VPC NAT Gateway for outbound internet)"
             },
             {
               "name": "plan",
@@ -3230,6 +3236,133 @@
               "usage": "wait until the operation finishes"
             }
           ]
+        }
+      ]
+    },
+    {
+      "name": "vpc",
+      "path": "xverctl vpc",
+      "use": "vpc",
+      "aliases": [
+        "vpcs"
+      ],
+      "short": "Manage VPCs and VPC NAT Gateways",
+      "commands": [
+        {
+          "name": "create",
+          "path": "xverctl vpc create",
+          "use": "create --name \u003cname\u003e",
+          "short": "Create a custom VPC (free; platform assigns a /21 block)",
+          "flags": [
+            {
+              "name": "idempotency-key",
+              "type": "string",
+              "default": "",
+              "usage": "key that makes retrying this request safe (random when not given)"
+            },
+            {
+              "name": "name",
+              "type": "string",
+              "default": "",
+              "usage": "VPC name, 1-63 characters (required)",
+              "required": true
+            }
+          ]
+        },
+        {
+          "name": "delete",
+          "path": "xverctl vpc delete",
+          "use": "delete \u003cvpc-id\u003e",
+          "short": "Delete a custom VPC (delete its subnets first; Default VPC cannot be deleted)",
+          "flags": [
+            {
+              "name": "yes",
+              "shorthand": "y",
+              "type": "bool",
+              "default": "false",
+              "usage": "do not ask for confirmation"
+            }
+          ]
+        },
+        {
+          "name": "get",
+          "path": "xverctl vpc get",
+          "use": "get \u003cvpc-id\u003e",
+          "short": "Show a VPC"
+        },
+        {
+          "name": "list",
+          "path": "xverctl vpc list",
+          "use": "list",
+          "aliases": [
+            "ls"
+          ],
+          "short": "List the VPCs of a project"
+        },
+        {
+          "name": "nat",
+          "path": "xverctl vpc nat",
+          "use": "nat",
+          "aliases": [
+            "nat-gateway"
+          ],
+          "short": "Manage a VPC NAT Gateway (works on Default VPC and Custom VPC)",
+          "commands": [
+            {
+              "name": "create",
+              "path": "xverctl vpc nat create",
+              "use": "create \u003cvpc-id\u003e --name \u003cname\u003e",
+              "short": "Create a NAT Gateway for a VPC (190 THB/mo, 0.32 THB/hr, 100 GB/mo free egress)",
+              "flags": [
+                {
+                  "name": "name",
+                  "type": "string",
+                  "default": "",
+                  "usage": "NAT Gateway name, 1-63 characters (required)",
+                  "required": true
+                },
+                {
+                  "name": "plan",
+                  "type": "string",
+                  "default": "metered",
+                  "usage": "NAT Gateway plan slug (see 'xverctl vpc nat-plans')"
+                },
+                {
+                  "name": "reserved-ip-id",
+                  "type": "int64",
+                  "default": "0",
+                  "usage": "Reserved IP ID to pin as the NAT Gateway's public IPv4 (uses random IP when omitted)"
+                }
+              ]
+            },
+            {
+              "name": "delete",
+              "path": "xverctl vpc nat delete",
+              "use": "delete \u003cvpc-id\u003e",
+              "short": "Delete the NAT Gateway of a VPC",
+              "flags": [
+                {
+                  "name": "yes",
+                  "shorthand": "y",
+                  "type": "bool",
+                  "default": "false",
+                  "usage": "do not ask for confirmation"
+                }
+              ]
+            },
+            {
+              "name": "get",
+              "path": "xverctl vpc nat get",
+              "use": "get \u003cvpc-id\u003e",
+              "short": "Show the NAT Gateway of a VPC"
+            }
+          ]
+        },
+        {
+          "name": "nat-plans",
+          "path": "xverctl vpc nat-plans",
+          "use": "nat-plans",
+          "short": "List available VPC NAT Gateway plans and pricing"
         }
       ]
     }

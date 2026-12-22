@@ -162,7 +162,7 @@ func checkProducts(t *testing.T, products []agentProduct) {
 	t.Helper()
 	root := (&app{Env: Env{Getenv: func(string) string { return "" }}}).rootCmd()
 	cmdRe := regexp.MustCompile(`xverctl ((?:[a-z][a-z-]*(?: |$))+)((?:[^;:()]*?)?)(?:$|[;:()]| -o json)`)
-	flagRe := regexp.MustCompile(`(?:^| )--([a-z][a-z-]+)`)
+	flagRe := regexp.MustCompile(`(?:^| )--([a-z][a-z0-9-]+)`)
 	if len(products) == 0 {
 		t.Fatal("no products")
 	}

@@ -105,6 +105,7 @@ func (a *app) serverCreateCmd() *cobra.Command {
 		backup       bool
 		protect      bool
 		noAgent      bool
+		noPublicIPv4 bool
 		reservedIP   string
 		waitDesktop  bool
 	)
@@ -113,6 +114,10 @@ func (a *app) serverCreateCmd() *cobra.Command {
 		Short: "Create a server",
 		Long: `Create one server. It costs money from the moment it is created: check the price with --dry-run first.
 
+Every server always includes a Private IPv4 in its VPC (Default VPC or Custom VPC). Pass --no-public-ipv4
+to create a private-only server without a public IPv4 (-40 THB/month, -0.07 THB/hour discount); it is
+always attached to its VPC and requires a VPC NAT Gateway ('xverctl vpc nat create') for outbound internet.
+
 The operation succeeds when the server is active, which is before it reboots itself once.
 
 A new Windows server then prepares its desktop in the browser for a few minutes (desktop.state provisioning in
@@ -120,9 +125,10 @@ A new Windows server then prepares its desktop in the browser for a few minutes 
 --wait-desktop=false.
 
 --reserved-ip makes an unassigned Reserved IP of the project the server's primary IPv4 instead of a new
-address; it is free while it is.`,
+address; it is free while it is (cannot be combined with --no-public-ipv4).`,
 		Example: `  xverctl server create --hostname web-01 --plan g-2vcpu-8gb --image ubuntu-24-04-lts --ssh-key laptop --dry-run
   xverctl server create --hostname web-01 --plan g-2vcpu-8gb --image ubuntu-24-04-lts --wait --timeout 15m --idempotency-key "$CI_JOB_ID-web-01"
+  xverctl server create --hostname db-01 --plan g-2vcpu-8gb --image ubuntu-24-04-lts --ssh-key laptop --no-public-ipv4 --dry-run
   xverctl server create --hostname web-02 --plan g-2vcpu-8gb --image ubuntu-24-04-lts --ssh-key laptop --reserved-ip 203.0.113.7 --wait`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -190,6 +196,9 @@ address; it is free while it is.`,
 			if noAgent {
 				body["agent"] = false
 			}
+			if noPublicIPv4 {
+				body["exclude_public_ipv4"] = true
+			}
 			if reservedIP != "" {
 				ip, err := address(reservedIP)
 				if err != nil {
@@ -218,8 +227,10 @@ address; it is free while it is.`,
 	f.BoolVar(&backup, "backup", false, "turn on automatic backups")
 	f.BoolVar(&protect, "termination-protection", false, "turn on termination protection")
 	f.BoolVar(&noAgent, "no-agent", false, "do not install the XVer agent")
+	f.BoolVar(&noPublicIPv4, "no-public-ipv4", false, "Create a private-only server without public IPv4 (-40 THB/mo discount; always attached to VPC; requires a VPC NAT Gateway for outbound internet)")
 	f.StringVar(&reservedIP, "reserved-ip", "", "an unassigned Reserved IP of the project to be the server's IPv4 (needs reserved_ips:manage)")
 	f.BoolVar(&dryRun, "dry-run", false, "check everything and show the price, without creating anything")
+	cmd.MarkFlagsMutuallyExclusive("no-public-ipv4", "reserved-ip")
 	_ = cmd.MarkFlagRequired("hostname")
 	_ = cmd.MarkFlagRequired("plan")
 	_ = cmd.MarkFlagRequired("image")
@@ -363,7 +374,7 @@ A server with termination protection cannot be deleted; only you can turn the pr
 server's page in the console. The token needs servers:delete.
 
 --keep-ip keeps the server's public IPv4 as a Reserved IP of the project (needs reserved_ips:manage).
-Once the server is gone it is billed (60 THB a month, by the hour) until it is the primary IPv4 of
+Once the server is gone it is billed (150 THB a month, by the hour) until it is the primary IPv4 of
 another server ('server create --reserved-ip') or released.`,
 		Example: `  xverctl server delete web-01 --dry-run
   xverctl server delete web-01 --yes --wait

@@ -28,7 +28,7 @@ func (a *app) reservedIPCmd() *cobra.Command {
 		Long: `A Reserved IP is a public IPv4 address the account keeps until it releases it. Attach it to a
 running server, move it to another server or detach it, live and without a reboot.
 
-It costs 60 THB a month, billed by the hour, while it is unassigned or attached to a server as an extra
+It costs 150 THB a month, billed by the hour, while it is unassigned or attached to a server as an extra
 address, and nothing while it is a server's primary IPv4 (a server made with 'server create
 --reserved-ip'). A primary IPv4 cannot be moved or detached while its server lives (reserved_ip_primary,
 exit code 8). 'server delete --keep-ip' keeps the address of a server that is deleted.
@@ -190,8 +190,8 @@ func (a *app) reservedIPCreateCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:     "create",
 		Aliases: []string{"reserve"},
-		Short:   "Reserve a public IPv4 (60 THB a month, billed by the hour, unless it is a server's primary IPv4)",
-		Long: `Reserve a public IPv4 for the project. It is billed (60 THB a month, by the hour) while it is unassigned
+		Short:   "Reserve a public IPv4 (150 THB a month, billed by the hour, unless it is a server's primary IPv4)",
+		Long: `Reserve a public IPv4 for the project. It is billed (150 THB a month, by the hour) while it is unassigned
 or attached as an extra address, and free while it is a server's primary IPv4. The request sends an
 Idempotency-Key: when the outcome is unknown, run it again with the key xverctl printed, never with a
 new one, or a second address is reserved. Needs a verified identity and e-mail and an hour of credit.`,

@@ -133,9 +133,12 @@ func (s *mcpServer) registerResourcesAndPrompts(server *mcp.Server) {
 Follow this exact safe workflow:
 1. Call project_list, plan_list, image_list, and ssh_key_list to gather valid IDs and slugs.
 2. Recommend a matching plan (Shared CPU for bursty/light workloads, General Purpose for steady apps, Dedicated CPU for heavy compute) and OS image slug. Note: Windows Server requires at least 4 GB RAM.
-3. Call server_create with dry_run=true (the default) to verify quotas, credit, and exact THB hourly + monthly_max pricing.
-4. Present the plan specs, exact THB hourly and monthly cap prices, warnings/blockers, and any SSH keys or security_group_ids to the user.
-5. ONLY after the user explicitly confirms, call server_create with dry_run=false and a deterministic idempotency_key, then poll operation_get until status is succeeded or failed.`, purpose, osChoice, project)
+3. Networking notes to share when relevant:
+   - Always-On Private IPv4: Every Cloud Server always includes a Private IPv4 in its VPC (Default VPC or Custom VPC; VPCs are free).
+   - Private-Only Cloud Servers: Pass exclude_public_ipv4=true for a private-only server without public IPv4 (-40 THB/month, -0.07 THB/hour discount). It is reached over its VPC or web console and requires a VPC NAT Gateway (190 THB/month / 0.32 THB/hour including 100 GB/month free egress; works on both Default VPC and Custom VPC) for outbound internet.
+4. Call server_create with dry_run=true (the default) to verify quotas, credit, and exact THB hourly + monthly_max pricing.
+5. Present the plan specs, exact THB hourly and monthly cap prices, warnings/blockers, and any SSH keys or security_group_ids to the user.
+6. ONLY after the user explicitly confirms, call server_create with dry_run=false and a deterministic idempotency_key, then poll operation_get until status is succeeded or failed.`, purpose, osChoice, project)
 		return userPromptResult("Safe Cloud Server deployment workflow", text), nil
 	})
 
@@ -223,14 +226,15 @@ Follow this workflow:
 		text := fmt.Sprintf(`Perform a read-only audit of XVer Cloud resources and costs (%s).
 
 1. Call token_info, balance_get, and project_list.
-2. For each relevant project, call server_list, volume_list, container_list, and reserved_ip_list.
+2. For each relevant project, call server_list, volume_list, container_list, reserved_ip_list, and vpc_list (plus vpc_nat_get for VPCs with NAT Gateways).
 3. Call storage_get and bucket_list for account-level Object Storage usage.
 4. For active servers, call server_apps to check for pending security updates or known CVE advisories.
 5. Summarize:
    - Current THB credit balance
-   - Active vs stopped Cloud Servers (remind user that stopped VMs are still billed until deleted)
+   - Active vs stopped Cloud Servers (remind user that stopped VMs are still billed until deleted; private-only servers get -40 THB/month / -0.07 THB/hour discount)
    - Container Apps status and monthly usage
-   - Unassigned or extra Reserved IPs incurring 60 THB/month
+   - Unassigned or extra Reserved IPs incurring 150 THB/month
+   - VPC NAT Gateways (190 THB/month / 0.32 THB/hour including 100 GB/month free egress, works on both Default VPC and Custom VPC)
    - Detached Block Storage volumes and Object Storage usage
    - Any Marketplace apps with security updates or advisories`, project)
 		return userPromptResult("Account resource, cost, and security audit", text), nil

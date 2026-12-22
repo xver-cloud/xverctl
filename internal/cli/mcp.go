@@ -30,7 +30,7 @@ const (
 )
 
 // Toolsets of the MCP server.
-var mcpToolsets = []string{"token", "projects", "catalog", "billing", "servers", "volumes", "backups", "ssh_keys", "operations", "reserved_ips", "storage", "containers", "marketplace"}
+var mcpToolsets = []string{"token", "projects", "catalog", "billing", "servers", "volumes", "backups", "ssh_keys", "operations", "reserved_ips", "vpc", "storage", "containers", "marketplace"}
 
 type mcpOptions struct {
 	allowWrite  bool
@@ -312,7 +312,8 @@ type (
 		Image                 string   `json:"image" jsonschema:"image slug from image_list"`
 		SSHKeyIDs             []string `json:"ssh_key_ids,omitempty" jsonschema:"IDs from ssh_key_list"`
 		SecurityGroupIDs      []string `json:"security_group_ids,omitempty" jsonschema:"existing security group UUIDs (up to 5) to attach before boot"`
-		ReservedIP            string   `json:"reserved_ip,omitempty" jsonschema:"an unassigned Reserved IP of the project to use as the server's primary IPv4 (free while primary; needs reserved_ips:manage)"`
+		ReservedIP            string   `json:"reserved_ip,omitempty" jsonschema:"an unassigned Reserved IP of the project to use as the server's primary IPv4 (free while primary; needs reserved_ips:manage; cannot be combined with exclude_public_ipv4)"`
+		ExcludePublicIPv4     *bool    `json:"exclude_public_ipv4,omitempty" jsonschema:"true to create a private-only server without public IPv4 (-40 THB/month, -0.07 THB/hour discount; always attached to VPC; requires a VPC NAT Gateway for outbound internet)"`
 		DiskAddition          int      `json:"disk_addition_gb,omitempty" jsonschema:"extra disk in GB"`
 		Tags                  []string `json:"tags,omitempty"`
 		BackupEnabled         *bool    `json:"backup_enabled,omitempty" jsonschema:"true to turn on automatic backups"`
@@ -402,7 +403,7 @@ type (
 	reservedIPCreateInput struct {
 		Project  string `json:"project,omitempty" jsonschema:"project ID; may be left out when the token has one project"`
 		Location string `json:"location,omitempty" jsonschema:"location slug from reserved_ip_features"`
-		Confirm  bool   `json:"confirm,omitempty" jsonschema:"must be true: an unassigned Reserved IP is billed 60 THB/month (hourly)"`
+		Confirm  bool   `json:"confirm,omitempty" jsonschema:"must be true: an unassigned Reserved IP is billed 150 THB/month (hourly)"`
 		writeInput
 	}
 	reservedIPDeleteInput struct {
@@ -533,7 +534,7 @@ func (s *mcpServer) register(server *mcp.Server) {
 		return s.call(ctx, http.MethodGet, "/operations/"+seg(in.ID), nil, nil)
 	})
 	add(s, server, "reserved_ips", "reserved_ip_features", "Show Reserved IP availability, pricing (THB), locations, and account quota.", readOnly, get("/reserved-ips/features"))
-	add(s, server, "reserved_ips", "reserved_ip_list", "List the Reserved IPs (kept public IPv4 addresses) of a project, with what each is attached to, whether it is billed and what it was charged this month. Billed (60 THB a month) while unassigned or an extra address, free as a server's primary IPv4.", readOnly,
+	add(s, server, "reserved_ips", "reserved_ip_list", "List the Reserved IPs (kept public IPv4 addresses) of a project, with what each is attached to, whether it is billed and what it was charged this month. Billed (150 THB a month) while unassigned or an extra address, free as a server's primary IPv4.", readOnly,
 		func(ctx context.Context, in reservedIPListInput) (*mcp.CallToolResult, error) {
 			q := query("project_id", in.Project)
 			if in.Server != "" {
@@ -576,6 +577,7 @@ func (s *mcpServer) register(server *mcp.Server) {
 		return s.call(ctx, http.MethodGet, "/storage/buckets/"+seg(in.Name)+"/cors", nil, nil)
 	})
 	add(s, server, "storage", "storage_key_list", "List the legacy Object Storage access keys of the account, made before 2026-11-30, and the buckets each may use (never their secrets). S3 credentials now come with API tokens.", readOnly, get("/storage/keys"))
+	s.registerVPCTools(server)
 	s.registerContainerTools(server)
 	s.registerMarketplaceTools(server)
 	if s.opts.allowWrite {
@@ -592,7 +594,7 @@ func (s *mcpServer) may(kind string, level int) bool { return s.levels[kind] >= 
 
 func (s *mcpServer) registerWrites(server *mcp.Server) {
 	if s.may("servers", 2) {
-		add(s, server, "servers", "server_create", "Create one server (Linux or Windows / XVer Cloud PC). Supports attaching existing security_group_ids (up to 5) before boot and using an unassigned reserved_ip as primary IPv4. By default only a dry run: it checks everything and returns the price. Pass dry_run=false to create it, which costs money; then follow the operation with operation_get.", writeAnn,
+		add(s, server, "servers", "server_create", "Create one server (Linux or Windows / XVer Cloud PC). Every server always includes a Private IPv4 in its VPC (Default VPC or Custom VPC). Supports exclude_public_ipv4=true for private-only servers (-40 THB/month, -0.07 THB/hour discount; requires a VPC NAT Gateway for outbound internet), attaching existing security_group_ids (up to 5) before boot, and using an unassigned reserved_ip as primary IPv4. By default only a dry run: it checks everything and returns the price. Pass dry_run=false to create it, which costs money; then follow the operation with operation_get.", writeAnn,
 			func(ctx context.Context, in serverCreateInput) (*mcp.CallToolResult, error) {
 				body := map[string]any{"project_id": in.Project, "hostname": in.Hostname, "plan": in.Plan, "image": in.Image}
 				if len(in.SSHKeyIDs) > 0 {
@@ -600,6 +602,12 @@ func (s *mcpServer) registerWrites(server *mcp.Server) {
 				}
 				if len(in.SecurityGroupIDs) > 0 {
 					body["security_group_ids"] = in.SecurityGroupIDs
+				}
+				if in.ExcludePublicIPv4 != nil && *in.ExcludePublicIPv4 {
+					if in.ReservedIP != "" {
+						return nil, errors.New("exclude_public_ipv4 cannot be combined with reserved_ip")
+					}
+					body["exclude_public_ipv4"] = true
 				}
 				if in.ReservedIP != "" {
 					ip, err := address(in.ReservedIP)
@@ -764,10 +772,10 @@ func (s *mcpServer) registerWrites(server *mcp.Server) {
 		}
 	}
 	if s.may("reserved_ips", 2) {
-		add(s, server, "reserved_ips", "reserved_ip_create", "Reserve a new public IPv4 address in a project. Billed 60 THB/month (hourly) while unassigned or attached as an extra IP; free as a server's primary IPv4. Ask the person first, then pass confirm=true.", writeAnn,
+		add(s, server, "reserved_ips", "reserved_ip_create", "Reserve a new public IPv4 address in a project. Billed 150 THB/month (hourly) while unassigned or attached as an extra IP; free as a server's primary IPv4. Ask the person first, then pass confirm=true.", writeAnn,
 			func(ctx context.Context, in reservedIPCreateInput) (*mcp.CallToolResult, error) {
 				if !in.Confirm {
-					return nil, errors.New("reserving an IP costs 60 THB/month while unassigned: tell the person, then call again with confirm=true")
+					return nil, errors.New("reserving an IP costs 150 THB/month while unassigned: tell the person, then call again with confirm=true")
 				}
 				project := in.Project
 				if project == "" {

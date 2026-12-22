@@ -92,6 +92,7 @@ var readTools = []string{
 	"storage_get", "storage_key_list", "storage_usage",
 	"token_info",
 	"volume_get", "volume_list",
+	"vpc_get", "vpc_list", "vpc_nat_get", "vpc_nat_plans",
 }
 
 func TestMCPToolsFollowFlagsAndScopes(t *testing.T) {
@@ -100,8 +101,9 @@ func TestMCPToolsFollowFlagsAndScopes(t *testing.T) {
 		"server_apps_auto", "server_apps_update", "server_apps_window",
 		"server_create", "server_power", "server_rdp_internet", "server_rename", "server_resize",
 		"volume_attach", "volume_create", "volume_detach", "volume_resize",
+		"vpc_create", "vpc_nat_create",
 	}
-	deletes := []string{"backup_delete", "backup_restore", "server_delete", "volume_delete"}
+	deletes := []string{"backup_delete", "backup_restore", "server_delete", "volume_delete", "vpc_delete", "vpc_nat_delete"}
 	all := []string{"servers:delete", "volumes:delete", "backups:delete", "projects:read", "billing:read", "ssh_keys:read"}
 	productWrites := []string{
 		"bucket_cors_set", "bucket_create", "bucket_visibility",
@@ -124,13 +126,17 @@ func TestMCPToolsFollowFlagsAndScopes(t *testing.T) {
 		{"Reserved IP and bucket writes need their manage scopes", []string{"servers:manage", "reserved_ips:manage", "storage:manage"}, mcpOptions{allowWrite: true},
 			append(append(append([]string{}, readTools...),
 				"server_apps_auto", "server_apps_update", "server_apps_window",
-				"server_create", "server_power", "server_rdp_internet", "server_rename", "server_resize"), productWrites...)},
+				"server_create", "server_power", "server_rdp_internet", "server_rename", "server_resize",
+				"vpc_create", "vpc_nat_create"), productWrites...)},
 		{"Reserved IP, bucket, container and marketplace deletes need delete scopes", []string{"reserved_ips:delete", "storage:delete", "containers:delete", "marketplace:delete"}, mcpOptions{allowDelete: true},
 			append(append([]string{}, readTools...), "bucket_delete", "container_delete", "container_domain_remove", "install_uninstall", "reserved_ip_delete")},
 		{"toolsets", all, mcpOptions{allowWrite: true, toolsets: []string{"servers", "operations"}}, []string{
 			"operation_get", "operation_list",
 			"server_apps", "server_apps_auto", "server_apps_update", "server_apps_window",
 			"server_create", "server_get", "server_list", "server_power", "server_rdp_internet", "server_rename", "server_resize", "server_resize_options",
+		}},
+		{"vpc toolset", all, mcpOptions{allowWrite: true, allowDelete: true, toolsets: []string{"vpc"}}, []string{
+			"vpc_create", "vpc_delete", "vpc_get", "vpc_list", "vpc_nat_create", "vpc_nat_delete", "vpc_nat_get", "vpc_nat_plans",
 		}},
 	}
 	for _, c := range cases {

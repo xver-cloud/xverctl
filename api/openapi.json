@@ -2019,12 +2019,12 @@
             "type": "integer"
           },
           "exclude_private_ipv4": {
-            "description": "Create the server without a private IPv4. Left out, a new server gets a public IPv4 only (unless exclude_public_ipv4); send false to add a private IPv4 on your private network. Not true with exclude_public_ipv4.",
+            "description": "Deprecated: every server includes a private IPv4 in its VPC. Passing true is rejected.",
             "type": "boolean"
           },
           "exclude_public_ipv4": {
             "default": false,
-            "description": "Create the server without a public IPv4. It is then offline: no internet, reachable from the private network and the console. Not with exclude_private_ipv4.",
+            "description": "Create the server without a public IPv4 (private-only, receives a flat monthly/hourly discount). Reached via VPC or web console; needs a VPC NAT Gateway for outbound internet.",
             "type": "boolean"
           },
           "hostname": {
@@ -2144,7 +2144,6 @@
           },
           "plan_slug": {
             "maxLength": 32,
-            "minLength": 1,
             "type": "string"
           },
           "reserved_ip_id": {
@@ -2154,8 +2153,7 @@
           }
         },
         "required": [
-          "name",
-          "plan_slug"
+          "name"
         ],
         "type": "object"
       },
@@ -4396,6 +4394,16 @@
           "disk_addition_max_gb": {
             "format": "int64",
             "type": "integer"
+          },
+          "no_public_ipv4_hourly_discount": {
+            "description": "THB as decimal text. Do not parse it into a float.",
+            "pattern": "^-?[0-9]+(\\.[0-9]{1,6})?$",
+            "type": "string"
+          },
+          "no_public_ipv4_monthly_discount": {
+            "description": "THB as decimal text. Do not parse it into a float.",
+            "pattern": "^-?[0-9]+(\\.[0-9]{1,6})?$",
+            "type": "string"
           }
         },
         "required": [

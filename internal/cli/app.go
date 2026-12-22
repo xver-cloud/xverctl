@@ -293,6 +293,7 @@ for scripts; the exit code tells what happened (see 'xverctl help exit-codes').`
 		a.volumeCmd(),
 		a.backupCmd(),
 		a.reservedIPCmd(),
+		a.vpcCmd(),
 		a.storageCmd(),
 		a.containerCmd(),
 		a.marketAppCmd(),

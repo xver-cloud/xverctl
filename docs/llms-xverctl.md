@@ -37,7 +37,7 @@ Before a change that costs money or deletes data:
 2. Tell the person the price, every warning and every blocker.
 3. Only after a clear yes from the person, run it again without --dry-run, with --yes where it asks.
 
-Commands that ask first: `delete`, `backup restore`, `server shutdown`, `server reboot`, `server resize`, `reserved-ip delete`, `storage bucket delete`, `storage key delete`, `container delete`, `token revoke`.
+Commands that ask first: `delete`, `backup restore`, `server shutdown`, `server reboot`, `server resize`, `reserved-ip delete`, `vpc delete`, `vpc nat delete`, `storage bucket delete`, `storage key delete`, `container delete`, `token revoke`.
 
 Needs a person:
 
@@ -173,7 +173,7 @@ Remove:
 
 - Commands: `xverctl reserved-ip list|get|features|create|delete|attach|move|detach|activity`; `server delete --keep-ip`; `server create --reserved-ip`
 - When: The person wants a public IPv4 address that stays the same when a server is replaced, moves to another server without a reboot (fail-over, blue-green), or outlives the server it is on.
-- Price: 60 THB a month, billed by the hour, while the address is unassigned or attached to a server as an extra address; free while it is a server's primary (main) IPv4. In the JSON, billed says whether it is billed now and charged_this_month what it cost this month.
+- Price: 150 THB a month, billed by the hour, while the address is unassigned or attached to a server as an extra address; free while it is a server's primary (main) IPv4. In the JSON, billed says whether it is billed now and charged_this_month what it cost this month.
 - Token scopes: reserved_ips:read to list and look; reserved_ips:manage to reserve, attach, move and detach, and for server create --reserved-ip and server delete --keep-ip; attach and move also need servers:manage on the servers; reserved_ips:delete to release an address; in a project shared with the person, their own Reserved IP access there counts too, apart from their server access: 'xverctl project list' shows it (RESERVED_IPS); project_access_denied (exit code 5) means they lack it.
 
 Reserve an address and attach it to a server:
@@ -209,6 +209,34 @@ Give an address back:
 - Attaching to a server that is off is accepted at once: guest pending, reason server_off. attachment.reason and attachment.message say why it is not set up inside a server.
 - reserved_ip_limit (exit code 7): the account holds as many as it may; the person asks for more in a support ticket in the console. The list answers quota (used, limit).
 - 'xverctl reserved-ip activity' lists what was done to an address and what it was charged; its descriptions are in Thai.
+
+### VPC & NAT Gateway
+
+- Commands: `xverctl vpc list|get|create|delete|nat-plans`; `vpc nat get|create|delete`; `server create --no-public-ipv4`
+- When: The person wants private networking between Cloud Servers (Default VPC or Custom VPC), private-only Cloud Servers without a public IPv4, or shared outbound internet egress via a VPC NAT Gateway.
+- Price: Always-On Private IPv4 and VPCs (Default VPC and Custom VPC) are free. Private-only Cloud Servers (--no-public-ipv4) receive a -40 THB/month (-0.07 THB/hour) discount. A VPC NAT Gateway costs 190 THB/month (0.32 THB/hour) including 100 GB/month free egress, and works on both Default VPC and Custom VPC.
+- Token scopes: servers:read to list and inspect VPCs, NAT Gateway plans, and NAT Gateways; servers:manage to create custom VPCs, create NAT Gateways, and create private-only servers; servers:delete to delete custom VPCs and NAT Gateways.
+
+Create a private-only Cloud Server:
+
+1. xverctl server create --hostname db-01 --plan g-2vcpu-8gb --image ubuntu-24-04-lts --no-public-ipv4 --dry-run -o json: confirm the -40 THB/month (-0.07 THB/hour) discount and note it is always attached to its VPC.
+2. After a yes: run it again without --dry-run, with --wait and an --idempotency-key.
+
+Add outbound internet with a VPC NAT Gateway:
+
+1. xverctl vpc list -o json to find the VPC ID (Default VPC or Custom VPC), and xverctl vpc nat-plans -o json to check current plans and THB pricing (190 THB/month / 0.32 THB/hour including 100 GB/month free egress).
+2. After a yes: xverctl vpc nat create <vpc-id> --name nat-01 --plan metered -o json (or add --reserved-ip-id <id> to pin a Reserved IP).
+3. xverctl vpc nat get <vpc-id> -o json to check status and egress usage.
+
+Create or delete a Custom VPC:
+
+1. xverctl vpc create --name prod-vpc -o json (free; platform assigns a /21 CIDR block).
+2. To remove a NAT Gateway or Custom VPC, tell the person what stops working, and after a clear yes run xverctl vpc nat delete <vpc-id> --yes or xverctl vpc delete <vpc-id> --yes (Default VPC cannot be deleted).
+
+- Every Cloud Server always includes a Private IPv4 in its VPC (Default VPC or Custom VPC).
+- Private-only servers (--no-public-ipv4) cannot combine with --reserved-ip and require a VPC NAT Gateway for outbound internet access.
+- A VPC NAT Gateway works on both the Default VPC and Custom VPCs; random public IPv4 is free, or pin an unassigned Reserved IP with --reserved-ip-id.
+- VPC IDs are digits (from 'xverctl vpc list'); the Default VPC cannot be deleted.
 
 ### Object Storage
 
@@ -529,7 +557,7 @@ Servers, volumes, SSH keys and projects can be named by ID or by name; a name th
 - `xverctl mcp`: Run an MCP server on standard input and output for AI agents
   - `--allow-delete`: add the tools that delete or overwrite data (one item at a time)
   - `--allow-write`: add the tools that create and change things
-  - `--toolsets stringSlice`: only these toolsets: token,projects,catalog,billing,servers,volumes,backups,ssh_keys,operations,reserved_ips,storage,containers,marketplace
+  - `--toolsets stringSlice`: only these toolsets: token,projects,catalog,billing,servers,volumes,backups,ssh_keys,operations,reserved_ips,vpc,storage,containers,marketplace
 - `xverctl mcp config [client]`: Print how to add the MCP server to an AI agent (Claude Code, Cursor, VS Code, Codex and more)
   - `--allow-delete`: add --allow-delete to the server
   - `--allow-write`: add --allow-write to the server
@@ -564,7 +592,7 @@ Servers, volumes, SSH keys and projects can be named by ID or by name; a name th
   - `--server string`: server ID or hostname (required)
   - `--timeout duration`: how long --wait waits (default 5m0s)
   - `--wait`: wait until it is done
-- `xverctl reserved-ip create` (also `reserve`): Reserve a public IPv4 (60 THB a month, billed by the hour, unless it is a server's primary IPv4)
+- `xverctl reserved-ip create` (also `reserve`): Reserve a public IPv4 (150 THB a month, billed by the hour, unless it is a server's primary IPv4)
   - `--idempotency-key string`: key that makes retrying this request safe (random when not given)
   - `--location string`: location (bkk1 when left out)
 - `xverctl reserved-ip delete <address>` (also `release`): Release a Reserved IP to the pool; the address may go to someone else
@@ -607,6 +635,7 @@ Servers, volumes, SSH keys and projects can be named by ID or by name; a name th
   - `--idempotency-key string`: key that makes retrying this request safe (random when not given)
   - `--image string`: image slug, see 'xverctl image list' (required)
   - `--no-agent`: do not install the XVer agent
+  - `--no-public-ipv4`: Create a private-only server without public IPv4 (-40 THB/mo discount; always attached to VPC; requires a VPC NAT Gateway for outbound internet)
   - `--plan string`: plan slug, see 'xverctl plan list' (required)
   - `--reserved-ip string`: an unassigned Reserved IP of the project to be the server's IPv4 (needs reserved_ips:manage)
   - `--security-group stringSlice`: existing security group UUID to attach before boot (repeatable, at most 5)
@@ -761,6 +790,21 @@ Servers, volumes, SSH keys and projects can be named by ID or by name; a name th
   - `--size int`: new size in GiB (required)
   - `--timeout duration`: how long --wait waits (default 30m)
   - `--wait`: wait until the operation finishes
+- `xverctl vpc create --name <name>`: Create a custom VPC (free; platform assigns a /21 block)
+  - `--idempotency-key string`: key that makes retrying this request safe (random when not given)
+  - `--name string`: VPC name, 1-63 characters (required)
+- `xverctl vpc delete <vpc-id>`: Delete a custom VPC (delete its subnets first; Default VPC cannot be deleted)
+  - `-y, --yes`: do not ask for confirmation
+- `xverctl vpc get <vpc-id>`: Show a VPC
+- `xverctl vpc list` (also `ls`): List the VPCs of a project
+- `xverctl vpc nat create <vpc-id> --name <name>`: Create a NAT Gateway for a VPC (190 THB/mo, 0.32 THB/hr, 100 GB/mo free egress)
+  - `--name string`: NAT Gateway name, 1-63 characters (required)
+  - `--plan string`: NAT Gateway plan slug (see 'xverctl vpc nat-plans') (default metered)
+  - `--reserved-ip-id int64`: Reserved IP ID to pin as the NAT Gateway's public IPv4 (uses random IP when omitted)
+- `xverctl vpc nat delete <vpc-id>`: Delete the NAT Gateway of a VPC
+  - `-y, --yes`: do not ask for confirmation
+- `xverctl vpc nat get <vpc-id>`: Show the NAT Gateway of a VPC
+- `xverctl vpc nat-plans`: List available VPC NAT Gateway plans and pricing
 ### Global flags
 
 - `--no-color`: print no colour (env NO_COLOR)

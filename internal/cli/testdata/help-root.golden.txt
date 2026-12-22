@@ -34,6 +34,7 @@ Available Commands:
   token       Show the token in use and make narrower tokens, with S3 and registry credentials
   version     Show the version of xverctl
   volume      Manage Block Storage volumes
+  vpc         Manage VPCs and VPC NAT Gateways
 
 Flags:
   -h, --help             help for xverctl

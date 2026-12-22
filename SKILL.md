@@ -1,13 +1,13 @@
 ---
 name: xverctl
-description: Manage XVer Cloud servers (Linux & Windows Cloud PC with Web Desktop and Security Groups), volumes, backups, SSH keys, Reserved IPs, zero-egress S3 Object Storage, scale-to-zero Container Apps, Artifact Registry tokens, and 1-click Marketplace apps & updates with xverctl or the XVer MCP server. Use when the person asks to list, create, start, stop, resize, back up or delete XVer Cloud resources, deploy a Windows Cloud PC, keep or move an IPv4 address, manage S3 buckets, deploy a container image or GitHub repository, install a Marketplace app (AI coding agents, n8n, databases, Windows apps like LINE/MT5/RD Prep) and read its admin password, update Marketplace apps or roll back, or check THB prices, credit or token audit history.
+description: Manage XVer Cloud servers (Linux & Windows Cloud PC with Web Desktop, Always-On Private IPv4, Private-Only servers, and Security Groups), VPCs & NAT Gateways, volumes, backups, SSH keys, Reserved IPs, zero-egress S3 Object Storage, scale-to-zero Container Apps, Artifact Registry tokens, and 1-click Marketplace apps & updates with xverctl or the XVer MCP server. Use when the person asks to list, create, start, stop, resize, back up or delete XVer Cloud resources, deploy a Windows Cloud PC, set up a VPC or NAT Gateway, keep or move an IPv4 address, manage S3 buckets, deploy a container image or GitHub repository, install a Marketplace app (AI coding agents, n8n, databases, Windows apps like LINE/MT5/RD Prep) and read its admin password, update Marketplace apps or roll back, or check THB prices, credit or token audit history.
 ---
 
 # xverctl
 
 ## 1. When to use
 
-Use `xverctl` for XVer Cloud: Cloud Servers, Block Storage volumes, backups, SSH keys, Reserved IPs
+Use `xverctl` for XVer Cloud: Cloud Servers, VPCs & NAT Gateways (`xverctl vpc`), Block Storage volumes, backups, SSH keys, Reserved IPs
 (`xverctl reserved-ip`), Object Storage (`xverctl storage`), Container Apps (`xverctl container`),
 Marketplace apps (`xverctl app`, `xverctl install`), projects, plans, images, prices, credit,
 operations and the history of a token. Add `-o json` to every command
@@ -51,7 +51,10 @@ When the XVer MCP tools are there (`server_list`, `plan_list`, `container_featur
 ## 4. Before creating anything
 
 1. `xverctl project list -o json`, then `xverctl project use <project>` (or pass `-p`).
-2. `xverctl plan list -o json` and `xverctl image list -o json` to pick slugs. Note: Windows Server / XVer Cloud PC requires at least 4 GB RAM (`s-2vcpu-4gb` or higher), opens in the browser from the console (`desktop.state`), and blocks internet RDP (`rdp_internet: false`) by default. Pass `--security-group <uuid>` (up to 5) to attach existing security groups before boot.
+2. `xverctl plan list -o json` and `xverctl image list -o json` to pick slugs. Note:
+   - Every Cloud Server always includes a Private IPv4 in its VPC (Default VPC or Custom VPC; VPCs are free).
+   - Pass `--no-public-ipv4` (`exclude_public_ipv4: true` in MCP) to create a Private-Only Cloud Server without public IPv4 (`-40 THB/month` / `-0.07 THB/hour` discount); it requires a VPC NAT Gateway (`190 THB/month` / `0.32 THB/hour`, including `100 GB/month` free egress, works on both Default VPC and Custom VPC) for outbound internet.
+   - Windows Server / XVer Cloud PC requires at least 4 GB RAM (`s-2vcpu-4gb` or higher), opens in the browser from the console (`desktop.state`), and blocks internet RDP (`rdp_internet: false`) by default. Pass `--security-group <uuid>` (up to 5) to attach existing security groups before boot.
 3. Run the create command with `--dry-run -o json` and tell the person the price
    (`price.hourly`, `price.monthly_max`, THB) and any `warnings` or `blockers`.
 4. Only after they agree: run it again without `--dry-run`, with `--wait` (also waits for Windows desktop provisioning unless `--wait-desktop=false`) and an
@@ -103,7 +106,7 @@ Started work answers with an operation; `status` goes `pending` â†’ `running` â†
 A public IPv4 that the project keeps: it stays when a server is replaced and moves to another
 server live, without a reboot. Named by its address; attaches only to servers of its project (also supports Bare Metal Servers in the console).
 
-- Price: 60 THB a month, billed by the hour, while it is unassigned or attached as an extra
+- Price: 150 THB a month, billed by the hour, while it is unassigned or attached as an extra
   address; free while it is a server's primary (main) IPv4. Tell the person before reserving or
   keeping one. `billed` and `charged_this_month` in the JSON say what it costs.
 - `xverctl reserved-ip features -o json` shows `enabled`, the price, locations, and the limit. Limit reached: `reserved_ip_limit` (exit 7); more via a support ticket in the console.
@@ -132,6 +135,24 @@ xverctl reserved-ip detach <address> --wait -o json
 - A server's primary IPv4 (`attachment.role` `primary`) cannot be moved, detached or released
   while that server lives (`reserved_ip_primary`, exit 8).
 - `reserved-ip delete` gives the address away for good; it may go to another account.
+
+## 8b. VPC & NAT Gateway
+
+- **Always-On Private IPv4**: Every Cloud Server always includes a Private IPv4 in its VPC (Default VPC + Custom VPC). VPCs themselves are free; custom VPCs receive a platform-assigned `/21` CIDR block.
+- **Private-Only Cloud Servers**: Pass `--no-public-ipv4` (`exclude_public_ipv4: true` in MCP) on server create for a `-40 THB/month` (`-0.07 THB/hour`) discount. Private-only servers are always attached to their VPC and require a VPC NAT Gateway for outbound internet access.
+- **VPC NAT Gateway**: `190 THB/month` (`0.32 THB/hour`) including `100 GB/month` free egress; works on both Default VPC and Custom VPC. Uses a free random public IPv4 by default, or pin a Reserved IP with `--reserved-ip-id`.
+- Token scopes: `servers:read` (list, get, nat-plans, nat get), `servers:manage` (create VPC, create NAT Gateway), `servers:delete` (delete Custom VPC, delete NAT Gateway).
+
+```sh
+xverctl vpc list -o json
+xverctl vpc create --name prod-vpc -o json
+xverctl vpc nat-plans -o json
+xverctl vpc nat create <vpc-id> --name prod-nat --plan metered -o json
+xverctl vpc nat get <vpc-id> -o json
+xverctl server create --hostname db-01 --plan g-2vcpu-8gb --image ubuntu-24-04-lts --no-public-ipv4 --dry-run -o json
+xverctl vpc nat delete <vpc-id> --yes -o json
+xverctl vpc delete <vpc-id> --yes -o json
+```
 
 ## 9. Object Storage
 
