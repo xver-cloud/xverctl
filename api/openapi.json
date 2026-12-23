@@ -2011,6 +2011,11 @@
             "default": false,
             "type": "boolean"
           },
+          "default_network": {
+            "default": false,
+            "description": "With subnet_id: also keep the account Default VPC on net1. Ignored when subnet_id is omitted.",
+            "type": "boolean"
+          },
           "disk_addition_gb": {
             "default": 0,
             "format": "int64",
@@ -2072,6 +2077,11 @@
             "maxLength": 16384,
             "type": "string",
             "writeOnly": true
+          },
+          "subnet_id": {
+            "description": "Launch the server into this active Custom VPC subnet. Without default_network=true, a private-only server gets net1 in this subnet alone with no Default VPC attachment.",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "type": "string"
           },
           "tags": {
             "items": {
@@ -2144,6 +2154,11 @@
           },
           "plan_slug": {
             "maxLength": 32,
+            "type": "string"
+          },
+          "reserved_ip": {
+            "description": "IPv4 address of an unassigned Reserved IP in the project (alternative to reserved_ip_id).",
+            "format": "ipv4",
             "type": "string"
           },
           "reserved_ip_id": {
@@ -6385,6 +6400,11 @@
           "reserve_current_ip": {
             "type": "boolean"
           },
+          "reserved_ip": {
+            "description": "IPv4 address of an unassigned Reserved IP in the project (alternative to reserved_ip_id).",
+            "format": "ipv4",
+            "type": "string"
+          },
           "reserved_ip_id": {
             "format": "int64",
             "minimum": 0,
@@ -7237,7 +7257,9 @@
             "enum": [
               "provisioning",
               "active",
-              "deleting"
+              "deleting",
+              "reclaiming",
+              "idle"
             ],
             "type": "string"
           },

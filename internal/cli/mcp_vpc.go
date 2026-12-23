@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -22,7 +23,8 @@ type (
 		VPCID        string `json:"vpc_id" jsonschema:"VPC ID (digits, works on both Default VPC and Custom VPC)"`
 		Name         string `json:"name" jsonschema:"NAT Gateway name, 1-63 characters"`
 		PlanSlug     string `json:"plan_slug,omitempty" jsonschema:"NAT Gateway plan slug from vpc_nat_plans (default metered)"`
-		ReservedIPID *int64 `json:"reserved_ip_id,omitempty" jsonschema:"optional Reserved IP ID to pin as the public egress IPv4 (uses a free random public IPv4 when omitted)"`
+		ReservedIP   string `json:"reserved_ip,omitempty" jsonschema:"optional unassigned Reserved IP IPv4 address to pin as the public egress IPv4 (uses a free random public IPv4 when omitted)"`
+		ReservedIPID *int64 `json:"reserved_ip_id,omitempty" jsonschema:"optional Reserved IP numeric ID (prefer reserved_ip)"`
 		Confirm      bool   `json:"confirm,omitempty" jsonschema:"must be true: a VPC NAT Gateway costs 190 THB/month (0.32 THB/hour) including 100 GB/month free egress"`
 	}
 	vpcDeleteInput struct {
@@ -90,7 +92,14 @@ func (s *mcpServer) registerVPCTools(server *mcp.Server) {
 					plan = "metered"
 				}
 				body := map[string]any{"name": in.Name, "plan_slug": plan}
-				if in.ReservedIPID != nil && *in.ReservedIPID > 0 {
+				if strings.TrimSpace(in.ReservedIP) != "" {
+					ip, err := address(in.ReservedIP)
+					if err != nil {
+						return nil, err
+					}
+					body["ip_mode"] = "reserved"
+					body["reserved_ip"] = ip
+				} else if in.ReservedIPID != nil && *in.ReservedIPID > 0 {
 					body["ip_mode"] = "reserved"
 					body["reserved_ip_id"] = *in.ReservedIPID
 				} else {

@@ -245,6 +245,7 @@ func (a *app) vpcNATCreateCmd() *cobra.Command {
 	var (
 		name         string
 		plan         string
+		reservedIP   string
 		reservedIPID int64
 	)
 	cmd := &cobra.Command{
@@ -271,7 +272,14 @@ or pass --reserved-ip-id to pin an unassigned Reserved IP.`,
 			if plan != "" {
 				body["plan_slug"] = plan
 			}
-			if cmd.Flags().Changed("reserved-ip-id") {
+			if cmd.Flags().Changed("reserved-ip") {
+				ip, err := address(reservedIP)
+				if err != nil {
+					return err
+				}
+				body["ip_mode"] = "reserved"
+				body["reserved_ip"] = ip
+			} else if cmd.Flags().Changed("reserved-ip-id") {
 				if reservedIPID <= 0 {
 					return fail(exitcode.Usage, "usage_error", "--reserved-ip-id must be a positive integer")
 				}
@@ -293,7 +301,8 @@ or pass --reserved-ip-id to pin an unassigned Reserved IP.`,
 	}
 	cmd.Flags().StringVar(&name, "name", "", "NAT Gateway name, 1-63 characters (required)")
 	cmd.Flags().StringVar(&plan, "plan", "metered", "NAT Gateway plan slug (see 'xverctl vpc nat-plans')")
-	cmd.Flags().Int64Var(&reservedIPID, "reserved-ip-id", 0, "Reserved IP ID to pin as the NAT Gateway's public IPv4 (uses random IP when omitted)")
+	cmd.Flags().StringVar(&reservedIP, "reserved-ip", "", "Unassigned Reserved IP IPv4 address to pin as the NAT Gateway's public IPv4 (uses random IP when omitted)")
+	cmd.Flags().Int64Var(&reservedIPID, "reserved-ip-id", 0, "Reserved IP ID to pin as the NAT Gateway's public IPv4 (deprecated: prefer --reserved-ip)")
 	_ = cmd.MarkFlagRequired("name")
 	return cmd
 }

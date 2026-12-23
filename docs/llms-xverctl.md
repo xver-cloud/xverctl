@@ -629,6 +629,7 @@ Servers, volumes, SSH keys and projects can be named by ID or by name; a name th
   - `--hour int`: hour of the day, 0-23, Asia/Bangkok (required)
 - `xverctl server create`: Create a server
   - `--backup`: turn on automatic backups
+  - `--default-network`: With --subnet-id: also keep the account Default VPC on net1
   - `--disk-addition-gb int`: extra disk in GB
   - `--dry-run`: check everything and show the price, without creating anything
   - `--hostname string`: hostname, 4-20 letters, digits, '_' or '-' (required)
@@ -641,6 +642,7 @@ Servers, volumes, SSH keys and projects can be named by ID or by name; a name th
   - `--security-group stringSlice`: existing security group UUID to attach before boot (repeatable, at most 5)
   - `--ssh-key stringSlice`: SSH key ID or name to put on the server (repeatable)
   - `--startup-script-file string`: file with a script that runs as root on first boot ('-' reads standard input)
+  - `--subnet-id string`: Launch into this active Custom VPC subnet ID (digits); without --default-network, private-only servers get net1 in this subnet alone
   - `--tag stringSlice`: tag (repeatable, at most 5)
   - `--termination-protection`: turn on termination protection
   - `--timeout duration`: how long --wait waits (default 30m0s)
@@ -800,7 +802,8 @@ Servers, volumes, SSH keys and projects can be named by ID or by name; a name th
 - `xverctl vpc nat create <vpc-id> --name <name>`: Create a NAT Gateway for a VPC (190 THB/mo, 0.32 THB/hr, 100 GB/mo free egress)
   - `--name string`: NAT Gateway name, 1-63 characters (required)
   - `--plan string`: NAT Gateway plan slug (see 'xverctl vpc nat-plans') (default metered)
-  - `--reserved-ip-id int64`: Reserved IP ID to pin as the NAT Gateway's public IPv4 (uses random IP when omitted)
+  - `--reserved-ip string`: Unassigned Reserved IP IPv4 address to pin as the NAT Gateway's public IPv4 (uses random IP when omitted)
+  - `--reserved-ip-id int64`: Reserved IP ID to pin as the NAT Gateway's public IPv4 (deprecated: prefer --reserved-ip)
 - `xverctl vpc nat delete <vpc-id>`: Delete the NAT Gateway of a VPC
   - `-y, --yes`: do not ask for confirmation
 - `xverctl vpc nat get <vpc-id>`: Show the NAT Gateway of a VPC

@@ -318,6 +318,8 @@ type (
 		Tags                  []string `json:"tags,omitempty"`
 		BackupEnabled         *bool    `json:"backup_enabled,omitempty" jsonschema:"true to turn on automatic backups"`
 		TerminationProtection *bool    `json:"termination_protection,omitempty" jsonschema:"true to turn on termination protection"`
+		SubnetID              string   `json:"subnet_id,omitempty" jsonschema:"active Custom VPC subnet ID (digits) to launch into; without default_network=true, a private-only server gets net1 in this subnet alone"`
+		DefaultNetwork        bool     `json:"default_network,omitempty" jsonschema:"with subnet_id: also keep the account Default VPC on net1"`
 		DryRun                *bool    `json:"dry_run,omitempty" jsonschema:"true (the default) only checks and returns the price; false creates the server, which costs money"`
 		writeInput
 	}
@@ -615,6 +617,16 @@ func (s *mcpServer) registerWrites(server *mcp.Server) {
 						return nil, err
 					}
 					body["reserved_ip"] = ip
+				}
+				if in.SubnetID != "" {
+					sid, err := vpcID(in.SubnetID)
+					if err != nil {
+						return nil, errors.New("subnet_id must be a positive numeric ID")
+					}
+					body["subnet_id"] = sid
+					if in.DefaultNetwork {
+						body["default_network"] = true
+					}
 				}
 				if len(in.Tags) > 0 {
 					body["tags"] = in.Tags

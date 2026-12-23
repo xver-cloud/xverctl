@@ -2082,6 +2082,12 @@
               "usage": "turn on automatic backups"
             },
             {
+              "name": "default-network",
+              "type": "bool",
+              "default": "false",
+              "usage": "With --subnet-id: also keep the account Default VPC on net1"
+            },
+            {
               "name": "disk-addition-gb",
               "type": "int",
               "default": "0",
@@ -2155,6 +2161,12 @@
               "type": "string",
               "default": "",
               "usage": "file with a script that runs as root on first boot ('-' reads standard input)"
+            },
+            {
+              "name": "subnet-id",
+              "type": "string",
+              "default": "",
+              "usage": "Launch into this active Custom VPC subnet ID (digits); without --default-network, private-only servers get net1 in this subnet alone"
             },
             {
               "name": "tag",
@@ -3328,10 +3340,16 @@
                   "usage": "NAT Gateway plan slug (see 'xverctl vpc nat-plans')"
                 },
                 {
+                  "name": "reserved-ip",
+                  "type": "string",
+                  "default": "",
+                  "usage": "Unassigned Reserved IP IPv4 address to pin as the NAT Gateway's public IPv4 (uses random IP when omitted)"
+                },
+                {
                   "name": "reserved-ip-id",
                   "type": "int64",
                   "default": "0",
-                  "usage": "Reserved IP ID to pin as the NAT Gateway's public IPv4 (uses random IP when omitted)"
+                  "usage": "Reserved IP ID to pin as the NAT Gateway's public IPv4 (deprecated: prefer --reserved-ip)"
                 }
               ]
             },

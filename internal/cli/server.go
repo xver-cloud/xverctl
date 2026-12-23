@@ -104,10 +104,12 @@ func (a *app) serverCreateCmd() *cobra.Command {
 		scriptFile   string
 		backup       bool
 		protect      bool
-		noAgent      bool
-		noPublicIPv4 bool
-		reservedIP   string
-		waitDesktop  bool
+		noAgent        bool
+		noPublicIPv4   bool
+		reservedIP     string
+		subnetID       string
+		defaultNetwork bool
+		waitDesktop    bool
 	)
 	cmd := &cobra.Command{
 		Use:   "create",
@@ -206,6 +208,16 @@ address; it is free while it is (cannot be combined with --no-public-ipv4).`,
 				}
 				body["reserved_ip"] = ip
 			}
+			if subnetID != "" {
+				sid, err := vpcID(subnetID)
+				if err != nil {
+					return fail(exitcode.Usage, "usage_error", "--subnet-id must be a positive numeric subnet ID")
+				}
+				body["subnet_id"] = sid
+				if defaultNetwork {
+					body["default_network"] = true
+				}
+			}
 			if waitDesktop {
 				o.afterWait = func(ctx context.Context, op *Operation, left time.Duration) error {
 					return a.waitServerDesktop(ctx, c, op.Resource.ID, left)
@@ -228,6 +240,8 @@ address; it is free while it is (cannot be combined with --no-public-ipv4).`,
 	f.BoolVar(&protect, "termination-protection", false, "turn on termination protection")
 	f.BoolVar(&noAgent, "no-agent", false, "do not install the XVer agent")
 	f.BoolVar(&noPublicIPv4, "no-public-ipv4", false, "Create a private-only server without public IPv4 (-40 THB/mo discount; always attached to VPC; requires a VPC NAT Gateway for outbound internet)")
+	f.StringVar(&subnetID, "subnet-id", "", "Launch into this active Custom VPC subnet ID (digits); without --default-network, private-only servers get net1 in this subnet alone")
+	f.BoolVar(&defaultNetwork, "default-network", false, "With --subnet-id: also keep the account Default VPC on net1")
 	f.StringVar(&reservedIP, "reserved-ip", "", "an unassigned Reserved IP of the project to be the server's IPv4 (needs reserved_ips:manage)")
 	f.BoolVar(&dryRun, "dry-run", false, "check everything and show the price, without creating anything")
 	cmd.MarkFlagsMutuallyExclusive("no-public-ipv4", "reserved-ip")
