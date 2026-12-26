@@ -5172,6 +5172,10 @@
             "description": "false: a system firewall rule blocks Remote Desktop from the internet (Windows); the desktop in the console still opens",
             "type": "boolean"
           },
+          "rescue_mode": {
+            "description": "true while the Linux server is booted into the live Rescue ISO",
+            "type": "boolean"
+          },
           "status": {
             "enum": [
               "provisioning",
@@ -5229,6 +5233,7 @@
           "ipv4",
           "has_password",
           "termination_protection",
+          "rescue_mode",
           "agent",
           "rdp_internet",
           "price",
@@ -6526,6 +6531,10 @@
       "VPCAttachment": {
         "additionalProperties": true,
         "properties": {
+          "baremetal_id": {
+            "description": "Bare Metal server ID when resource_type is baremetal.",
+            "type": "string"
+          },
           "created_at": {
             "format": "date-time",
             "type": "string"
@@ -6539,7 +6548,7 @@
             "type": "string"
           },
           "id": {
-            "description": "The server's NIC in the subnet; null in the Default VPC.",
+            "description": "The resource's NIC in the subnet; null in the Default VPC.",
             "pattern": "^[1-9][0-9]{0,18}$",
             "type": "string"
           },
@@ -6554,11 +6563,19 @@
             "format": "ipv4",
             "type": "string"
           },
+          "resource_type": {
+            "description": "Whether the attached resource is a Cloud Server (instance) or Bare Metal server (baremetal).",
+            "enum": [
+              "instance",
+              "baremetal"
+            ],
+            "type": "string"
+          },
           "rules": {
             "$ref": "#/components/schemas/VPCRules"
           },
           "server_id": {
-            "description": "null when the token cannot see the server",
+            "description": "null when the token cannot see the server or when resource_type is baremetal.",
             "format": "uuid",
             "type": [
               "string",
@@ -6598,6 +6615,7 @@
           "nic",
           "subnet_id",
           "subnet_name",
+          "resource_type",
           "server_id",
           "server_name",
           "private_ip",
