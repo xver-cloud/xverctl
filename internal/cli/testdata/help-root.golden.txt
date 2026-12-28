@@ -37,11 +37,11 @@ Available Commands:
   vpc         Manage VPCs and VPC NAT Gateways
 
 Flags:
-  -h, --help             help for xverctl
-      --no-color         print no colour (env NO_COLOR)
-  -o, --output string    output format: table, json or yaml (env XVER_OUTPUT)
-      --profile string   profile to use (env XVER_PROFILE)
-  -p, --project string   project ID or name (env XVER_PROJECT)
+  -h, --help[=true|false]       help for xverctl
+      --no-color[=true|false]   print no colour (env NO_COLOR)
+  -o, --output string           output format: table, json or yaml (env XVER_OUTPUT)
+      --profile string          profile to use (env XVER_PROFILE)
+  -p, --project string          project ID or name (env XVER_PROJECT)
 
 Use "xverctl [command] --help" for more information about a command.
 
